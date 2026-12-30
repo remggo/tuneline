@@ -876,6 +876,8 @@
         gameMode: st.settings.gameMode,
         canSwitchMode: st.phase === "LOBBY" || st.phase === "GAME_OVER",
         activeDeckName: st.activeDeckName,
+        activeDeckSubtitle: this.activeDeck ? (this.activeDeck.subtitle || "") : "",
+        activeDeckAccentHex: this.activeDeck ? (this.activeDeck.accentHex || "#FF4D6D") : "#FF4D6D",
         totalSongsInDeck: st.totalSongsInDeck,
         remainingSongsInDeck: st.remainingSongsInDeck,
         roundNumber: st.roundNumber,
@@ -899,7 +901,9 @@
           targetCards: st.settings.targetCards,
           turnDurationSec: st.settings.turnDurationSec,
           snippetDurationSec: st.settings.snippetDurationSec,
-          allowActivePlayerBonusCheck: st.settings.allowActivePlayerBonusCheck
+          allowActivePlayerBonusCheck: st.settings.allowActivePlayerBonusCheck,
+          selectedDecades: (st.settings.selectedDecades || []).slice(),
+          autoPlayOnTurnStart: !!st.settings.autoPlayOnTurnStart
         },
         battle: {
           submittedPlayerIds: Object.keys(st.battleSubmissions),
@@ -920,7 +924,12 @@
           status: audio.status || "IDLE",
           positionMs: audio.positionMs || 0,
           durationMs: audio.durationMs || 0,
-          errorMessage: audio.errorMessage || null
+          errorMessage: audio.errorMessage || null,
+          previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_REVEALED")
+            ? (typeof audio.previewUrl === "string" && /^https?:\/\//i.test(audio.previewUrl) ? audio.previewUrl : null)
+            : null,
+          trackToken: Number(audio.trackToken) || 0,
+          replaySeq: Number(audio.replaySeq) || 0
         },
         players: st.players.map((p) => ({
           id: p.id,

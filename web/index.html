@@ -127,54 +127,82 @@
     </svg>
   </div>
   <div id="app" class="app-shell">
-    <!-- Compact Single-Row Top Header -->
-    <header class="topbar">
-      <div id="brandBlock" class="brand">
-        <img class="brand-disc" src="./static/tuneline-animated.svg" alt="" aria-hidden="true" width="34" height="34" />
-        <div>
-          <div class="brand-name">TuneLine</div>
-          <div id="headerDeck" class="brand-sub">Verbinde mit Host…</div>
+    <!-- Unified Single-Row Context-Aware Top Bar -->
+    <header id="appTopbar" class="topbar">
+      <div class="topbar-left">
+        <!-- Brand (Join & Game Over screens) -->
+        <div id="brandBlock" class="brand">
+          <img class="brand-disc" src="./static/tuneline-animated.svg" alt="" aria-hidden="true" width="32" height="32" />
+          <div class="brand-text">
+            <div class="brand-name">TuneLine</div>
+            <div id="headerDeck" class="brand-sub">Verbinde mit Host…</div>
+          </div>
+        </div>
+
+        <!-- Lobby / Join Room Chip (Host: QR · CODE -> opens QR Modal; Player: Raum CODE -> opens Menu) -->
+        <button id="topbarRoomChip" class="topbar-room-chip hidden" type="button" aria-label="Raum-Code und QR-Code anzeigen">
+          <span id="topbarRoomChipText">QR · …</span>
+        </button>
+
+        <!-- Host Compact Audio Controls (In-Game only, Host only) -->
+        <div id="hostAudioControls" class="topbar-audio-group hidden" role="group" aria-label="Audio-Steuerung">
+          <button id="btnHostAudioPlay" class="topbar-icon-btn" type="button" aria-label="Abspielen oder Pausieren" title="Play / Pause">▶</button>
+          <button id="btnHostAudioReplay" class="topbar-icon-btn" type="button" aria-label="Hörprobe neu starten" title="Neu starten">↺</button>
+          <button id="btnHostAudioSkip" class="topbar-icon-btn" type="button" aria-label="Anderen Song ziehen" title="Song überspringen">⏭</button>
+        </div>
+
+        <!-- Compact Active-Turn Chip (In-Game) -->
+        <div id="headerTurnChip" class="header-turn-chip hidden" aria-live="polite">
+          <span id="turnAvatar" class="avatar-chip-sm">🎧</span>
+          <span id="turnChipText" class="turn-chip-text">Du bist dran</span>
+          <span id="turnRoundPill" class="turn-round-pill">R1</span>
+          <span id="battleProgressPill" class="battle-progress-pill hidden">0/0</span>
+          <span id="finalRoundBadge" class="final-round-pill hidden">FINALE</span>
+          <span id="timerSeconds" class="timer-seconds-inline hidden" aria-live="off">30s</span>
         </div>
       </div>
 
-      <!-- Compact Active-Turn Chip (replaces bulky turn-banner during active play) -->
-      <div id="headerTurnChip" class="header-turn-chip hidden" aria-live="polite">
-        <span id="turnAvatar" class="avatar-chip-sm">🎧</span>
-        <span id="turnChipText" class="turn-chip-text">Du bist dran</span>
-        <span id="turnRoundPill" class="turn-round-pill">R1</span>
-        <span id="battleProgressPill" class="battle-progress-pill hidden">0/0 bereit</span>
-        <span id="finalRoundBadge" class="final-round-pill hidden">FINALE</span>
-      </div>
-
-      <!-- Synchronized Countdown Timeline Bar -->
-      <section id="timerSection" class="timer-bar-card hidden" aria-live="polite">
-        <div class="timer-header">
-          <span id="timerLabel" class="timer-label">⏱ Zeit</span>
-          <span id="timerSeconds" class="timer-seconds">45 s</span>
-        </div>
-        <div class="timer-track">
-          <div id="timerFill" class="timer-fill" style="transform: scaleX(1)"></div>
-        </div>
-      </section>
+      <!-- Lobby Center Compact Status -->
+      <div id="topbarLobbyStatus" class="topbar-center-status hidden" aria-live="polite">Lobby · 0 Spieler</div>
 
       <div class="topbar-right">
+        <!-- Remote Player Local Sound Toggle (Mitspieler opt-in: plays preview on own device too) -->
+        <button id="btnPlayerSound" class="topbar-icon-btn hidden" type="button" aria-label="Sound auf meinem Gerät umschalten" aria-pressed="false" title="Sound auch auf meinem Gerät abspielen">
+          <span id="playerSoundIcon">🔇</span>
+        </button>
+
+        <!-- Remote Player Audio Wave / Replay Request Pill (Hidden for Host) -->
         <button id="audioWavePill" class="audio-pill-compact hidden" type="button" aria-label="Hörprobe erneut am Host abspielen" title="Tippen zum Wiederholen am Host">
           <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
           <span id="audioStatusLabel" class="audio-status-mini">♪</span>
         </button>
+
+        <!-- Rank / Scoreboard Chip (In-Game) -->
         <button id="btnScoreboard" class="pill-btn hidden" type="button" aria-label="Rangliste öffnen">
           🏆 <span id="miniRankText">Rangliste</span>
         </button>
-        <button id="btnFullscreen" class="pill-btn" type="button" aria-label="Vollbild umschalten" title="Vollbild &amp; Querformat">
-          <span id="fullscreenIcon">⛶</span> <span class="hide-xs" id="fullscreenLabel">Vollbild</span>
+
+        <!-- Compact Fullscreen Toggle Icon -->
+        <button id="btnFullscreen" class="topbar-icon-btn" type="button" aria-label="Vollbild umschalten" title="Vollbild &amp; Querformat">
+          <span id="fullscreenIcon">⛶</span>
         </button>
-        <span id="connDot" class="conn-dot" title="Verbindungsstatus"></span>
+
+        <!-- Central Unified Room Menu Button (☰) with subtle connection status dot -->
+        <button id="btnRoomMenu" class="topbar-menu-btn hidden" type="button" aria-label="Menü öffnen" title="Raum-Menü öffnen">
+          <span class="menu-glyph" aria-hidden="true">☰</span>
+          <span id="connDot" class="conn-dot" title="Verbindungsstatus"></span>
+        </button>
+      </div>
+
+      <!-- Turn Timer integrated directly as slim bottom progress line of the Top-Bar -->
+      <div id="timerSection" class="topbar-timer-bar hidden" aria-hidden="true">
+        <div id="timerFill" class="timer-fill" style="transform: scaleX(1)"></div>
       </div>
     </header>
 
-    <!-- Gentle Landscape Suggestion Banner (Portrait only, dismissible) -->
-    <div id="landscapeHint" class="landscape-hint">
-      <span>📱 Tipp: Drehe dein Handy ins <strong>Querformat</strong> oder tippe auf <strong>Vollbild</strong> für den vollen Spieltisch!</span>
+    <!-- One-time Landscape Tip Banner (Lobby Portrait only, permanently remembered in localStorage) -->
+    <div id="landscapeHint" class="landscape-hint hidden">
+      <span>📱 Tipp: Im <strong>Querformat</strong> oder <strong>Vollbild</strong> hast du im Spiel noch mehr Platz für deine Karten!</span>
       <button id="btnDismissRotate" class="hint-close" type="button" aria-label="Hinweis schließen">✕</button>
     </div>
 
@@ -184,7 +212,7 @@
       <button id="btnDismissIosTip" class="hint-close" type="button" aria-label="iPhone-Hinweis schließen">✕</button>
     </div>
 
-    <!-- View 1: Join Screen -->
+    <!-- View 1: Join / Edit Profile Screen -->
     <main id="viewJoin" class="screen">
       <div class="hero-card join-grid">
         <div class="join-intro">
@@ -199,8 +227,8 @@
             <span style="background:#10B981"></span>
             <span style="background:#8B5CF6"></span>
           </div>
-          <h1 class="hero-title">Mitspielen &amp; Songs einordnen!</h1>
-          <p class="hero-sub">Ziehe die verdeckte Spielkarte per Drag &amp; Drop an die richtige Stelle deiner Zeitachse und drehe sie um!</p>
+          <h1 id="joinTitle" class="hero-title">Mitspielen &amp; Songs einordnen!</h1>
+          <p id="joinSub" class="hero-sub">Ziehe die verdeckte Spielkarte per Drag &amp; Drop an die richtige Stelle deiner Zeitachse und drehe sie um!</p>
         </div>
 
         <form id="joinForm" class="join-form">
@@ -213,54 +241,96 @@
           <label class="field-label">Wähle deine Farbe</label>
           <div id="colorPicker" class="picker-row"></div>
 
-          <button type="submit" class="btn-primary btn-full">Lobby beitreten</button>
+          <div class="join-form-actions">
+            <button id="btnJoinSubmit" type="submit" class="btn-primary btn-full">Lobby beitreten</button>
+            <button id="btnJoinCancelEdit" type="button" class="btn-ghost btn-full hidden">Abbrechen</button>
+          </div>
         </form>
       </div>
     </main>
 
-    <!-- View 2: Lobby Screen -->
-    <main id="viewLobby" class="screen hidden">
-      <div class="lobby-grid">
-        <div class="card">
-          <div class="card-header-row">
-            <div>
-              <div class="lobby-badge-row">
-                <span class="badge badge-pop">LOBBY OFFEN</span>
-                <span id="lobbyModeBadge" class="badge badge-mode">🎲 KLASSISCH</span>
+    <!-- View 2: Lobby Setup Hub (Single Source of Truth) -->
+    <main id="viewLobby" class="screen lobby-screen hidden">
+      <div class="lobby-hub">
+        <div class="lobby-col-main">
+          <!-- 1. Compact Invite Card -->
+          <section id="lobbyInviteCard" class="lobby-invite-card hidden" aria-label="Raum einladen">
+            <div class="lobby-invite-left">
+              <span class="lobby-card-eyebrow">RAUM-CODE</span>
+              <div class="lobby-invite-code-row">
+                <span id="lobbyRoomCode" class="lobby-room-code">…</span>
+                <span id="lobbyLanBadge" class="lobby-lan-pill hidden">WLAN</span>
               </div>
-              <h2 class="section-title" id="lobbyDeckTitle">All-Time Kult-Hits</h2>
-              <p class="muted" id="lobbyRulesSummary">Ziel: 10 Karten · Zugzeit: 45 s</p>
             </div>
-            <div class="player-count-pill">
-              <span id="lobbyCount">0</span> Spieler
+            <div class="lobby-invite-actions">
+              <button id="btnLobbyCopyLink" class="lobby-mini-btn" type="button">🔗 Link</button>
+              <button id="btnLobbyShowQr" class="lobby-mini-btn primary" type="button">📱 QR zeigen</button>
             </div>
-          </div>
+          </section>
 
-          <div id="lobbyModeSwitchWrap" class="mode-switch-bar">
-            <span class="mode-switch-label">Spielmodus</span>
-            <div class="mode-seg" role="group" aria-label="Spielmodus wechseln">
+          <!-- 2. Clickable Playlist Card -->
+          <button id="lobbyPlaylistCard" class="lobby-config-card" type="button" aria-label="Aktive Playlist ändern">
+            <span id="lobbyDeckDot" class="lobby-deck-dot" aria-hidden="true"></span>
+            <div class="lobby-config-body">
+              <span class="lobby-card-eyebrow">AKTIVE PLAYLIST</span>
+              <div id="lobbyDeckTitle" class="lobby-config-title">All-Time Kult-Hits</div>
+              <div id="lobbyDeckMeta" class="lobby-config-sub">300 Songs</div>
+            </div>
+            <span id="lobbyPlaylistAction" class="lobby-config-chevron">Ändern ›</span>
+          </button>
+
+          <!-- 3. Mode & Rules Card (Direct Switcher + Interactive Rule Chips + Collapsible Help) -->
+          <section class="card lobby-rules-card">
+            <div class="lobby-section-head">
+              <span class="lobby-card-eyebrow">MODUS &amp; REGELN</span>
+              <button id="btnLobbyHelpToggle" class="help-circle-btn" type="button" aria-label="So funktioniert’s ein- oder ausblenden" aria-expanded="false" title="So funktioniert’s">?</button>
+            </div>
+
+            <div id="lobbyModeSwitchWrap" class="mode-seg lobby-mode-seg" role="group" aria-label="Spielmodus wechseln">
               <button type="button" class="mode-seg-btn active" data-mode-switch="CLASSIC">🎲 Klassisch</button>
               <button type="button" class="mode-seg-btn" data-mode-switch="BATTLE">⚔️ Battle</button>
             </div>
-          </div>
 
-          <div id="lobbyPlayersList" class="lobby-players"></div>
+            <!-- Collapsible Game Explanation (toggled via ? button) -->
+            <div id="lobbyHowToCollapse" class="lobby-howto-collapse hidden">
+              <div id="lobbyHowToTitle" class="lobby-howto-title">So funktioniert Klassisch</div>
+              <ul id="lobbyRulesList" class="rules-list">
+                <li><strong>Startkarte:</strong> Jeder beginnt mit 1 offenen Musikkarte auf dem Tisch vor sich.</li>
+                <li><strong>Drag &amp; Drop:</strong> Bist du dran, ziehe die verdeckte Karte an die richtige Lücke deiner Kartenreihe.</li>
+                <li><strong>Umdrehen:</strong> Die Karte dreht sich für alle sichtbar um – richtig? Du behältst sie!</li>
+                <li><strong>Extrapunkte:</strong> Titel &amp; Interpret erraten bringt wertvolle Bonus-Sterne!</li>
+              </ul>
+            </div>
 
-          <div class="lobby-actions">
-            <button id="btnLobbyStart" class="btn-primary btn-full" type="button">Spiel für alle starten</button>
-            <button id="btnSwitchProfile" class="btn-ghost btn-full" type="button">Name / Avatar ändern</button>
-          </div>
+            <!-- Interactive Rule Chips -> open Spielregeln tab directly -->
+            <div id="lobbyRulesChips" class="lobby-rule-chips" role="button" tabindex="0" aria-label="Spielregeln öffnen">
+              <span id="chipTargetCards" class="rule-chip">10 Karten</span>
+              <span id="chipTurnTime" class="rule-chip">45 s Zug</span>
+              <span id="chipSnippetTime" class="rule-chip">30 s Hörprobe</span>
+              <span id="chipDecades" class="rule-chip">Alle Jahrzehnte</span>
+              <span id="chipRulesAction" class="rule-chip rule-chip-action">Regeln ›</span>
+            </div>
+          </section>
         </div>
 
-        <div class="info-card">
-          <h3>So funktioniert’s</h3>
-          <ul id="lobbyRulesList" class="rules-list">
-            <li><strong>Startkarte:</strong> Jeder beginnt mit 1 offenen Musikkarte auf dem Tisch vor sich.</li>
-            <li><strong>Drag &amp; Drop:</strong> Bist du dran, ziehe die verdeckte Karte an die richtige Lücke deiner Kartenreihe.</li>
-            <li><strong>Umdrehen:</strong> Die Karte dreht sich für alle sichtbar um – richtig? Du behältst sie!</li>
-            <li><strong>Extrapunkte:</strong> Titel &amp; Interpret erraten bringt wertvolle Bonus-Sterne!</li>
-          </ul>
+        <div class="lobby-col-players">
+          <!-- 4. Players Section -->
+          <section class="card lobby-players-card">
+            <div class="lobby-section-head">
+              <div class="lobby-players-title-wrap">
+                <h2 class="lobby-players-heading">Spieler</h2>
+                <span class="player-count-pill"><span id="lobbyCount">0</span></span>
+              </div>
+              <span class="lobby-players-hint">Tippe auf dich für Name/Avatar</span>
+            </div>
+            <div id="lobbyPlayersList" class="lobby-players"></div>
+          </section>
         </div>
+      </div>
+
+      <!-- Fixed Primary Footer CTA -->
+      <div id="lobbyFooter" class="lobby-sticky-footer">
+        <button id="btnLobbyStart" class="btn-primary btn-full lobby-start-btn" type="button">▶ Spiel starten</button>
       </div>
     </main>
 

@@ -382,138 +382,7 @@
 }
 
 /* ==========================================================================
-   Compact Host Dock Bar (above 1:1 Player UI when hosting)
-   ========================================================================== */
-.tl-host-dock {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 7px 12px;
-  background: linear-gradient(90deg, #141726, #1F2540);
-  color: #FFFFFF;
-  border-radius: 16px;
-  margin-bottom: 6px;
-  box-shadow: 0 6px 18px rgba(20, 23, 38, 0.16);
-}
-
-.tl-host-dock.hidden {
-  display: none;
-}
-
-.tl-host-dock-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.tl-host-badge {
-  background: #FF4D6D;
-  color: #FFFFFF;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 4px 8px;
-  border-radius: 8px;
-}
-
-.tl-dock-pill {
-  min-height: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.10);
-  color: #FFFFFF;
-  border-radius: 10px;
-  padding: 5px 10px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tl-dock-pill:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.tl-dock-pill.code-pill {
-  letter-spacing: 0.10em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: rgba(58, 134, 255, 0.28);
-  border-color: rgba(147, 197, 253, 0.45);
-}
-
-.tl-dock-pill.alert-pill {
-  background: #F59E0B;
-  color: #141726;
-  border-color: transparent;
-  animation: tlPulse 1.4s infinite;
-}
-
-.tl-dock-pill.primary-pill {
-  background: #FF4D6D;
-  border-color: transparent;
-}
-
-@keyframes tlPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.04); }
-}
-
-/* Collapse host dock in fullscreen into a discreet floating FAB */
-.tl-host-fab {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  z-index: 980;
-  min-height: 48px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  background: rgba(20, 23, 38, 0.88);
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 0.82rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-  display: none;
-  align-items: center;
-  gap: 6px;
-  backdrop-filter: blur(8px);
-}
-
-body.tl-in-fullscreen .tl-host-dock {
-  display: none;
-}
-
-body.tl-in-fullscreen .tl-host-fab.active-host {
-  display: inline-flex;
-}
-
-/* Remote WebRTC Player Room Pill (small, non-intrusive) */
-.tl-player-room-chip {
-  min-height: 36px;
-  border: 1px solid #DDE2EE;
-  background: #EEF1F8;
-  color: #141726;
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.tl-player-room-chip.hidden {
-  display: none;
-}
-
-/* ==========================================================================
-   Host Drawer Modal (Bühne / Playlists / Regeln) + QR Modal
+   Unified Role-Based Room Menu (Raum & Einladen / Playlists / Spielregeln / Profil & Hilfe)
    ========================================================================== */
 .tl-modal-backdrop {
   position: fixed;
@@ -524,7 +393,7 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: 12px;
 }
 
 .tl-modal-backdrop.hidden {
@@ -534,8 +403,8 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
 .tl-drawer-sheet {
   width: 100%;
   max-width: 720px;
-  max-height: 90vh;
-  max-height: 90dvh;
+  max-height: 92vh;
+  max-height: 92dvh;
   background: #FFFFFF;
   border-radius: 24px;
   border: 1.5px solid #DDE2EE;
@@ -549,53 +418,112 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 18px;
+  gap: 10px;
+  padding: 12px 16px;
   border-bottom: 1px solid #EEF1F8;
   background: #F7F8FC;
 }
 
+.tl-drawer-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .tl-drawer-header h2 {
   margin: 0;
-  font-size: 1.08rem;
-  font-weight: 800;
+  font-size: 1.04rem;
+  font-weight: 900;
   color: #141726;
+  letter-spacing: -0.01em;
+}
+
+.tl-role-pill {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #E3EEFF;
+  color: #1554C0;
+  flex-shrink: 0;
+}
+
+.tl-role-pill.is-host {
+  background: #FFE5EA;
+  color: #B81D3D;
 }
 
 .tl-drawer-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 10px 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px 12px;
   background: #F7F8FC;
   border-bottom: 1px solid #EEF1F8;
 }
 
 .tl-tab-btn {
-  flex: 1;
-  min-height: 44px;
+  min-height: 42px;
+  padding: 6px 4px;
   border: 1.5px solid transparent;
   background: #FFFFFF;
   color: #5B627A;
-  font-weight: 700;
-  font-size: 0.86rem;
-  border-radius: 12px;
+  font-weight: 800;
+  font-size: 0.76rem;
+  line-height: 1.15;
+  border-radius: 11px;
   cursor: pointer;
+  text-align: center;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .tl-tab-btn.active {
   background: #FF4D6D;
   color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(255, 77, 109, 0.24);
+}
+
+@media (min-width: 560px) {
+  .tl-drawer-tabs {
+    padding: 10px 16px;
+    gap: 6px;
+  }
+  .tl-tab-btn {
+    font-size: 0.84rem;
+    padding: 8px 10px;
+  }
 }
 
 .tl-drawer-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 16px 18px calc(24px + env(safe-area-inset-bottom));
+  padding: 14px 16px 18px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+
+.tl-drawer-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid #EEF1F8;
+  background: #F7F8FC;
+  flex-shrink: 0;
+}
+
+.tl-drawer-footer .tl-btn {
+  min-height: 44px;
+  font-size: 0.86rem;
+  padding: 8px 12px;
 }
 
 .tl-section-card {
@@ -610,15 +538,26 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
 
 .tl-section-title {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: #141726;
+}
+
+.tl-import-trigger-btn {
+  width: 100%;
+  border-style: dashed;
+  border-color: #3A86FF;
+  background: #F5F9FF;
+  color: #1554C0;
+  font-weight: 800;
+  font-size: 0.86rem;
+  min-height: 46px;
 }
 
 .tl-qr-layout {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -634,7 +573,7 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
 
 .tl-big-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 1.7rem;
+  font-size: 1.65rem;
   font-weight: 900;
   letter-spacing: 0.16em;
   color: #141726;
@@ -765,6 +704,52 @@ body.tl-in-fullscreen .tl-host-fab.active-host {
   font-size: 0.86rem;
   font-weight: 600;
   color: #141726;
+}
+
+.tl-readonly-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #FFFFFF;
+  border-radius: 12px;
+  border: 1px solid #DDE2EE;
+  font-size: 0.84rem;
+}
+
+.tl-readonly-label {
+  color: #5B627A;
+  font-weight: 600;
+}
+
+.tl-readonly-value {
+  color: #141726;
+  font-weight: 800;
+  text-align: right;
+}
+
+.tl-help-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #DDE2EE;
+  font-size: 0.84rem;
+  color: #141726;
+}
+
+.tl-help-list {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  color: #5B627A;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .tl-year-row {

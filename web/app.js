@@ -38,6 +38,19 @@
   let hostEmbeddedFullscreen = false;
   let iosFocusMode = false;
 
+  // Player-side optional local audio playback (opt-in per remote device)
+  let localAudioEnabled = false;
+  try {
+    localAudioEnabled = localStorage.getItem("tuneline_local_audio_enabled") === "1";
+  } catch (_) {}
+  let localAudioEl = null;
+  let localAudioUrl = null;
+  let localAudioTrackToken = 0;
+  let localAudioReplaySeq = 0;
+  let localAudioLimitMs = 30000;
+  let localAudioAutoplayBlocked = false;
+  let localAudioUnlocked = false;
+
   // Screen Wake Lock state (keeps phone display awake while in Fullscreen / Focus Mode)
   let screenWakeLock = null;
   let wakeLockRequestInFlight = false;
@@ -287,18 +300,17 @@
 
   function updateFullscreenButtonUI() {
     const active = isBrowserFullscreen();
-    const nativeSupported = supportsNativeFullscreen();
     const btn = $("btnFullscreen");
-    if (!btn) return;
-    btn.classList.toggle("active", active);
-    btn.title = active
-      ? "Vollbild beenden (Bildschirm bleibt aktiv)"
-      : "Vollbild & Querformat (Bildschirm bleibt aktiv)";
-    $("fullscreenIcon").textContent = active ? "⤢" : "⛶";
-    if (!nativeSupported) {
-      $("fullscreenLabel").textContent = active ? "Normal" : "Fokus";
-    } else {
-      $("fullscreenLabel").textContent = active ? "Beenden" : "Vollbild";
+    if (btn) {
+      btn.classList.toggle("active", active);
+      btn.title = active
+        ? "Vollbild beenden (Bildschirm bleibt aktiv)"
+        : "Vollbild & Querformat (Bildschirm bleibt aktiv)";
+      const iconEl = $("fullscreenIcon");
+      if (iconEl) iconEl.textContent = active ? "⤢" : "⛶";
+    }
+    if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.onFullscreenChanged === "function") {
+      window.TuneLineStaticApp.onFullscreenChanged(active);
     }
   }
 
@@ -306,6 +318,7 @@
     hostEmbeddedFullscreen = !!isFullscreen;
     updateFullscreenButtonUI();
   };
+  window.onTuneLineHostFullscreenChanged = window.onHostFullscreenChanged;
 
   async function toggleFullscreen() {
     if (isHostEmbeddedWebView()) {
@@ -380,8 +393,237 @@
       syncScreenWakeLock();
     }
   });
-  // Re-arm wake lock on player touch if browser throttled/paused it (e.g., after tab switch or iOS Home Screen launch)
+  function isCurrentUserHost() {
+    const staticApp = window.TuneLineStaticApp || null;
+    return !!(staticApp && typeof staticApp.getRole === "function" && staticApp.getRole() === "host");
+  }
+
+  function ensureLocalAudioEl() {
+    if (localAudioEl) return localAudioEl;
+    const el = new Audio();
+    el.preload = "auto";
+    el.playsInline = true;
+    el.crossOrigin = null;
+    el.addEventListener("timeupdate", () => {
+      if (!el.paused && localAudioLimitMs > 0 && (el.currentTime * 1000) >= localAudioLimitMs) {
+        try { el.pause(); } catch (_) {}
+      }
+    });
+    localAudioEl = el;
+    return el;
+  }
+
+  function notifyStaticMenuOfLocalAudioChange() {
+    if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.syncTopbarAndMenu === "function") {
+      window.TuneLineStaticApp.syncTopbarAndMenu();
+    }
+  }
+
+  function updatePlayerSoundButtonUI() {
+    const btn = $("btnPlayerSound");
+    const icon = $("playerSoundIcon");
+    if (!btn) return;
+    btn.classList.toggle("active", localAudioEnabled && !localAudioAutoplayBlocked);
+    btn.classList.toggle("alert", localAudioEnabled && localAudioAutoplayBlocked);
+    btn.setAttribute("aria-pressed", localAudioEnabled ? "true" : "false");
+    if (icon) {
+      icon.textContent = localAudioEnabled ? "🔊" : "🔇";
+    }
+    btn.title = localAudioEnabled
+      ? (localAudioAutoplayBlocked
+          ? "Tippen, um Sound auf deinem Gerät zu starten"
+          : "Sound auf deinem Gerät aktiv (Tippen zum Ausschalten)")
+      : "Sound auch auf meinem Gerät abspielen";
+  }
+
+  function unlockLocalAudioFromGesture() {
+    if (isCurrentUserHost()) return;
+    const el = ensureLocalAudioEl();
+    if (localAudioUnlocked && !localAudioAutoplayBlocked) return;
+    try {
+      // If a preview is already loaded and should play right now, play it directly inside the gesture
+      const a = currentState && currentState.audio;
+      const shouldPlayNow = !!(
+        localAudioEnabled &&
+        currentState &&
+        (currentState.phase === "TURN_ACTIVE" || currentState.phase === "TURN_REVEALED") &&
+        a && a.status === "PLAYING" && a.previewUrl
+      );
+      if (shouldPlayNow) {
+        if (localAudioUrl !== a.previewUrl) {
+          localAudioUrl = a.previewUrl;
+          localAudioTrackToken = Number(a.trackToken) || 0;
+          localAudioReplaySeq = Number(a.replaySeq) || 0;
+          el.src = a.previewUrl;
+        }
+        el.muted = false;
+        const targetSec = Math.max(0, (a.positionMs || 0) / 1000);
+        try {
+          if (Math.abs((el.currentTime || 0) - targetSec) > 1.0) el.currentTime = targetSec;
+        } catch (_) {}
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            localAudioUnlocked = true;
+            localAudioAutoplayBlocked = false;
+            updatePlayerSoundButtonUI();
+            notifyStaticMenuOfLocalAudioChange();
+          }).catch(() => {});
+        } else {
+          localAudioUnlocked = true;
+          localAudioAutoplayBlocked = false;
+          updatePlayerSoundButtonUI();
+          notifyStaticMenuOfLocalAudioChange();
+        }
+        return;
+      }
+
+      // Otherwise prime the Audio element silently so future async turns autoplay on mobile Safari/Chrome
+      if (!el.src) {
+        el.muted = true;
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            el.pause();
+            el.muted = false;
+            localAudioUnlocked = true;
+          }).catch(() => {
+            el.muted = false;
+          });
+        } else {
+          el.muted = false;
+          localAudioUnlocked = true;
+        }
+      }
+    } catch (_) {
+      try { el.muted = false; } catch (__) {}
+    }
+  }
+
+  function stopLocalPlayerAudio(clearSrc = false) {
+    localAudioAutoplayBlocked = false;
+    if (localAudioEl) {
+      try { localAudioEl.pause(); } catch (_) {}
+      if (clearSrc) {
+        try {
+          localAudioEl.removeAttribute("src");
+          localAudioEl.load();
+        } catch (_) {}
+        localAudioUrl = null;
+        localAudioTrackToken = 0;
+        localAudioReplaySeq = 0;
+      }
+    }
+    updatePlayerSoundButtonUI();
+  }
+
+  function syncLocalPlayerAudio(state, isHost) {
+    if (isHost || !localAudioEnabled || !state) {
+      stopLocalPlayerAudio(isHost || !state);
+      return;
+    }
+
+    const activePhase = state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED";
+    const a = state.audio || null;
+    if (!activePhase || !a || !a.previewUrl || a.status === "IDLE" || a.status === "LOADING" || a.status === "ERROR") {
+      if (localAudioEl && !localAudioEl.paused) {
+        try { localAudioEl.pause(); } catch (_) {}
+      }
+      if (!activePhase) {
+        stopLocalPlayerAudio(true);
+      }
+      return;
+    }
+
+    const el = ensureLocalAudioEl();
+    localAudioLimitMs = Math.max(10000, Number(a.durationMs) || 30000);
+    const nextToken = Number(a.trackToken) || 0;
+    const nextReplaySeq = Number(a.replaySeq) || 0;
+    const trackChanged = (a.previewUrl !== localAudioUrl) || (nextToken !== 0 && nextToken !== localAudioTrackToken);
+    const replayed = !trackChanged && nextReplaySeq !== localAudioReplaySeq;
+
+    if (trackChanged) {
+      localAudioUrl = a.previewUrl;
+      localAudioTrackToken = nextToken;
+      localAudioReplaySeq = nextReplaySeq;
+      localAudioAutoplayBlocked = false;
+      el.muted = false;
+      el.src = a.previewUrl;
+      const startSec = Math.max(0, (a.positionMs || 0) / 1000);
+      try { el.currentTime = startSec; } catch (_) {}
+    } else if (replayed) {
+      localAudioReplaySeq = nextReplaySeq;
+      localAudioAutoplayBlocked = false;
+      try { el.currentTime = 0; } catch (_) {}
+    }
+
+    if (a.status === "PLAYING") {
+      const targetSec = Math.max(0, (a.positionMs || 0) / 1000);
+      if (el.readyState >= 1 && Math.abs((el.currentTime || 0) - targetSec) > 1.25) {
+        try { el.currentTime = targetSec; } catch (_) {}
+      }
+      if (el.paused) {
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            localAudioUnlocked = true;
+            if (localAudioAutoplayBlocked) {
+              localAudioAutoplayBlocked = false;
+              updatePlayerSoundButtonUI();
+              notifyStaticMenuOfLocalAudioChange();
+            }
+          }).catch(() => {
+            if (!localAudioAutoplayBlocked) {
+              localAudioAutoplayBlocked = true;
+              updatePlayerSoundButtonUI();
+              notifyStaticMenuOfLocalAudioChange();
+            }
+          });
+        }
+      }
+    } else {
+      // PAUSED or FINISHED
+      if (!el.paused) {
+        try { el.pause(); } catch (_) {}
+      }
+    }
+  }
+
+  function setLocalAudioEnabled(enabled, silent = false) {
+    if (isCurrentUserHost()) return;
+    localAudioEnabled = !!enabled;
+    try {
+      localStorage.setItem("tuneline_local_audio_enabled", localAudioEnabled ? "1" : "0");
+    } catch (_) {}
+
+    if (localAudioEnabled) {
+      unlockLocalAudioFromGesture();
+      if (currentState) syncLocalPlayerAudio(currentState, false);
+      if (!silent) showToast("🔊 Sound auf deinem Gerät aktiviert");
+    } else {
+      stopLocalPlayerAudio(false);
+      if (!silent) showToast("🔇 Sound auf deinem Gerät deaktiviert");
+    }
+    updatePlayerSoundButtonUI();
+    notifyStaticMenuOfLocalAudioChange();
+  }
+
+  function toggleLocalAudioFromUser() {
+    if (isCurrentUserHost()) return;
+    if (localAudioEnabled && localAudioAutoplayBlocked) {
+      unlockLocalAudioFromGesture();
+      if (currentState) syncLocalPlayerAudio(currentState, false);
+      showToast("🔊 Sound auf deinem Gerät gestartet");
+      return;
+    }
+    setLocalAudioEnabled(!localAudioEnabled, false);
+  }
+
+  // Re-arm wake lock & unlock blocked player audio on touch
   document.addEventListener("pointerdown", () => {
+    if (localAudioEnabled && localAudioAutoplayBlocked && !isCurrentUserHost()) {
+      unlockLocalAudioFromGesture();
+    }
     if (isHostEmbeddedWebView() || !shouldKeepScreenAwake()) return;
     const nativeHeld = !!(screenWakeLock && !screenWakeLock.released);
     const fallbackPlaying = !!(keepAwakeFallbackActive && keepAwakeVideoEl && !keepAwakeVideoEl.paused);
@@ -389,7 +631,10 @@
       armWakeLockFromGesture();
     }
   }, { passive: true });
-  window.addEventListener("pagehide", releaseScreenWakeLock);
+  window.addEventListener("pagehide", () => {
+    releaseScreenWakeLock();
+    stopLocalPlayerAudio(true);
+  });
 
   function initPickers() {
     const ep = $("emojiPicker");
@@ -425,8 +670,17 @@
     });
 
     if (playerName) $("playerNameInput").value = playerName;
-    if (sessionStorage.getItem("tuneline_hide_rotate_hint") === "1") {
-      $("landscapeHint").classList.add("hidden");
+    if (isLandscapeHintDismissed()) {
+      const hint = $("landscapeHint");
+      if (hint) hint.classList.add("hidden");
+    }
+  }
+
+  function isLandscapeHintDismissed() {
+    try {
+      return localStorage.getItem("tuneline_hide_rotate_hint") === "1";
+    } catch (_) {
+      return false;
     }
   }
 
@@ -736,6 +990,20 @@
     }
   }
 
+  function openProfileEditor() {
+    forceEditProfile = true;
+    if (currentState) {
+      const me = currentState.players.find((p) => p.id === playerId) || null;
+      if (me) {
+        playerName = me.name;
+        selectedEmoji = me.avatarEmoji;
+        selectedColor = me.avatarColor;
+        initPickers();
+      }
+      applyState(currentState);
+    }
+  }
+
   window.TuneLineClient = {
     setTransport(transport) {
       activeTransport = transport || null;
@@ -762,10 +1030,36 @@
       lastRevealSignature = "";
       lastStatusBanner = "";
       clearRevealGuardTimer();
+      stopLocalPlayerAudio(true);
       setConnStatus("offline");
     },
     getPlayerId() {
       return playerId;
+    },
+    getState() {
+      return currentState;
+    },
+    getProfile() {
+      const me = currentState && currentState.players
+        ? currentState.players.find((p) => p.id === playerId) || null
+        : null;
+      return {
+        playerId,
+        playerName: me ? me.name : playerName,
+        avatarEmoji: me ? me.avatarEmoji : selectedEmoji,
+        avatarColor: me ? me.avatarColor : selectedColor,
+        joined: !!me
+      };
+    },
+    openProfileEditor,
+    toggleFullscreen,
+    isLocalAudioEnabled: () => localAudioEnabled,
+    isLocalAudioBlocked: () => localAudioAutoplayBlocked,
+    setLocalAudioEnabled,
+    toggleLocalAudio: toggleLocalAudioFromUser,
+    stopLocalAudio: () => stopLocalPlayerAudio(true),
+    refreshUI() {
+      if (currentState) applyState(currentState);
     },
     showToast,
     isFullscreen: isBrowserFullscreen
@@ -800,6 +1094,7 @@
       }
 
       $("timerSection").classList.remove("hidden");
+      if ($("timerSeconds")) $("timerSeconds").classList.remove("hidden");
       if (!timerRunning) {
         renderWaitingTimerUI(timerAnchorRemainingMs, timerTotalMs);
       }
@@ -810,9 +1105,13 @@
       timerLastPhase = "";
       timerLastLabel = "";
       $("timerSection").classList.add("hidden");
+      if ($("timerSeconds")) $("timerSeconds").classList.add("hidden");
     }
 
-    $("headerDeck").textContent = `${state.activeDeckName} · ${state.remainingSongsInDeck} übrig`;
+    const headerDeckEl = $("headerDeck");
+    if (headerDeckEl) {
+      headerDeckEl.textContent = `${state.activeDeckName} · ${state.remainingSongsInDeck} übrig`;
+    }
 
     if (state.statusBanner && state.statusBanner !== lastStatusBanner) {
       lastStatusBanner = state.statusBanner;
@@ -846,18 +1145,100 @@
       });
     }
 
-    const showJoin = forceEditProfile || !me;
-    const inActivePlay = !showJoin && (state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED");
+    const staticApp = window.TuneLineStaticApp || null;
+    const appRole = staticApp && typeof staticApp.getRole === "function" ? staticApp.getRole() : "player";
+    const isHost = appRole === "host";
+    const inRoom = appRole === "host" || appRole === "player";
+    const roomCode = staticApp && typeof staticApp.getRoomCode === "function" ? (staticApp.getRoomCode() || "") : "";
 
-    $("brandBlock").classList.toggle("hidden", inActivePlay);
+    const showJoin = forceEditProfile || !me;
+    const inLobby = !showJoin && state.phase === "LOBBY";
+    const inActivePlay = !showJoin && (state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED");
+    const inGameOver = !showJoin && state.phase === "GAME_OVER";
+
+    // Context-aware single-row Top-Bar
+    const topbar = $("appTopbar");
+    if (topbar) {
+      topbar.classList.toggle("is-game", inActivePlay);
+      topbar.classList.toggle("is-lobby", inLobby);
+    }
+    const showRoomChip = (inLobby || showJoin) && !!roomCode;
+    $("brandBlock").classList.toggle("hidden", showRoomChip || inActivePlay);
+    const roomChip = $("topbarRoomChip");
+    if (roomChip) {
+      roomChip.classList.toggle("hidden", !showRoomChip);
+      if (showRoomChip) {
+        const chipText = $("topbarRoomChipText");
+        if (chipText) {
+          chipText.textContent = isHost ? `QR · ${roomCode}` : `Raum ${roomCode}`;
+        }
+        roomChip.classList.toggle("is-host", isHost);
+        roomChip.title = isHost ? "QR-Code & Einladungslink anzeigen" : "Raum & Einladen öffnen";
+      }
+    }
+
+    const lobbyStatusEl = $("topbarLobbyStatus");
+    if (lobbyStatusEl) {
+      lobbyStatusEl.classList.toggle("hidden", !inLobby);
+      if (inLobby) {
+        lobbyStatusEl.textContent = `Lobby · ${state.players.length} Spieler`;
+      }
+    }
+
+    const hostAudioEl = $("hostAudioControls");
+    if (hostAudioEl) {
+      hostAudioEl.classList.toggle("hidden", !(inActivePlay && isHost));
+    }
     $("headerTurnChip").classList.toggle("hidden", !inActivePlay);
-    $("audioWavePill").classList.toggle("hidden", !inActivePlay);
-    $("btnScoreboard").classList.toggle("hidden", showJoin || state.phase === "LOBBY");
+    const playerSoundBtn = $("btnPlayerSound");
+    if (playerSoundBtn) {
+      playerSoundBtn.classList.toggle("hidden", isHost || !(inLobby || inActivePlay));
+    }
+    $("audioWavePill").classList.toggle("hidden", !(inActivePlay && !isHost));
+    $("btnScoreboard").classList.toggle("hidden", !inActivePlay);
+    const fsBtn = $("btnFullscreen");
+    if (fsBtn) {
+      // Keep fullscreen icon in Lobby/Join/GameOver and on wide landscape screens;
+      // during portrait gameplay it's inside the ☰ menu so the 1-row bar stays spacious!
+      fsBtn.classList.toggle("hide-game-portrait", inActivePlay);
+    }
+    const menuBtn = $("btnRoomMenu");
+    if (menuBtn) {
+      menuBtn.classList.toggle("hidden", !inRoom);
+    }
+
+    syncLocalPlayerAudio(state, isHost);
+    updatePlayerSoundButtonUI();
+
+    // One-time Landscape Hint: ONLY in Lobby on portrait if not permanently dismissed (NEVER over active game!)
+    const hintEl = $("landscapeHint");
+    if (hintEl) {
+      hintEl.classList.toggle("hidden", !inLobby || isLandscapeHintDismissed());
+    }
 
     $("viewJoin").classList.toggle("hidden", !showJoin);
-    $("viewLobby").classList.toggle("hidden", showJoin || state.phase !== "LOBBY");
+    $("viewLobby").classList.toggle("hidden", !inLobby);
     $("viewGame").classList.toggle("hidden", !inActivePlay);
-    $("viewGameOver").classList.toggle("hidden", showJoin || state.phase !== "GAME_OVER");
+    $("viewGameOver").classList.toggle("hidden", !inGameOver);
+
+    // Sync Join vs Edit Profile wording
+    const isEditingExisting = forceEditProfile && !!me;
+    const joinTitleEl = $("joinTitle");
+    if (joinTitleEl) {
+      joinTitleEl.textContent = isEditingExisting ? "Profil bearbeiten" : "Mitspielen & Songs einordnen!";
+    }
+    const joinSubmitEl = $("btnJoinSubmit");
+    if (joinSubmitEl) {
+      joinSubmitEl.textContent = isEditingExisting ? "Änderungen speichern" : "Lobby beitreten";
+    }
+    const joinCancelEl = $("btnJoinCancelEdit");
+    if (joinCancelEl) {
+      joinCancelEl.classList.toggle("hidden", !isEditingExisting);
+    }
+
+    if (staticApp && typeof staticApp.syncTopbarAndMenu === "function") {
+      staticApp.syncTopbarAndMenu(state);
+    }
 
     if (showJoin) {
       $("revealOverlay").classList.add("hidden");
@@ -877,7 +1258,7 @@
       lastRevealSignature = "";
       lastActiveTurnKey = "";
       lastRenderedBoardKey = "";
-      renderLobby(state, me);
+      renderLobby(state, me, isHost, roomCode);
       $("revealOverlay").classList.add("hidden");
     } else if (state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED") {
       renderGame(state, me);
@@ -907,6 +1288,18 @@
     return `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
   }
 
+  function formatDecadesSummary(selectedDecades) {
+    if (!Array.isArray(selectedDecades) || selectedDecades.length === 0) {
+      return "Alle Jahrzehnte";
+    }
+    const labels = selectedDecades
+      .slice()
+      .sort((a, b) => a - b)
+      .map((k) => (k === 1940 ? "30/40er" : `${String(k).slice(2)}er`));
+    if (labels.length <= 2) return labels.join(", ");
+    return `${labels.length} Jahrzehnte`;
+  }
+
   function ensureTimerEls() {
     if (!timerFillEl) timerFillEl = $("timerFill");
     if (!timerSecEl) timerSecEl = $("timerSeconds");
@@ -916,17 +1309,13 @@
   function renderWaitingTimerUI(remainingMs, totalMs) {
     ensureTimerEls();
     const ratio = Math.max(0, Math.min(1, remainingMs / Math.max(1, totalMs)));
-    const secs = Math.ceil(remainingMs / 1000);
-    if (timerLabelEl && timerLastLabel !== "waiting") {
-      timerLastLabel = "waiting";
-      timerLabelEl.textContent = "⏳ Warte auf Song…";
-    }
     if (timerFillEl) {
       timerFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
     }
-    if (timerSecEl && timerLastSecs !== secs) {
-      timerLastSecs = secs;
-      timerSecEl.textContent = `${secs} s`;
+    if (timerSecEl && timerLastLabel !== "waiting") {
+      timerLastLabel = "waiting";
+      timerLastSecs = null;
+      timerSecEl.textContent = "⏳";
     }
     if (timerLastPhase !== "waiting") {
       timerLastPhase = "waiting";
@@ -961,20 +1350,62 @@
     }
   }
 
-  function renderLobby(state, me) {
+  function renderLobby(state, me, isHost, roomCode) {
     const isBattle = state.gameMode === "BATTLE";
+    const staticApp = window.TuneLineStaticApp || null;
     syncModeSwitchers(state);
-    $("lobbyDeckTitle").textContent = state.activeDeckName;
-    const modeBadge = $("lobbyModeBadge");
-    if (modeBadge) {
-      modeBadge.textContent = isBattle ? "⚔️ BATTLE-MODUS" : "🎲 KLASSISCH";
-    }
-    const timerTxt = state.settings.turnDurationSec > 0
-      ? `Zugzeit: ${state.settings.turnDurationSec} s`
-      : "Zugzeit: Ohne Limit";
-    $("lobbyRulesSummary").textContent = `Ziel: ${state.settings.targetCards} Karten · ${timerTxt} · ${state.totalSongsInDeck} Songs`;
-    $("lobbyCount").textContent = String(state.players.length);
 
+    // 1. Compact Invite Card
+    const inviteCard = $("lobbyInviteCard");
+    if (inviteCard) {
+      inviteCard.classList.toggle("hidden", !roomCode);
+      if (roomCode) {
+        const codeEl = $("lobbyRoomCode");
+        if (codeEl) codeEl.textContent = roomCode;
+        const qrBtn = $("btnLobbyShowQr");
+        if (qrBtn) qrBtn.classList.toggle("hidden", !isHost);
+        const lanBadge = $("lobbyLanBadge");
+        const lanInfo = staticApp && typeof staticApp.getLocalLanInfo === "function" ? staticApp.getLocalLanInfo() : null;
+        if (lanBadge) {
+          lanBadge.classList.toggle("hidden", !(lanInfo && lanInfo.isLocalHostServer));
+        }
+      }
+    }
+
+    // 2. Clickable Playlist Card
+    const deckDot = $("lobbyDeckDot");
+    if (deckDot) deckDot.style.background = state.activeDeckAccentHex || "#FF4D6D";
+    $("lobbyDeckTitle").textContent = state.activeDeckName || "Playlist";
+    const deckMeta = $("lobbyDeckMeta");
+    if (deckMeta) {
+      const sub = state.activeDeckSubtitle ? ` · ${state.activeDeckSubtitle}` : "";
+      deckMeta.textContent = `${state.totalSongsInDeck} Songs${sub}`;
+    }
+    const playlistAction = $("lobbyPlaylistAction");
+    if (playlistAction) {
+      playlistAction.textContent = isHost ? "Ändern ›" : "Ansehen ›";
+    }
+
+    // 3. Mode & Rules Interactive Chips + Collapsible Help
+    const chipCards = $("chipTargetCards");
+    if (chipCards) chipCards.textContent = `${state.settings.targetCards} Karten`;
+    const chipTurn = $("chipTurnTime");
+    if (chipTurn) {
+      chipTurn.textContent = state.settings.turnDurationSec > 0
+        ? `${state.settings.turnDurationSec} s Zug`
+        : "Ohne Zug-Limit";
+    }
+    const chipSnippet = $("chipSnippetTime");
+    if (chipSnippet) chipSnippet.textContent = `${state.settings.snippetDurationSec || 30} s Hörprobe`;
+    const chipDecades = $("chipDecades");
+    if (chipDecades) chipDecades.textContent = formatDecadesSummary(state.settings.selectedDecades);
+    const chipAction = $("chipRulesAction");
+    if (chipAction) chipAction.textContent = isHost ? "Regeln ›" : "Details ›";
+
+    const howToTitle = $("lobbyHowToTitle");
+    if (howToTitle) {
+      howToTitle.textContent = isBattle ? "So funktioniert Battle" : "So funktioniert Klassisch";
+    }
     const rulesList = $("lobbyRulesList");
     if (rulesList) {
       if (isBattle) {
@@ -994,15 +1425,56 @@
       }
     }
 
+    // 4. Players Section (tap own entry to edit Name/Avatar; Host sees direct × remove on others)
+    $("lobbyCount").textContent = String(state.players.length);
     const list = $("lobbyPlayersList");
     list.innerHTML = "";
     state.players.forEach((p) => {
+      const isMe = p.id === me.id;
       const chip = document.createElement("div");
-      chip.className = "lobby-player-chip" + (p.id === me.id ? " is-me" : "");
-      chip.innerHTML = `
+      chip.className = "lobby-player-chip" + (isMe ? " is-me is-editable" : "");
+      if (isMe) {
+        chip.setAttribute("role", "button");
+        chip.setAttribute("tabindex", "0");
+        chip.setAttribute("aria-label", `${p.name} – Name und Avatar ändern`);
+        chip.title = "Name / Avatar ändern";
+        chip.onclick = () => openProfileEditor();
+        chip.onkeydown = (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            openProfileEditor();
+          }
+        };
+      }
+
+      const mainWrap = document.createElement("div");
+      mainWrap.className = "lobby-player-main";
+      mainWrap.innerHTML = `
         <span class="avatar-chip" style="background:${p.avatarColor}">${p.avatarEmoji}</span>
-        <span>${escapeHtml(p.name)}${p.id === me.id ? " (Du)" : ""}</span>
+        <span class="lobby-player-name">${escapeHtml(p.name)}${isMe ? " (Du)" : ""}</span>
       `;
+      chip.appendChild(mainWrap);
+
+      if (isMe) {
+        const editBadge = document.createElement("span");
+        editBadge.className = "lobby-edit-glyph";
+        editBadge.setAttribute("aria-hidden", "true");
+        editBadge.textContent = "✎";
+        chip.appendChild(editBadge);
+      } else if (isHost && staticApp && typeof staticApp.removePlayer === "function") {
+        const kickBtn = document.createElement("button");
+        kickBtn.type = "button";
+        kickBtn.className = "lobby-kick-btn";
+        kickBtn.setAttribute("aria-label", `${p.name} entfernen`);
+        kickBtn.title = `${p.name} entfernen`;
+        kickBtn.textContent = "×";
+        kickBtn.onclick = (ev) => {
+          ev.stopPropagation();
+          staticApp.removePlayer(p.id);
+        };
+        chip.appendChild(kickBtn);
+      }
+
       list.appendChild(chip);
     });
   }
@@ -1055,7 +1527,7 @@
       $("turnChipText").textContent = battle.mySubmitted ? "Eingeloggt" : "Battle";
       $("turnRoundPill").textContent = `R${state.roundNumber}`;
       battlePill.classList.toggle("hidden", state.phase !== "TURN_ACTIVE");
-      battlePill.textContent = `${battle.submittedCount}/${battle.totalPlayers} bereit`;
+      battlePill.textContent = `${battle.submittedCount}/${battle.totalPlayers}`;
       $("finalRoundBadge").classList.add("hidden");
     } else {
       av.style.background = activePlayer.avatarColor;
@@ -1864,16 +2336,16 @@
       const ratio = Math.max(0, Math.min(1, rem / Math.max(1, timerTotalMs)));
       const secs = Math.ceil(rem / 1000);
 
-      if (timerLabelEl && timerLastLabel !== "active") {
+      if (timerLastLabel !== "active") {
         timerLastLabel = "active";
-        timerLabelEl.textContent = "⏱ Zeit";
+        timerLastSecs = null;
       }
       if (timerFillEl) {
         timerFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
       if (timerSecEl && timerLastSecs !== secs) {
         timerLastSecs = secs;
-        timerSecEl.textContent = `${secs} s`;
+        timerSecEl.textContent = `${secs}s`;
       }
 
       const phase = secs <= 5 ? "danger" : (secs <= 10 ? "warn" : "active");
@@ -1923,7 +2395,7 @@
   // Event Listeners
   $("btnFullscreen").onclick = toggleFullscreen;
   $("btnDismissRotate").onclick = () => {
-    sessionStorage.setItem("tuneline_hide_rotate_hint", "1");
+    try { localStorage.setItem("tuneline_hide_rotate_hint", "1"); } catch (_) {}
     $("landscapeHint").classList.add("hidden");
   };
   const btnDismissIos = $("btnDismissIosTip");
@@ -1934,10 +2406,122 @@
     };
   }
 
+  const topbarRoomChip = $("topbarRoomChip");
+  if (topbarRoomChip) {
+    topbarRoomChip.onclick = () => {
+      const staticApp = window.TuneLineStaticApp;
+      if (!staticApp) return;
+      if (typeof staticApp.getRole === "function" && staticApp.getRole() === "host") {
+        if (typeof staticApp.openQrModal === "function") staticApp.openQrModal();
+      } else if (typeof staticApp.openRoomMenu === "function") {
+        staticApp.openRoomMenu("room");
+      }
+    };
+  }
+
+  const btnRoomMenu = $("btnRoomMenu");
+  if (btnRoomMenu) {
+    btnRoomMenu.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
+        window.TuneLineStaticApp.openRoomMenu();
+      }
+    };
+  }
+
+  const btnHostAudioPlay = $("btnHostAudioPlay");
+  if (btnHostAudioPlay) {
+    btnHostAudioPlay.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.toggleHostAudio === "function") {
+        window.TuneLineStaticApp.toggleHostAudio();
+      }
+    };
+  }
+
+  const btnHostAudioReplay = $("btnHostAudioReplay");
+  if (btnHostAudioReplay) {
+    btnHostAudioReplay.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.replayHostAudio === "function") {
+        window.TuneLineStaticApp.replayHostAudio();
+      }
+    };
+  }
+
+  const btnHostAudioSkip = $("btnHostAudioSkip");
+  if (btnHostAudioSkip) {
+    btnHostAudioSkip.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.skipHostSong === "function") {
+        window.TuneLineStaticApp.skipHostSong();
+      }
+    };
+  }
+
+  const btnLobbyCopyLink = $("btnLobbyCopyLink");
+  if (btnLobbyCopyLink) {
+    btnLobbyCopyLink.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.copyInviteLink === "function") {
+        window.TuneLineStaticApp.copyInviteLink();
+      }
+    };
+  }
+
+  const btnLobbyShowQr = $("btnLobbyShowQr");
+  if (btnLobbyShowQr) {
+    btnLobbyShowQr.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openQrModal === "function") {
+        window.TuneLineStaticApp.openQrModal();
+      }
+    };
+  }
+
+  const lobbyPlaylistCard = $("lobbyPlaylistCard");
+  if (lobbyPlaylistCard) {
+    lobbyPlaylistCard.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
+        window.TuneLineStaticApp.openRoomMenu("playlists");
+      }
+    };
+  }
+
+  const lobbyRulesChips = $("lobbyRulesChips");
+  if (lobbyRulesChips) {
+    const openRules = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
+        window.TuneLineStaticApp.openRoomMenu("settings");
+      }
+    };
+    lobbyRulesChips.onclick = openRules;
+    lobbyRulesChips.onkeydown = (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        openRules();
+      }
+    };
+  }
+
+  const btnLobbyHelpToggle = $("btnLobbyHelpToggle");
+  if (btnLobbyHelpToggle) {
+    btnLobbyHelpToggle.onclick = () => {
+      const box = $("lobbyHowToCollapse");
+      if (!box) return;
+      const willOpen = box.classList.contains("hidden");
+      box.classList.toggle("hidden", !willOpen);
+      btnLobbyHelpToggle.classList.toggle("active", willOpen);
+      btnLobbyHelpToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    };
+  }
+
+  const btnPlayerSound = $("btnPlayerSound");
+  if (btnPlayerSound) {
+    btnPlayerSound.onclick = () => toggleLocalAudioFromUser();
+  }
+
   $("audioWavePill").onclick = async () => {
+    if (localAudioEnabled && !isCurrentUserHost()) {
+      unlockLocalAudioFromGesture();
+    }
     try {
       await apiPost("/api/audio/replay", {});
-      showToast("Hörprobe wird am Host erneut abgespielt…");
+      showToast(localAudioEnabled ? "Hörprobe wird neu gestartet…" : "Hörprobe wird am Host erneut abgespielt…");
     } catch (_) {}
   };
 
@@ -1945,6 +2529,9 @@
     e.preventDefault();
     const name = $("playerNameInput").value.trim();
     if (!name) return;
+    if (localAudioEnabled && !isCurrentUserHost()) {
+      unlockLocalAudioFromGesture();
+    }
     try {
       const res = await apiPost("/api/join", {
         name,
@@ -1967,10 +2554,13 @@
     }
   });
 
-  $("btnSwitchProfile").onclick = () => {
-    forceEditProfile = true;
-    if (currentState) applyState(currentState);
-  };
+  const btnJoinCancelEdit = $("btnJoinCancelEdit");
+  if (btnJoinCancelEdit) {
+    btnJoinCancelEdit.onclick = () => {
+      forceEditProfile = false;
+      if (currentState) applyState(currentState);
+    };
+  }
 
   $("btnLobbyStart").onclick = async () => {
     try { await apiPost("/api/start", {}); } catch (err) { showToast(err.message); }
@@ -2010,6 +2600,9 @@
 
   $("btnNextTurn").onclick = async () => {
     if (performance.now() < revealUnlockAtMs) return;
+    if (localAudioEnabled && !isCurrentUserHost()) {
+      unlockLocalAudioFromGesture();
+    }
     try { await apiPost("/api/next", { playerId }); } catch (err) { showToast(err.message); }
   };
 
@@ -2056,6 +2649,7 @@
   initPickers();
   setupCardDragAndDrop();
   updateFullscreenButtonUI();
+  updatePlayerSoundButtonUI();
   if (activeTransport) {
     connectEvents();
     fetchStateFallback();

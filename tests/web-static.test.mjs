@@ -620,3 +620,33 @@ test("Returning player auto-join via loopback transport does not recurse or hang
   hostRef.stop();
 });
 
+test("WebGameEngine shares spoiler-free audio previewUrl only during active turns for local player sound", () => {
+  const engine = new WebGameEngine();
+  engine.setActiveDeck(makeSampleDeck());
+  const p1 = engine.joinPlayer("Lena", "#FF4D6D", "🎧");
+
+  const sampleAudio = {
+    status: "PLAYING",
+    songId: "secret_song_id_123",
+    previewUrl: "https://cdnt-preview.dzcdn.net/api/1/1/a/b/c/opaquehash.mp3",
+    trackToken: 7,
+    replaySeq: 2,
+    positionMs: 4200,
+    durationMs: 30000
+  };
+
+  // In LOBBY, previewUrl must never be exposed
+  const lobbyState = engine.buildClientState(p1.id, sampleAudio);
+  assert.equal(lobbyState.audio.previewUrl, null);
+
+  // In TURN_ACTIVE, previewUrl + trackToken + replaySeq are shared without leaking songId/title/artist/year
+  assert.equal(engine.startGame().ok, true);
+  const activeState = engine.buildClientState(p1.id, sampleAudio);
+  assert.equal(activeState.audio.previewUrl, sampleAudio.previewUrl);
+  assert.equal(activeState.audio.trackToken, 7);
+  assert.equal(activeState.audio.replaySeq, 2);
+  assert.equal(activeState.audio.songId, undefined);
+  const serialized = JSON.stringify(activeState);
+  assert.equal(serialized.includes("secret_song_id_123"), false);
+  assert.equal(serialized.includes(engine.state.currentMysterySong.title), false);
+});

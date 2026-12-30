@@ -116,11 +116,15 @@
 
       this.currentSong = null;
       this.loadToken = 0;
+      this.replaySeq = 0;
       this.snippetLimitMs = 30000;
       this.progressTimer = null;
       this.state = {
         status: "IDLE",
         songId: null,
+        previewUrl: null,
+        trackToken: 0,
+        replaySeq: 0,
         positionMs: 0,
         durationMs: 30000,
         errorMessage: null,
@@ -232,12 +236,16 @@
       if (!song) return;
 
       const token = ++this.loadToken;
+      this.replaySeq = 0;
       this.currentSong = song;
       this.snippetLimitMs = Math.max(10, Math.min(60, Number(snippetDurationSec) || 30)) * 1000;
 
       this._emit({
         status: "LOADING",
         songId: song.id,
+        previewUrl: null,
+        trackToken: token,
+        replaySeq: 0,
         positionMs: 0,
         durationMs: this.snippetLimitMs,
         errorMessage: null,
@@ -251,6 +259,9 @@
         this._emit({
           status: "ERROR",
           songId: song.id,
+          previewUrl: null,
+          trackToken: token,
+          replaySeq: 0,
           positionMs: 0,
           durationMs: this.snippetLimitMs,
           errorMessage: "Keine Hörprobe gefunden – bitte Song überspringen."
@@ -266,6 +277,9 @@
         this._emit({
           status: "PAUSED",
           songId: song.id,
+          previewUrl: url,
+          trackToken: token,
+          replaySeq: 0,
           positionMs: 0,
           durationMs: this.snippetLimitMs,
           autoplayBlocked: false
@@ -279,6 +293,9 @@
         this._emit({
           status: "PLAYING",
           songId: song.id,
+          previewUrl: url,
+          trackToken: token,
+          replaySeq: 0,
           positionMs: 0,
           durationMs: this.snippetLimitMs,
           errorMessage: null,
@@ -292,6 +309,9 @@
         this._emit({
           status: "PAUSED",
           songId: song.id,
+          previewUrl: url,
+          trackToken: token,
+          replaySeq: 0,
           positionMs: 0,
           durationMs: this.snippetLimitMs,
           errorMessage: null,
@@ -327,19 +347,21 @@
         await this.prepareAndPlay(this.currentSong, Math.round(this.snippetLimitMs / 1000), true);
         return;
       }
+      this.replaySeq += 1;
       this.audio.currentTime = 0;
       try {
         await this.audio.play();
-        this._emit({ status: "PLAYING", positionMs: 0, autoplayBlocked: false, errorMessage: null });
+        this._emit({ status: "PLAYING", positionMs: 0, replaySeq: this.replaySeq, autoplayBlocked: false, errorMessage: null });
         this._startProgressTicker(this.currentSong.id);
         this.onAudioStarted(this.currentSong.id);
       } catch (_) {
-        this._emit({ status: "PAUSED", autoplayBlocked: true });
+        this._emit({ status: "PAUSED", positionMs: 0, replaySeq: this.replaySeq, autoplayBlocked: true });
       }
     }
 
     stop() {
       this.loadToken += 1;
+      this.replaySeq = 0;
       this.currentSong = null;
       this._clearProgressTimer();
       try {
@@ -350,6 +372,9 @@
       this._emit({
         status: "IDLE",
         songId: null,
+        previewUrl: null,
+        trackToken: this.loadToken,
+        replaySeq: 0,
         positionMs: 0,
         durationMs: this.snippetLimitMs,
         errorMessage: null,

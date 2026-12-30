@@ -29,7 +29,9 @@
   let hostServer = null;
   let playerTransport = null;
   let hostStatus = { status: "idle", connectedPeers: 0, roomCode: null };
-  let activeDrawerTab = "stage"; // "stage" | "playlists" | "settings"
+  let joinedRoomCode = null;
+  let activeDrawerTab = "room"; // "room" | "playlists" | "settings" | "profile"
+  let showImportSubScreen = false;
   let activeImportTab = "deezer"; // "deezer" | "youtube" | "csv"
   let importState = { isImporting: false, processed: 0, total: 0, stage: "", error: null, success: null };
   let editingDeckId = null;
@@ -238,10 +240,13 @@
     if (role === "launcher") {
       updateLocalLanBannerInLauncher();
     } else if (role === "host") {
-      renderHostDrawerIfOpen();
+      renderRoomMenuIfOpen();
       const qrBackdrop = document.getElementById("tlQrModalBackdrop");
       if (qrBackdrop && !qrBackdrop.classList.contains("hidden")) {
         openQrModal();
+      }
+      if (root.TuneLineClient && typeof root.TuneLineClient.refreshUI === "function") {
+        root.TuneLineClient.refreshUI();
       }
     }
 
@@ -253,6 +258,12 @@
       }
     }
     return localLanInfo;
+  }
+
+  function getActiveRoomCode() {
+    if (role === "host") return hostStatus.roomCode || null;
+    if (role === "player") return joinedRoomCode || null;
+    return null;
   }
 
   function buildInviteUrl(roomCode) {
@@ -277,44 +288,11 @@
   function syncFullscreenBodyClass() {
     const fs = !!(root.TuneLineClient && root.TuneLineClient.isFullscreen());
     document.body.classList.toggle("tl-in-fullscreen", fs);
+    renderRoomMenuIfOpen();
   }
 
   function ensureShellDom() {
-    const appShell = document.getElementById("app");
-    if (!appShell) return;
-
-    // 1. Compact Host Dock inserted at top of #app (before .topbar)
-    if (!document.getElementById("tlHostDock")) {
-      const dock = el("div", { id: "tlHostDock", className: "tl-host-dock hidden" });
-      appShell.insertBefore(dock, appShell.firstChild);
-    }
-
-    // 2. Floating Host FAB (shown when Host is in fullscreen)
-    if (!document.getElementById("tlHostFab")) {
-      const fab = el("button", {
-        id: "tlHostFab",
-        type: "button",
-        className: "tl-host-fab",
-        text: "🎛 Host",
-        onclick: () => openHostDrawer("stage")
-      });
-      document.body.appendChild(fab);
-    }
-
-    // 3. Discreet Room Chip in topbar for remote WebRTC players
-    const topbarRight = document.querySelector(".topbar-right");
-    if (topbarRight && !document.getElementById("tlPlayerRoomChip")) {
-      const chip = el("button", {
-        id: "tlPlayerRoomChip",
-        type: "button",
-        className: "tl-player-room-chip hidden",
-        title: "Raum wechseln oder verlassen",
-        onclick: () => leaveRoomToLauncher()
-      });
-      topbarRight.insertBefore(chip, topbarRight.firstChild);
-    }
-
-    // 4. Start Launcher Overlay (with delegated cancel button handler so taps always work on mobile WebView)
+    // 1. Start Launcher Overlay (with delegated cancel button handler so taps always work on mobile WebView)
     if (!document.getElementById("tlStaticLauncher")) {
       const overlay = el("div", { id: "tlStaticLauncher", className: "tl-launcher-overlay" });
       const handleCancelDelegate = (e) => {
@@ -330,17 +308,17 @@
       document.body.appendChild(overlay);
     }
 
-    // 5. Host Drawer Modal
+    // 2. Unified Room Menu Modal (keeps tlHostDrawerBackdrop ID for Android BackHandler compatibility)
     if (!document.getElementById("tlHostDrawerBackdrop")) {
       const drawer = el("div", {
         id: "tlHostDrawerBackdrop",
         className: "tl-modal-backdrop hidden",
-        onclick: (e) => { if (e.target.id === "tlHostDrawerBackdrop") closeHostDrawer(); }
+        onclick: (e) => { if (e.target.id === "tlHostDrawerBackdrop") closeRoomMenu(); }
       });
       document.body.appendChild(drawer);
     }
 
-    // 6. QR Invite Quick Modal
+    // 3. QR Invite Quick Modal
     if (!document.getElementById("tlQrModalBackdrop")) {
       const qrModal = el("div", {
         id: "tlQrModalBackdrop",
@@ -520,7 +498,7 @@
       hostRevealGuardTimer = setTimeout(() => {
         hostRevealGuardTimer = null;
         revealGuardUntilMs = 0;
-        renderHostDrawerIfOpen();
+        renderRoomMenuIfOpen();
       }, 1020);
     }
   }
@@ -606,8 +584,8 @@
         },
         onStateChanged: () => {
           if (hostServer) hostServer.broadcastState();
-          renderHostDock();
-          renderHostDrawerIfOpen();
+          syncHostTopbarAudioControls();
+          renderRoomMenuIfOpen();
         }
       });
       audioController.unlockFromGesture();
@@ -624,8 +602,8 @@
         onStateChanged: (nextState) => {
           syncHostRevealGuard(nextState);
           if (hostServer) hostServer.broadcastState();
-          renderHostDock();
-          renderHostDrawerIfOpen();
+          syncHostTopbarAudioControls();
+          renderRoomMenuIfOpen();
         },
         onSettingsChanged: (newSettings) => {
           root.TuneLineImporter.saveHostSettings(newSettings);
@@ -654,8 +632,8 @@
         },
         onStatusChange: (st) => {
           hostStatus = st;
-          renderHostDock();
-          renderHostDrawerIfOpen();
+          syncHostTopbarAudioControls();
+          renderRoomMenuIfOpen();
         },
         onError: (err) => {
           if (role === "host") {
@@ -675,6 +653,7 @@
       }
 
       role = "host";
+      joinedRoomCode = roomCode;
       hideLauncher();
 
       // Update URL cleanly without reloading so accidental refresh keeps context visible
@@ -684,14 +663,9 @@
         window.history.replaceState({}, "", cleanUrl.toString());
       } catch (_) {}
 
-      const fab = document.getElementById("tlHostFab");
-      if (fab) fab.classList.add("active-host");
-      const chip = document.getElementById("tlPlayerRoomChip");
-      if (chip) chip.classList.add("hidden");
-
       // Connect Host's own 1:1 Player UI via zero-latency Loopback Transport!
       root.TuneLineClient.setTransport(hostServer.createLocalLoopbackTransport());
-      renderHostDock();
+      syncHostTopbarAudioControls();
       showToast(`Raum ${roomCode} aktiv – QR-Code zum Einladen öffnen!`);
     } catch (err) {
       if (startId !== hostStartSeq) return;
@@ -720,10 +694,6 @@
       connectionMode: effectiveMode,
       onStatusChange: (status, message) => {
         if (role === "player") {
-          const chip = document.getElementById("tlPlayerRoomChip");
-          if (chip) {
-            chip.textContent = status === "online" ? `Raum ${code} ✕` : `⏳ ${code}…`;
-          }
           if (status === "offline" && message) {
             showToast(message);
           }
@@ -742,13 +712,8 @@
         return;
       }
       role = "player";
+      joinedRoomCode = code;
       hideLauncher();
-
-      const chip = document.getElementById("tlPlayerRoomChip");
-      if (chip) {
-        chip.textContent = `Raum ${code} ✕`;
-        chip.classList.remove("hidden");
-      }
 
       root.TuneLineClient.setTransport(transport);
       showToast(`Mit Raum ${code} verbunden!`);
@@ -775,22 +740,30 @@
     }
     gameEngine = null;
     hostStatus = { status: "idle", connectedPeers: 0, roomCode: null };
+    joinedRoomCode = null;
+    showImportSubScreen = false;
+    editingDeckId = null;
     try { syncHostRevealGuard(null); } catch (_) {}
     if (root.TuneLineClient) {
       try { root.TuneLineClient.disconnectTransport(); } catch (_) {}
     }
-    const dock = document.getElementById("tlHostDock");
-    if (dock) dock.classList.add("hidden");
-    const fab = document.getElementById("tlHostFab");
-    if (fab) fab.classList.remove("active-host");
-    const chip = document.getElementById("tlPlayerRoomChip");
-    if (chip) chip.classList.add("hidden");
-    closeHostDrawer();
+    const hostAudioEl = document.getElementById("hostAudioControls");
+    if (hostAudioEl) hostAudioEl.classList.add("hidden");
+    const playerSoundEl = document.getElementById("btnPlayerSound");
+    if (playerSoundEl) playerSoundEl.classList.add("hidden");
+    const menuBtn = document.getElementById("btnRoomMenu");
+    if (menuBtn) menuBtn.classList.add("hidden");
+    const roomChip = document.getElementById("topbarRoomChip");
+    if (roomChip) roomChip.classList.add("hidden");
+    closeRoomMenu();
     closeQrModal();
   }
 
   function leaveRoomToLauncher() {
-    if (role === "host" && !window.confirm("Host-Raum wirklich schließen? Alle verbundenen Spieler werden getrennt.")) {
+    if (role === "host" && !window.confirm("Raum wirklich für alle beenden? Alle verbundenen Spieler werden getrennt.")) {
+      return;
+    }
+    if (role === "player" && !window.confirm("Möchtest du diesen Raum wirklich verlassen?")) {
       return;
     }
     cleanupSession();
@@ -823,107 +796,94 @@
   }
 
   function copyInviteLink() {
-    if (!hostStatus.roomCode) return;
-    const link = buildInviteUrl(hostStatus.roomCode);
+    const code = getActiveRoomCode();
+    if (!code) return;
+    const link = buildInviteUrl(code);
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       navigator.clipboard.writeText(link).then(
         () => showToast("Einladungslink kopiert!"),
         () => {
           if (fallbackCopyText(link)) showToast("Einladungslink kopiert!");
-          else showToast("Raum-Code: " + hostStatus.roomCode);
+          else showToast("Raum-Code: " + code);
         }
       );
     } else if (fallbackCopyText(link)) {
       showToast("Einladungslink kopiert!");
     } else {
-      showToast("Raum-Code: " + hostStatus.roomCode);
+      showToast("Raum-Code: " + code);
     }
   }
 
-  function renderHostDock() {
-    const dock = document.getElementById("tlHostDock");
-    if (!dock) return;
-    if (role !== "host" || !gameEngine || !audioController) {
-      dock.classList.add("hidden");
-      return;
-    }
-    dock.classList.remove("hidden");
-    dock.innerHTML = "";
+  function syncHostTopbarAudioControls() {
+    const playBtn = document.getElementById("btnHostAudioPlay");
+    const skipBtn = document.getElementById("btnHostAudioSkip");
+    if (!playBtn || role !== "host" || !gameEngine || !audioController) return;
 
     const st = gameEngine.state;
     const aud = audioController.state;
-    const inTurn = st.phase === "TURN_ACTIVE" || st.phase === "TURN_REVEALED";
-
-    const left = el("div", { className: "tl-host-dock-group" }, [
-      el("span", { className: "tl-host-badge", text: "HOST" }),
-      el("button", {
-        type: "button",
-        className: "tl-dock-pill code-pill",
-        title: "QR-Code & Einladungslink anzeigen",
-        text: `QR · ${hostStatus.roomCode || "…"}`,
-        onclick: () => openQrModal()
-      }),
-      el("span", {
-        className: "tl-dock-pill",
-        text: `👥 ${st.players.length} (${hostStatus.connectedPeers} remote)`
-      })
-    ]);
-
-    const rightItems = [];
-    if (inTurn) {
-      const playLabel = aud.autoplayBlocked
-        ? "▶ Ton starten!"
-        : (aud.status === "PLAYING" ? "⏸ Pause" : (aud.status === "LOADING" ? "⏳ Lädt…" : "▶ Play"));
-      rightItems.push(el("button", {
-        type: "button",
-        className: "tl-dock-pill" + (aud.autoplayBlocked ? " alert-pill" : ""),
-        text: playLabel,
-        onclick: () => audioController.togglePlayPause()
-      }));
-      rightItems.push(el("button", {
-        type: "button",
-        className: "tl-dock-pill",
-        title: "Hörprobe neu starten",
-        text: "↻",
-        onclick: () => audioController.replay()
-      }));
-      if (st.phase === "TURN_ACTIVE") {
-        rightItems.push(el("button", {
-          type: "button",
-          className: "tl-dock-pill",
-          title: "Anderen Song ziehen",
-          text: "⏭ Skip",
-          onclick: () => {
-            audioController.unlockFromGesture();
-            const res = gameEngine.skipCurrentSong("Song übersprungen – neuer Song gezogen!");
-            if (!res.ok) showToast(res.error);
-          }
-        }));
-      }
+    if (aud.autoplayBlocked) {
+      playBtn.textContent = "▶";
+      playBtn.classList.add("alert");
+      playBtn.title = "Ton starten (Autoplay blockiert)";
+      playBtn.setAttribute("aria-label", "Ton starten");
+    } else if (aud.status === "PLAYING") {
+      playBtn.textContent = "⏸";
+      playBtn.classList.remove("alert");
+      playBtn.title = "Hörprobe pausieren";
+      playBtn.setAttribute("aria-label", "Hörprobe pausieren");
+    } else if (aud.status === "LOADING") {
+      playBtn.textContent = "⏳";
+      playBtn.classList.remove("alert");
+      playBtn.title = "Hörprobe lädt…";
+      playBtn.setAttribute("aria-label", "Hörprobe lädt");
+    } else {
+      playBtn.textContent = "▶";
+      playBtn.classList.remove("alert");
+      playBtn.title = "Hörprobe abspielen";
+      playBtn.setAttribute("aria-label", "Hörprobe abspielen");
     }
 
-    rightItems.push(el("button", {
-      type: "button",
-      className: "tl-dock-pill primary-pill",
-      text: "🎛 Host-Menü",
-      onclick: () => openHostDrawer(activeDrawerTab)
-    }));
+    if (skipBtn) {
+      skipBtn.classList.toggle("hidden", st.phase !== "TURN_ACTIVE");
+    }
+  }
 
-    dock.appendChild(left);
-    dock.appendChild(el("div", { className: "tl-host-dock-group" }, rightItems));
+  function toggleHostAudio() {
+    if (role !== "host" || !audioController) return;
+    audioController.togglePlayPause();
+    syncHostTopbarAudioControls();
+  }
+
+  function replayHostAudio() {
+    if (role !== "host" || !audioController) return;
+    audioController.replay();
+    syncHostTopbarAudioControls();
+  }
+
+  function skipHostSong() {
+    if (role !== "host" || !gameEngine || !audioController) return;
+    audioController.unlockFromGesture();
+    const res = gameEngine.skipCurrentSong("Song übersprungen – neuer Song gezogen!");
+    if (!res.ok) showToast(res.error);
+  }
+
+  function removePlayerById(targetId) {
+    if (role !== "host" || !gameEngine || !targetId) return;
+    gameEngine.removePlayer(targetId);
   }
 
   function openQrModal() {
     const backdrop = document.getElementById("tlQrModalBackdrop");
-    if (!backdrop || !hostStatus.roomCode) return;
+    const code = getActiveRoomCode();
+    if (!backdrop || !code) return;
     backdrop.classList.remove("hidden");
     backdrop.innerHTML = "";
 
-    const inviteUrl = buildInviteUrl(hostStatus.roomCode);
+    const inviteUrl = buildInviteUrl(code);
     const qrWrap = el("div", { className: "tl-qr-box" });
     qrWrap.innerHTML = root.TuneLineQR.renderQrSvg(inviteUrl, 230);
 
-    const lanHint = localLanInfo.isLocalHostServer
+    const lanHint = localLanInfo.isLocalHostServer && role === "host"
       ? el("div", {
           className: "tl-lan-inline-note" + (localLanInfo.lanBaseUrl ? "" : " warning"),
           text: localLanInfo.lanBaseUrl
@@ -941,7 +901,7 @@
         onclick: copyInviteLink
       })
     ];
-    if (localLanInfo.isLocalHostServer) {
+    if (localLanInfo.isLocalHostServer && role === "host") {
       modalActions.push(el("button", {
         type: "button",
         className: "tl-btn tl-btn-outline",
@@ -958,13 +918,13 @@
 
     const sheet = el("div", { className: "tl-drawer-sheet", style: "max-width:440px" }, [
       el("div", { className: "tl-drawer-header" }, [
-        el("h2", { text: localLanInfo.isLocalHostServer ? "📱 Lokal im WLAN einladen" : "📱 Spieler einladen (WebRTC)" }),
-        el("button", { type: "button", className: "icon-close", text: "✕", onclick: closeQrModal })
+        el("h2", { text: localLanInfo.isLocalHostServer ? "📱 Lokal im WLAN einladen" : "📱 Spieler einladen" }),
+        el("button", { type: "button", className: "icon-close", text: "✕", "aria-label": "Schließen", onclick: closeQrModal })
       ]),
       el("div", { className: "tl-drawer-body", style: "align-items:center;text-align:center;" }, [
         lanHint,
         qrWrap,
-        el("div", { className: "tl-big-code", text: hostStatus.roomCode }),
+        el("div", { className: "tl-big-code", text: code }),
         el("p", {
           style: "margin:0;font-size:0.84rem;color:#5B627A;word-break:break-all;",
           text: inviteUrl
@@ -980,48 +940,91 @@
     if (backdrop) backdrop.classList.add("hidden");
   }
 
-  function openHostDrawer(tab) {
-    if (tab) activeDrawerTab = tab;
+  function getMenuStateSnapshot() {
+    if (role === "host" && gameEngine) {
+      const st = gameEngine.state;
+      return {
+        phase: st.phase,
+        gameMode: st.settings.gameMode,
+        activeDeckId: st.activeDeckId,
+        activeDeckName: st.activeDeckName,
+        activeDeckSubtitle: gameEngine.activeDeck ? (gameEngine.activeDeck.subtitle || "") : "",
+        activeDeckAccentHex: gameEngine.activeDeck ? (gameEngine.activeDeck.accentHex || "#FF4D6D") : "#FF4D6D",
+        totalSongsInDeck: st.totalSongsInDeck,
+        remainingSongsInDeck: st.remainingSongsInDeck,
+        settings: st.settings,
+        players: st.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          avatarEmoji: p.avatarEmoji,
+          avatarColor: p.avatarColor,
+          cardCount: p.timeline.length,
+          bonusPoints: p.bonusPoints
+        }))
+      };
+    }
+    const clientSt = root.TuneLineClient && typeof root.TuneLineClient.getState === "function"
+      ? root.TuneLineClient.getState()
+      : null;
+    return clientSt || null;
+  }
+
+  function openRoomMenu(tab) {
+    if (role !== "host" && role !== "player") return;
+    if (tab) {
+      activeDrawerTab = tab;
+      if (tab !== "playlists") {
+        showImportSubScreen = false;
+        editingDeckId = null;
+      }
+    }
     const backdrop = document.getElementById("tlHostDrawerBackdrop");
     if (!backdrop) return;
     backdrop.classList.remove("hidden");
     lastDrawerRenderSig = "";
-    renderHostDrawer();
+    renderRoomMenu();
   }
 
-  function closeHostDrawer() {
+  function closeRoomMenu() {
     editingDeckId = null;
+    if (!importState.isImporting) showImportSubScreen = false;
     lastDrawerRenderSig = "";
     lastDrawerTabKey = "";
     const backdrop = document.getElementById("tlHostDrawerBackdrop");
     if (backdrop) backdrop.classList.add("hidden");
   }
 
-  function computeHostDrawerSignature() {
-    if (!gameEngine || !audioController) return "";
-    const st = gameEngine.state;
-    const aud = audioController.state;
-    const base = `${hostStatus.roomCode || ""}|${activeDrawerTab}|${editingDeckId || ""}|${localLanInfo.isLocalHostServer ? 1 : 0}|${localLanInfo.lanBaseUrl || ""}`;
-    if (activeDrawerTab === "stage") {
-      const playersSig = st.players.map((p) => `${p.id}:${p.timeline.length}:${p.bonusPoints}`).join(",");
-      const guardLocked = st.phase === "TURN_REVEALED" && performance.now() < revealGuardUntilMs ? "1" : "0";
-      return `${base}|${st.phase}|${st.settings.gameMode}|${st.activeDeckId}|${st.remainingSongsInDeck}|${aud.status}|${aud.autoplayBlocked ? 1 : 0}|${guardLocked}|${playersSig}`;
+  function computeRoomMenuSignature() {
+    const snap = getMenuStateSnapshot();
+    if (!snap) return "";
+    const code = getActiveRoomCode() || "";
+    const fs = !!(root.TuneLineClient && root.TuneLineClient.isFullscreen());
+    const localSnd = !!(root.TuneLineClient && typeof root.TuneLineClient.isLocalAudioEnabled === "function" && root.TuneLineClient.isLocalAudioEnabled());
+    const localSndBlocked = !!(root.TuneLineClient && typeof root.TuneLineClient.isLocalAudioBlocked === "function" && root.TuneLineClient.isLocalAudioBlocked());
+    const base = `${role}|${code}|${activeDrawerTab}|${editingDeckId || ""}|${showImportSubScreen ? 1 : 0}|${fs ? 1 : 0}|${localSnd ? 1 : 0}|${localSndBlocked ? 1 : 0}|${localLanInfo.isLocalHostServer ? 1 : 0}|${localLanInfo.lanBaseUrl || ""}`;
+    if (activeDrawerTab === "room") {
+      const playersSig = (snap.players || []).map((p) => `${p.id}:${p.cardCount}:${p.bonusPoints}:${p.name}`).join(",");
+      return `${base}|${snap.phase}|${hostStatus.connectedPeers}|${playersSig}`;
     }
     if (activeDrawerTab === "playlists") {
       const impSig = `${importState.isImporting ? 1 : 0}:${importState.processed}:${importState.total}:${importState.stage}:${importState.error || ""}:${importState.success || ""}`;
-      const decksSig = allDecks.map((d) => `${d.id}:${d.songs.length}`).join(",");
-      return `${base}|${st.activeDeckId}|${activeImportTab}|${impSig}|${decksSig}`;
+      const decksSig = role === "host" ? allDecks.map((d) => `${d.id}:${d.songs.length}`).join(",") : `${snap.activeDeckName}:${snap.totalSongsInDeck}`;
+      return `${base}|${snap.phase}|${snap.activeDeckId || snap.activeDeckName}|${activeImportTab}|${impSig}|${decksSig}`;
     }
-    // Settings tab: ignore timer ticks & audio ticks completely!
-    return `${base}|${st.totalSongsInDeck}|${JSON.stringify(st.settings)}`;
+    if (activeDrawerTab === "settings") {
+      return `${base}|${snap.phase}|${snap.totalSongsInDeck}|${JSON.stringify(snap.settings || {})}`;
+    }
+    const prof = root.TuneLineClient && typeof root.TuneLineClient.getProfile === "function"
+      ? root.TuneLineClient.getProfile()
+      : {};
+    return `${base}|${snap.phase}|${prof.playerName || ""}|${prof.avatarEmoji || ""}|${prof.avatarColor || ""}`;
   }
 
-  function renderHostDrawerIfOpen() {
+  function renderRoomMenuIfOpen() {
     const backdrop = document.getElementById("tlHostDrawerBackdrop");
     if (!backdrop || backdrop.classList.contains("hidden")) return;
-    const nextSig = computeHostDrawerSignature();
+    const nextSig = computeRoomMenuSignature();
     if (nextSig === lastDrawerRenderSig) return;
-    // Never yank focus away while user is typing a playlist URL / CSV or editing a year
     const activeEl = document.activeElement;
     if (
       activeEl &&
@@ -1031,54 +1034,102 @@
     ) {
       return;
     }
-    renderHostDrawer();
+    renderRoomMenu();
   }
 
-  function renderHostDrawer() {
+  function renderRoomMenu() {
     const backdrop = document.getElementById("tlHostDrawerBackdrop");
-    if (!backdrop || !gameEngine) return;
+    const snap = getMenuStateSnapshot();
+    if (!backdrop || !snap) return;
 
-    const currentTabKey = `${activeDrawerTab}|${editingDeckId || ""}`;
+    const currentTabKey = `${activeDrawerTab}|${editingDeckId || ""}|${showImportSubScreen ? 1 : 0}`;
     const prevBody = backdrop.querySelector(".tl-drawer-body");
     const prevScrollTop = (prevBody && currentTabKey === lastDrawerTabKey) ? prevBody.scrollTop : 0;
 
-    lastDrawerRenderSig = computeHostDrawerSignature();
+    lastDrawerRenderSig = computeRoomMenuSignature();
     lastDrawerTabKey = currentTabKey;
     backdrop.innerHTML = "";
 
-    const tabs = el("div", { className: "tl-drawer-tabs" }, [
+    const isHost = role === "host";
+    const roomCode = getActiveRoomCode() || "…";
+
+    const tabDefs = [
+      { id: "room", label: "Raum & Einladen" },
+      { id: "playlists", label: "Playlists" },
+      { id: "settings", label: "Spielregeln" },
+      { id: "profile", label: "Profil & Hilfe" }
+    ];
+
+    const tabs = el("div", { className: "tl-drawer-tabs", role: "tablist" }, tabDefs.map((t) =>
       el("button", {
         type: "button",
-        className: "tl-tab-btn" + (activeDrawerTab === "stage" ? " active" : ""),
-        text: "🎙 Bühne",
-        onclick: () => { editingDeckId = null; activeDrawerTab = "stage"; renderHostDrawer(); }
-      }),
-      el("button", {
-        type: "button",
-        className: "tl-tab-btn" + (activeDrawerTab === "playlists" ? " active" : ""),
-        text: "🎵 Playlists",
-        onclick: () => { activeDrawerTab = "playlists"; renderHostDrawer(); }
-      }),
-      el("button", {
-        type: "button",
-        className: "tl-tab-btn" + (activeDrawerTab === "settings" ? " active" : ""),
-        text: "⚙️ Regeln",
-        onclick: () => { editingDeckId = null; activeDrawerTab = "settings"; renderHostDrawer(); }
+        role: "tab",
+        "aria-selected": activeDrawerTab === t.id ? "true" : "false",
+        className: "tl-tab-btn" + (activeDrawerTab === t.id ? " active" : ""),
+        text: t.label,
+        onclick: () => {
+          editingDeckId = null;
+          if (t.id !== "playlists" && !importState.isImporting) showImportSubScreen = false;
+          activeDrawerTab = t.id;
+          renderRoomMenu();
+        }
       })
-    ]);
+    ));
 
     const body = el("div", { className: "tl-drawer-body" });
-    if (activeDrawerTab === "stage") renderStageTab(body);
-    else if (activeDrawerTab === "playlists") renderPlaylistsTab(body);
-    else renderSettingsTab(body);
+    if (activeDrawerTab === "room") renderRoomTab(body, snap, isHost, roomCode);
+    else if (activeDrawerTab === "playlists") renderPlaylistsTab(body, snap, isHost);
+    else if (activeDrawerTab === "settings") renderSettingsTab(body, snap, isHost);
+    else renderProfileHelpTab(body);
+
+    // Role-based sticky footer ("Spiel beenden")
+    const footerActions = [];
+    if (isHost) {
+      if (snap.phase !== "LOBBY") {
+        footerActions.push(el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-soft",
+          style: "flex:1;",
+          text: "↩ Zurück zur Lobby",
+          onclick: () => {
+            if (gameEngine) gameEngine.returnToLobby();
+            closeRoomMenu();
+          }
+        }));
+      }
+      footerActions.push(el("button", {
+        type: "button",
+        className: "tl-btn tl-btn-danger",
+        style: "flex:1;",
+        text: "Raum für alle beenden",
+        onclick: leaveRoomToLauncher
+      }));
+    } else {
+      footerActions.push(el("button", {
+        type: "button",
+        className: "tl-btn tl-btn-danger",
+        style: "flex:1;",
+        text: "Raum verlassen",
+        onclick: leaveRoomToLauncher
+      }));
+    }
+
+    const footer = el("div", { className: "tl-drawer-footer" }, footerActions);
 
     const sheet = el("div", { className: "tl-drawer-sheet" }, [
       el("div", { className: "tl-drawer-header" }, [
-        el("h2", { text: `TuneLine Host · Raum ${hostStatus.roomCode || "…"}` }),
-        el("button", { type: "button", className: "icon-close", text: "✕", onclick: closeHostDrawer })
+        el("div", { className: "tl-drawer-title-group" }, [
+          el("h2", { text: `Raum ${roomCode}` }),
+          el("span", {
+            className: "tl-role-pill" + (isHost ? " is-host" : ""),
+            text: isHost ? "HOST" : "MITSPIELER"
+          })
+        ]),
+        el("button", { type: "button", className: "icon-close", text: "✕", "aria-label": "Menü schließen", onclick: closeRoomMenu })
       ]),
       tabs,
-      body
+      body,
+      footer
     ]);
     backdrop.appendChild(sheet);
 
@@ -1087,20 +1138,16 @@
     }
   }
 
-  function renderStageTab(container) {
-    const st = gameEngine.state;
-    const aud = audioController.state;
-    const inviteUrl = hostStatus.roomCode ? buildInviteUrl(hostStatus.roomCode) : "";
-
-    // Card 1: Room Code + QR
+  function renderRoomTab(container, snap, isHost, roomCode) {
+    const inviteUrl = roomCode && roomCode !== "…" ? buildInviteUrl(roomCode) : "";
     const qrBox = el("div", { className: "tl-qr-box" });
-    if (inviteUrl) qrBox.innerHTML = root.TuneLineQR.renderQrSvg(inviteUrl, 136);
+    if (inviteUrl) qrBox.innerHTML = root.TuneLineQR.renderQrSvg(inviteUrl, 132);
 
     const inviteButtons = [
       el("button", { type: "button", className: "tl-btn tl-btn-blue tl-btn-sm", text: "🔗 Link kopieren", onclick: copyInviteLink }),
       el("button", { type: "button", className: "tl-btn tl-btn-outline tl-btn-sm", text: "🔍 Großer QR", onclick: openQrModal })
     ];
-    if (localLanInfo.isLocalHostServer) {
+    if (isHost && localLanInfo.isLocalHostServer) {
       inviteButtons.push(el("button", {
         type: "button",
         className: "tl-btn tl-btn-soft tl-btn-sm",
@@ -1109,7 +1156,7 @@
       }));
     }
 
-    const stageLanNote = localLanInfo.isLocalHostServer
+    const lanNote = (isHost && localLanInfo.isLocalHostServer)
       ? el("div", {
           className: "tl-lan-inline-note" + (localLanInfo.lanBaseUrl ? "" : " warning"),
           text: localLanInfo.lanBaseUrl
@@ -1118,154 +1165,137 @@
         })
       : null;
 
+    const remoteSub = isHost
+      ? `Raum-Code für Nachzügler · ${hostStatus.connectedPeers} Remote-Verbindungen`
+      : "Teile den Raum-Code oder QR-Code für weitere Mitspieler";
+
     container.appendChild(el("div", { className: "tl-section-card" }, [
-      el("h3", { className: "tl-section-title", text: "Einladen per QR-Code oder Raum-Code" }),
-      stageLanNote,
+      el("h3", { className: "tl-section-title", text: "Einladen & Raum-Code" }),
+      lanNote,
       el("div", { className: "tl-qr-layout" }, [
         qrBox,
-        el("div", { style: "flex:1;min-width:190px;display:flex;flex-direction:column;gap:8px;" }, [
-          el("div", { className: "tl-big-code", text: hostStatus.roomCode || "…" }),
-          el("div", {
-            style: "font-size:0.82rem;color:#5B627A;",
-            text: `Aktives Deck: ${st.activeDeckName} (${st.remainingSongsInDeck} Songs)`
-          }),
+        el("div", { style: "flex:1;min-width:185px;display:flex;flex-direction:column;gap:8px;" }, [
+          el("div", { className: "tl-big-code", text: roomCode }),
+          el("div", { style: "font-size:0.8rem;color:#5B627A;", text: remoteSub }),
           el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" }, inviteButtons)
         ])
       ])
     ]));
 
-    // Card 2: Mode Switch & Match Controls (Mode switch ONLY when no game is active!)
-    const canSwitch = st.phase === "LOBBY" || st.phase === "GAME_OVER";
-    const actionBtns = [];
-    if (st.phase === "LOBBY") {
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-coral",
-        style: "flex:1;",
-        text: "▶ Spiel starten",
-        onclick: () => {
-          audioController.unlockFromGesture();
-          const res = gameEngine.startGame();
-          if (!res.ok) showToast(res.error);
-          else closeHostDrawer();
-        }
-      }));
-    } else if (st.phase === "TURN_ACTIVE") {
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-blue tl-btn-sm",
-        text: aud.status === "PLAYING" ? "⏸ Pause" : "▶ Hörprobe abspielen",
-        onclick: () => audioController.togglePlayPause()
-      }));
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-soft tl-btn-sm",
-        text: "↻ Wiederholen",
-        onclick: () => audioController.replay()
-      }));
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-outline tl-btn-sm",
-        text: "⏭ Anderer Song",
-        onclick: () => {
-          audioController.unlockFromGesture();
-          const res = gameEngine.skipCurrentSong("Song übersprungen!");
-          if (!res.ok) showToast(res.error);
-        }
-      }));
-    } else if (st.phase === "TURN_REVEALED") {
-      const guardLocked = performance.now() < revealGuardUntilMs;
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-coral",
-        style: "flex:1;",
-        disabled: guardLocked,
-        text: "▶ Nächster Zug",
-        onclick: () => {
-          if (performance.now() < revealGuardUntilMs) return;
-          audioController.unlockFromGesture();
-          const res = gameEngine.nextTurn(null);
-          if (!res.ok) showToast(res.error);
-          else closeHostDrawer();
-        }
-      }));
-    } else if (st.phase === "GAME_OVER") {
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-coral",
-        style: "flex:1;",
-        text: "▶ Direkt neue Partie",
-        onclick: () => {
-          audioController.unlockFromGesture();
-          const res = gameEngine.restartGame();
-          if (!res.ok) showToast(res.error);
-          else closeHostDrawer();
-        }
-      }));
-    }
-
-    if (st.phase !== "LOBBY") {
-      actionBtns.push(el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-soft tl-btn-sm",
-        text: "Zur Lobby",
-        onclick: () => gameEngine.returnToLobby()
-      }));
-    }
-
-    container.appendChild(el("div", { className: "tl-section-card" }, [
-      el("h3", { className: "tl-section-title", text: "Spielmodus & Steuerung" }),
-      el("div", { className: "tl-chip-row" }, [
+    // Device Settings: Fullscreen (+ Optional Local Sound for Remote Players)
+    const isFs = !!(root.TuneLineClient && root.TuneLineClient.isFullscreen());
+    const deviceRows = [
+      el("div", { className: "tl-toggle-row" }, [
+        el("div", {}, [
+          el("div", { style: "font-weight:800;font-size:0.88rem;color:#141726;", text: "Vollbild & Bildschirm wach" }),
+          el("div", { style: "font-size:0.76rem;color:#5B627A;font-weight:500;", text: "Maximale Kartenfläche – besonders stark im Querformat" })
+        ]),
         el("button", {
           type: "button",
-          className: "tl-chip" + (st.settings.gameMode === "CLASSIC" ? " active" : ""),
-          disabled: !canSwitch,
-          text: "🎲 Klassisch",
-          onclick: () => { const r = gameEngine.setGameMode("CLASSIC"); if (!r.ok) showToast(r.error); }
-        }),
-        el("button", {
-          type: "button",
-          className: "tl-chip" + (st.settings.gameMode === "BATTLE" ? " active" : ""),
-          disabled: !canSwitch,
-          text: "⚔️ Battle (gleichzeitig)",
-          onclick: () => { const r = gameEngine.setGameMode("BATTLE"); if (!r.ok) showToast(r.error); }
+          className: "tl-btn tl-btn-sm " + (isFs ? "tl-btn-coral" : "tl-btn-outline"),
+          text: isFs ? "⤢ Beenden" : "⛶ Aktivieren",
+          onclick: () => {
+            if (root.TuneLineClient && typeof root.TuneLineClient.toggleFullscreen === "function") {
+              root.TuneLineClient.toggleFullscreen();
+            }
+          }
         })
-      ]),
-      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;" }, actionBtns)
-    ]));
+      ])
+    ];
 
-    // Card 3: Connected Players
-    const playerRows = st.players.length === 0
-      ? [el("p", { style: "margin:0;font-size:0.84rem;color:#5B627A;", text: "Noch keine Spieler beigetreten. Du kannst direkt im Hintergrund deinen Namen eingeben und mitspielen!" })]
-      : st.players.map((p) => el("div", { className: "tl-player-row" }, [
-          el("div", { style: "display:flex;align-items:center;gap:8px;" }, [
-            el("span", { text: p.avatarEmoji }),
-            el("strong", { text: p.name }),
-            el("span", { style: "font-size:0.78rem;color:#5B627A;", text: `${p.timeline.length} Karten · ${p.bonusPoints} Bonus` })
+    if (!isHost && root.TuneLineClient && typeof root.TuneLineClient.toggleLocalAudio === "function") {
+      const localSnd = !!(typeof root.TuneLineClient.isLocalAudioEnabled === "function" && root.TuneLineClient.isLocalAudioEnabled());
+      const localBlocked = !!(typeof root.TuneLineClient.isLocalAudioBlocked === "function" && root.TuneLineClient.isLocalAudioBlocked());
+      deviceRows.push(
+        el("div", { className: "tl-toggle-row" }, [
+          el("div", {}, [
+            el("div", { style: "font-weight:800;font-size:0.88rem;color:#141726;", text: "🔊 Sound auf meinem Gerät" }),
+            el("div", {
+              style: "font-size:0.76rem;color:#5B627A;font-weight:500;",
+              text: localBlocked
+                ? "Browser hat Autoplay blockiert – tippe zum Starten"
+                : "Spielt die Hörprobe synchron auch über dein eigenes Gerät ab"
+            })
           ]),
           el("button", {
             type: "button",
-            className: "tl-btn tl-btn-danger tl-btn-sm",
-            text: "Entfernen",
-            onclick: () => gameEngine.removePlayer(p.id)
+            className: "tl-btn tl-btn-sm " + (localSnd ? (localBlocked ? "tl-btn-blue" : "tl-btn-coral") : "tl-btn-outline"),
+            text: localSnd ? (localBlocked ? "▶ Starten" : "🔊 Aktiv") : "🔇 Aus",
+            onclick: () => {
+              root.TuneLineClient.toggleLocalAudio();
+              renderRoomMenu();
+            }
           })
-        ]));
+        ])
+      );
+    }
 
     container.appendChild(el("div", { className: "tl-section-card" }, [
-      el("h3", { className: "tl-section-title", text: `Spieler im Raum (${st.players.length})` }),
-      ...playerRows
+      el("h3", { className: "tl-section-title", text: "Mein Gerät" }),
+      ...deviceRows
     ]));
 
-    container.appendChild(el("button", {
-      type: "button",
-      className: "tl-btn tl-btn-danger",
-      text: "Host-Raum beenden & Startseite öffnen",
-      onclick: leaveRoomToLauncher
-    }));
+    // Players List (Single place for player management inside menu; Lobby also allows quick kick)
+    const myId = root.TuneLineClient && typeof root.TuneLineClient.getPlayerId === "function"
+      ? root.TuneLineClient.getPlayerId()
+      : "";
+    const players = snap.players || [];
+    const playerRows = players.length === 0
+      ? [el("p", { style: "margin:0;font-size:0.84rem;color:#5B627A;", text: "Noch keine Spieler beigetreten." })]
+      : players.map((p) => {
+          const isMe = p.id === myId;
+          const rowChildren = [
+            el("div", { style: "display:flex;align-items:center;gap:8px;min-width:0;" }, [
+              el("span", {
+                className: "avatar-chip",
+                style: `background:${p.avatarColor || "#FF4D6D"};width:28px;height:28px;font-size:14px;`,
+                text: p.avatarEmoji || "🎧"
+              }),
+              el("div", { style: "min-width:0;" }, [
+                el("div", { style: "font-weight:800;font-size:0.88rem;color:#141726;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", text: p.name + (isMe ? " (Du)" : "") }),
+                el("div", { style: "font-size:0.76rem;color:#5B627A;", text: `${p.cardCount} Karten · ⭐ ${p.bonusPoints}` })
+              ])
+            ])
+          ];
+          if (isHost) {
+            rowChildren.push(el("button", {
+              type: "button",
+              className: "tl-btn tl-btn-danger tl-btn-sm",
+              text: "Entfernen",
+              onclick: () => removePlayerById(p.id)
+            }));
+          }
+          return el("div", { className: "tl-player-row" }, rowChildren);
+        });
+
+    container.appendChild(el("div", { className: "tl-section-card" }, [
+      el("h3", { className: "tl-section-title", text: `Spieler im Raum (${players.length})` }),
+      ...playerRows
+    ]));
   }
 
-  function renderPlaylistsTab(container) {
-    // Sub-view: Song Year Editor for a custom deck
+  function renderPlaylistsTab(container, snap, isHost) {
+    // Read-only view for remote players
+    if (!isHost) {
+      container.appendChild(el("div", { className: "tl-section-card" }, [
+        el("h3", { className: "tl-section-title", text: "Aktive Playlist" }),
+        el("div", { className: "tl-deck-item selected", style: "cursor:default;" }, [
+          el("span", { className: "tl-deck-dot", style: `background:${snap.activeDeckAccentHex || "#FF4D6D"}` }),
+          el("div", { className: "tl-deck-meta" }, [
+            el("div", { className: "tl-deck-name", text: snap.activeDeckName || "Playlist" }),
+            el("div", { className: "tl-deck-sub", text: `${snap.totalSongsInDeck} Songs${snap.activeDeckSubtitle ? " · " + snap.activeDeckSubtitle : ""}` })
+          ]),
+          el("span", { style: "font-size:0.76rem;font-weight:800;color:#FF4D6D;", text: "✓ Aktiv" })
+        ]),
+        el("p", {
+          style: "margin:0;font-size:0.8rem;color:#5B627A;",
+          text: "Nur der Host kann Playlists wechseln oder eigene Playlists (Deezer, YouTube Music, CSV) importieren."
+        })
+      ]));
+      return;
+    }
+
+    // Sub-view 1: Song Year Editor for a custom deck
     if (editingDeckId) {
       const deck = allDecks.find((d) => d.id === editingDeckId);
       if (deck) {
@@ -1275,7 +1305,7 @@
             type: "button",
             className: "tl-btn tl-btn-soft tl-btn-sm",
             text: "← Zurück",
-            onclick: () => { editingDeckId = null; renderHostDrawer(); }
+            onclick: () => { editingDeckId = null; renderRoomMenu(); }
           })
         ]));
         deck.songs.slice(0, 200).forEach((s) => {
@@ -1311,179 +1341,205 @@
       editingDeckId = null;
     }
 
-    // Importer Card (Deezer Link + YouTube Music + CSV/Text)
-    const importCard = el("div", { className: "tl-section-card" }, [
-      el("h3", { className: "tl-section-title", text: "Eigene Playlist importieren (Deezer, YouTube Music oder CSV / Text)" }),
-      el("div", { className: "tl-chip-row" }, [
+    // Sub-view 2: Dedicated Import Sub-Screen (encapsulated behind "+ Eigene Playlist importieren")
+    if (showImportSubScreen || importState.isImporting) {
+      container.appendChild(el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;" }, [
+        el("h3", { className: "tl-section-title", text: "Eigene Playlist importieren" }),
         el("button", {
           type: "button",
-          className: "tl-chip" + (activeImportTab === "deezer" ? " active" : ""),
+          className: "tl-btn tl-btn-soft tl-btn-sm",
           disabled: importState.isImporting,
-          text: "🟣 Deezer-Link",
-          onclick: () => { activeImportTab = "deezer"; renderHostDrawer(); }
-        }),
-        el("button", {
-          type: "button",
-          className: "tl-chip" + (activeImportTab === "youtube" ? " active" : ""),
-          disabled: importState.isImporting,
-          text: "🔴 YouTube Music",
-          onclick: () => { activeImportTab = "youtube"; renderHostDrawer(); }
-        }),
-        el("button", {
-          type: "button",
-          className: "tl-chip" + (activeImportTab === "csv" ? " active" : ""),
-          disabled: importState.isImporting,
-          text: "📄 CSV / Text (bis 500)",
-          onclick: () => { activeImportTab = "csv"; renderHostDrawer(); }
+          text: "← Alle Playlists",
+          onclick: () => { showImportSubScreen = false; renderRoomMenu(); }
         })
-      ])
-    ]);
-
-    if (activeImportTab === "deezer") {
-      const urlInput = el("input", {
-        type: "url",
-        className: "tl-field",
-        placeholder: "https://www.deezer.com/de/playlist/...",
-        disabled: importState.isImporting
-      });
-      const goBtn = el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-blue",
-        disabled: importState.isImporting,
-        text: importState.isImporting ? "Importiere…" : "Deezer-Playlist importieren",
-        onclick: async () => {
-          const val = urlInput.value.trim();
-          if (!val) { showToast("Bitte Deezer-Link einfügen"); return; }
-          await runWebImport(() => root.TuneLineImporter.importDeezerPlaylist(val, builtInDecks, onImportProgress));
-        }
-      });
-      importCard.appendChild(urlInput);
-      importCard.appendChild(goBtn);
-    } else if (activeImportTab === "youtube") {
-      const urlInput = el("input", {
-        type: "url",
-        className: "tl-field",
-        placeholder: "https://music.youtube.com/playlist?list=...",
-        disabled: importState.isImporting
-      });
-      const hint = el("div", {
-        style: "font-size:0.78rem;color:#5B627A;line-height:1.35;",
-        text: "Öffentliche oder nicht gelistete YouTube-Music- / YouTube-Playlists (bis 500 Songs). Ermittelt automatisch die Erstveröffentlichung & 30s-Hörproben."
-      });
-      const goBtn = el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-coral",
-        disabled: importState.isImporting,
-        text: importState.isImporting ? "Importiere…" : "YouTube-Music-Playlist importieren",
-        onclick: async () => {
-          const val = urlInput.value.trim();
-          if (!val) { showToast("Bitte YouTube-Music-Playlist-Link einfügen"); return; }
-          await runWebImport(() => root.TuneLineImporter.importYoutubeMusicPlaylist(val, builtInDecks, onImportProgress));
-        }
-      });
-      importCard.appendChild(urlInput);
-      importCard.appendChild(hint);
-      importCard.appendChild(goBtn);
-    } else {
-      const nameInput = el("input", {
-        type: "text",
-        className: "tl-field",
-        placeholder: "Name der Playlist (optional)",
-        disabled: importState.isImporting
-      });
-      const textArea = el("textarea", {
-        className: "tl-field tl-textarea",
-        placeholder: "Exportify-CSV einfügen oder Zeilen im Format:\nQueen - Bohemian Rhapsody\nPrince - Purple Rain (1984)",
-        disabled: importState.isImporting
-      });
-      const countLabel = el("div", { style: "font-size:0.8rem;font-weight:700;color:#047857;", text: "" });
-      const updateCount = () => {
-        const txt = textArea.value;
-        if (!txt.trim()) { countLabel.textContent = ""; return; }
-        const n = root.TuneLineImporter.parseCsvOrText(txt).tracks.length;
-        countLabel.textContent = n > 0 ? `✓ ${n} Songs erkannt (max. 500)` : "Keine gültigen Zeilen erkannt";
-        countLabel.style.color = n > 0 ? "#047857" : "#991B1B";
-      };
-      textArea.oninput = updateCount;
-
-      const fileInput = el("input", {
-        type: "file",
-        accept: ".csv,.txt,text/csv,text/plain",
-        style: "display:none",
-        onchange: (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          if (file.size > 2 * 1024 * 1024) {
-            showToast("Datei zu groß (max. 2 MB)");
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = () => {
-            textArea.value = String(reader.result || "");
-            if (!nameInput.value.trim()) {
-              nameInput.value = file.name.replace(/\.(csv|txt)$/i, "").replace(/_/g, " ");
-            }
-            updateCount();
-          };
-          reader.readAsText(file, "UTF-8");
-        }
-      });
-
-      const pickBtn = el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-outline tl-btn-sm",
-        disabled: importState.isImporting,
-        text: "📂 CSV- oder TXT-Datei wählen",
-        onclick: () => fileInput.click()
-      });
-      const goBtn = el("button", {
-        type: "button",
-        className: "tl-btn tl-btn-blue",
-        disabled: importState.isImporting,
-        text: importState.isImporting ? "Importiere…" : "CSV / Text importieren",
-        onclick: async () => {
-          if (!textArea.value.trim()) { showToast("Bitte CSV oder Titelliste einfügen"); return; }
-          await runWebImport(() =>
-            root.TuneLineImporter.importCsvOrTextPlaylist(textArea.value, nameInput.value.trim(), builtInDecks, onImportProgress)
-          );
-        }
-      });
-
-      importCard.appendChild(fileInput);
-      importCard.appendChild(pickBtn);
-      importCard.appendChild(nameInput);
-      importCard.appendChild(textArea);
-      importCard.appendChild(countLabel);
-      importCard.appendChild(goBtn);
-    }
-
-    if (importState.isImporting) {
-      const pct = importState.total > 0 ? Math.round((importState.processed / importState.total) * 100) : 20;
-      importCard.appendChild(el("div", { className: "tl-progress-track" }, [
-        el("div", { className: "tl-progress-fill", style: `width:${pct}%` })
       ]));
-      importCard.appendChild(el("div", { style: "font-size:0.8rem;color:#5B627A;", text: importState.stage }));
+
+      const importCard = el("div", { className: "tl-section-card" }, [
+        el("div", { className: "tl-chip-row" }, [
+          el("button", {
+            type: "button",
+            className: "tl-chip" + (activeImportTab === "deezer" ? " active" : ""),
+            disabled: importState.isImporting,
+            text: "🟣 Deezer-Link",
+            onclick: () => { activeImportTab = "deezer"; renderRoomMenu(); }
+          }),
+          el("button", {
+            type: "button",
+            className: "tl-chip" + (activeImportTab === "youtube" ? " active" : ""),
+            disabled: importState.isImporting,
+            text: "🔴 YouTube Music",
+            onclick: () => { activeImportTab = "youtube"; renderRoomMenu(); }
+          }),
+          el("button", {
+            type: "button",
+            className: "tl-chip" + (activeImportTab === "csv" ? " active" : ""),
+            disabled: importState.isImporting,
+            text: "📄 CSV / Text",
+            onclick: () => { activeImportTab = "csv"; renderRoomMenu(); }
+          })
+        ])
+      ]);
+
+      if (activeImportTab === "deezer") {
+        const urlInput = el("input", {
+          type: "url",
+          className: "tl-field",
+          placeholder: "https://www.deezer.com/de/playlist/...",
+          disabled: importState.isImporting
+        });
+        const goBtn = el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-blue",
+          disabled: importState.isImporting,
+          text: importState.isImporting ? "Importiere…" : "Deezer-Playlist importieren",
+          onclick: async () => {
+            const val = urlInput.value.trim();
+            if (!val) { showToast("Bitte Deezer-Link einfügen"); return; }
+            await runWebImport(() => root.TuneLineImporter.importDeezerPlaylist(val, builtInDecks, onImportProgress));
+          }
+        });
+        importCard.appendChild(urlInput);
+        importCard.appendChild(goBtn);
+      } else if (activeImportTab === "youtube") {
+        const urlInput = el("input", {
+          type: "url",
+          className: "tl-field",
+          placeholder: "https://music.youtube.com/playlist?list=...",
+          disabled: importState.isImporting
+        });
+        const hint = el("div", {
+          style: "font-size:0.78rem;color:#5B627A;line-height:1.35;",
+          text: "Öffentliche oder nicht gelistete YouTube-Music- / YouTube-Playlists (bis 500 Songs). Ermittelt automatisch Erstveröffentlichung & 30s-Hörproben."
+        });
+        const goBtn = el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-coral",
+          disabled: importState.isImporting,
+          text: importState.isImporting ? "Importiere…" : "YouTube-Music-Playlist importieren",
+          onclick: async () => {
+            const val = urlInput.value.trim();
+            if (!val) { showToast("Bitte YouTube-Music-Playlist-Link einfügen"); return; }
+            await runWebImport(() => root.TuneLineImporter.importYoutubeMusicPlaylist(val, builtInDecks, onImportProgress));
+          }
+        });
+        importCard.appendChild(urlInput);
+        importCard.appendChild(hint);
+        importCard.appendChild(goBtn);
+      } else {
+        const nameInput = el("input", {
+          type: "text",
+          className: "tl-field",
+          placeholder: "Name der Playlist (optional)",
+          disabled: importState.isImporting
+        });
+        const textArea = el("textarea", {
+          className: "tl-field tl-textarea",
+          placeholder: "Exportify-CSV einfügen oder Zeilen im Format:\nQueen - Bohemian Rhapsody\nPrince - Purple Rain (1984)",
+          disabled: importState.isImporting
+        });
+        const countLabel = el("div", { style: "font-size:0.8rem;font-weight:700;color:#047857;", text: "" });
+        const updateCount = () => {
+          const txt = textArea.value;
+          if (!txt.trim()) { countLabel.textContent = ""; return; }
+          const n = root.TuneLineImporter.parseCsvOrText(txt).tracks.length;
+          countLabel.textContent = n > 0 ? `✓ ${n} Songs erkannt (max. 500)` : "Keine gültigen Zeilen erkannt";
+          countLabel.style.color = n > 0 ? "#047857" : "#991B1B";
+        };
+        textArea.oninput = updateCount;
+
+        const fileInput = el("input", {
+          type: "file",
+          accept: ".csv,.txt,text/csv,text/plain",
+          style: "display:none",
+          onchange: (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (file.size > 2 * 1024 * 1024) {
+              showToast("Datei zu groß (max. 2 MB)");
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              textArea.value = String(reader.result || "");
+              if (!nameInput.value.trim()) {
+                nameInput.value = file.name.replace(/\.(csv|txt)$/i, "").replace(/_/g, " ");
+              }
+              updateCount();
+            };
+            reader.readAsText(file, "UTF-8");
+          }
+        });
+
+        const pickBtn = el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-outline tl-btn-sm",
+          disabled: importState.isImporting,
+          text: "📂 CSV- oder TXT-Datei wählen",
+          onclick: () => fileInput.click()
+        });
+        const goBtn = el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-blue",
+          disabled: importState.isImporting,
+          text: importState.isImporting ? "Importiere…" : "CSV / Text importieren",
+          onclick: async () => {
+            if (!textArea.value.trim()) { showToast("Bitte CSV oder Titelliste einfügen"); return; }
+            await runWebImport(() =>
+              root.TuneLineImporter.importCsvOrTextPlaylist(textArea.value, nameInput.value.trim(), builtInDecks, onImportProgress)
+            );
+          }
+        });
+
+        importCard.appendChild(fileInput);
+        importCard.appendChild(pickBtn);
+        importCard.appendChild(nameInput);
+        importCard.appendChild(textArea);
+        importCard.appendChild(countLabel);
+        importCard.appendChild(goBtn);
+      }
+
+      if (importState.isImporting) {
+        const pct = importState.total > 0 ? Math.round((importState.processed / importState.total) * 100) : 20;
+        importCard.appendChild(el("div", { className: "tl-progress-track" }, [
+          el("div", { className: "tl-progress-fill", style: `width:${pct}%` })
+        ]));
+        importCard.appendChild(el("div", { style: "font-size:0.8rem;color:#5B627A;", text: importState.stage }));
+      }
+      if (importState.error) {
+        importCard.appendChild(el("div", { className: "tl-launcher-status error", text: importState.error }));
+      }
+      container.appendChild(importCard);
+      return;
     }
-    if (importState.error) {
-      importCard.appendChild(el("div", { className: "tl-launcher-status error", text: importState.error }));
-    }
+
+    // Default Playlists View: Ready-to-pick decks immediately on top + compact "+ Eigene Playlist importieren" CTA!
+    container.appendChild(el("button", {
+      type: "button",
+      className: "tl-btn tl-btn-outline tl-import-trigger-btn",
+      text: "＋ Eigene Playlist importieren (Deezer, YouTube, CSV)",
+      onclick: () => {
+        importState = Object.assign({}, importState, { error: null });
+        showImportSubScreen = true;
+        renderRoomMenu();
+      }
+    }));
+
     if (importState.success && !importState.isImporting) {
-      importCard.appendChild(el("div", {
-        style: "padding:8px 12px;border-radius:10px;background:#DDF7EC;color:#047857;font-size:0.82rem;font-weight:700;",
-        text: `✓ Importiert: ${importState.success}`
+      container.appendChild(el("div", {
+        style: "padding:8px 12px;border-radius:12px;background:#DDF7EC;color:#047857;font-size:0.82rem;font-weight:700;",
+        text: `✓ Importiert & aktiviert: ${importState.success}`
       }));
     }
-    container.appendChild(importCard);
 
     // Custom Decks Section
     if (customDecks.length > 0) {
       const customWrap = el("div", { className: "tl-deck-list" });
       customDecks.forEach((d) => customWrap.appendChild(buildDeckItem(d, true)));
-      container.appendChild(el("h3", { className: "tl-section-title", text: "Deine importierten Playlists" }));
+      container.appendChild(el("h3", { className: "tl-section-title", text: `Gespeicherte Playlists (${customDecks.length})` }));
       container.appendChild(customWrap);
     }
 
-    // Built-in 8 Decks Section
+    // Built-in 8 Decks Section immediately visible without scrolling past a big form
     const builtInWrap = el("div", { className: "tl-deck-list" });
     builtInDecks.forEach((d) => builtInWrap.appendChild(buildDeckItem(d, false)));
     container.appendChild(el("h3", { className: "tl-section-title", text: `Eingebaute Playlists (${builtInDecks.length})` }));
@@ -1501,13 +1557,14 @@
         onclick: (e) => {
           e.stopPropagation();
           editingDeckId = deck.id;
-          renderHostDrawer();
+          renderRoomMenu();
         }
       }));
       actions.push(el("button", {
         type: "button",
         className: "tl-btn tl-btn-danger tl-btn-sm",
         text: "✕",
+        "aria-label": `${deck.name} löschen`,
         onclick: (e) => {
           e.stopPropagation();
           customDecks = root.TuneLineImporter.deleteCustomDeck(deck.id);
@@ -1515,7 +1572,7 @@
           if (gameEngine.state.activeDeckId === deck.id && builtInDecks[0]) {
             selectDeck(builtInDecks[0]);
           }
-          renderHostDrawer();
+          renderRoomMenu();
         }
       }));
     }
@@ -1540,7 +1597,7 @@
     gameEngine.setActiveDeck(deck);
     root.TuneLineImporter.saveActiveDeckId(deck.id);
     showToast(`Playlist gewählt: ${deck.name}`);
-    renderHostDrawer();
+    renderRoomMenu();
   }
 
   function onImportProgress(p) {
@@ -1550,26 +1607,57 @@
       total: p.total || 0,
       stage: p.stage || ""
     });
-    renderHostDrawerIfOpen();
+    renderRoomMenuIfOpen();
   }
 
   async function runWebImport(fn) {
     importState = { isImporting: true, processed: 0, total: 0, stage: "Starte Import…", error: null, success: null };
-    renderHostDrawer();
+    renderRoomMenu();
     try {
       const deck = await fn();
       customDecks = root.TuneLineImporter.loadCustomDecks();
       allDecks = builtInDecks.concat(customDecks);
       selectDeck(deck);
       importState = { isImporting: false, processed: deck.songs.length, total: deck.songs.length, stage: "", error: null, success: deck.name };
+      showImportSubScreen = false;
     } catch (err) {
       importState = { isImporting: false, processed: 0, total: 0, stage: "", error: err.message || "Import fehlgeschlagen.", success: null };
     }
-    renderHostDrawer();
+    renderRoomMenu();
   }
 
-  function renderSettingsTab(container) {
-    const s = gameEngine.state.settings;
+  function renderSettingsTab(container, snap, isHost) {
+    const s = snap.settings || {};
+
+    // Read-only rules summary for remote players
+    if (!isHost) {
+      const decades = Array.isArray(s.selectedDecades) && s.selectedDecades.length > 0
+        ? s.selectedDecades.slice().sort((a, b) => a - b).map((k) => {
+            const match = DECADES.find((d) => d.key === k);
+            return match ? match.label : `${k}er`;
+          }).join(", ")
+        : "Alle Jahrzehnte";
+
+      const makeInfoRow = (label, value) => el("div", { className: "tl-readonly-row" }, [
+        el("span", { className: "tl-readonly-label", text: label }),
+        el("strong", { className: "tl-readonly-value", text: value })
+      ]);
+
+      container.appendChild(el("div", { className: "tl-section-card" }, [
+        el("h3", { className: "tl-section-title", text: "Aktive Spielregeln" }),
+        makeInfoRow("Spielmodus", s.gameMode === "BATTLE" ? "⚔️ Battle (gleichzeitig)" : "🎲 Klassisch (reihum)"),
+        makeInfoRow("Zielkarten", `${s.targetCards || 10} Karten`),
+        makeInfoRow("Zug-Timer", s.turnDurationSec > 0 ? `${s.turnDurationSec} Sekunden` : "Kein Limit"),
+        makeInfoRow("Hörproben-Länge", `${s.snippetDurationSec || 30} Sekunden`),
+        makeInfoRow("Jahrzehnte", decades),
+        makeInfoRow("Spieler-Bestätigung", s.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"),
+        el("p", {
+          style: "margin:4px 0 0;font-size:0.8rem;color:#5B627A;",
+          text: "Nur der Host kann diese Spielregeln ändern."
+        })
+      ]));
+      return;
+    }
 
     const makeChoiceRow = (title, options, currentVal, onSelect) => {
       return el("div", { className: "tl-section-card" }, [
@@ -1579,7 +1667,7 @@
             type: "button",
             className: "tl-chip" + (currentVal === opt.value ? " active" : ""),
             text: opt.label,
-            onclick: () => { onSelect(opt.value); renderHostDrawer(); }
+            onclick: () => { onSelect(opt.value); renderRoomMenu(); }
           })
         ))
       ]);
@@ -1622,7 +1710,7 @@
           type: "button",
           className: "tl-chip" + (selectedSet.size === 0 ? " active" : ""),
           text: "Alle",
-          onclick: () => { gameEngine.updateSettings({ selectedDecades: [] }); renderHostDrawer(); }
+          onclick: () => { gameEngine.updateSettings({ selectedDecades: [] }); renderRoomMenu(); }
         }),
         ...DECADES.map((d) => el("button", {
           type: "button",
@@ -1633,7 +1721,7 @@
             if (next.has(d.key)) next.delete(d.key);
             else next.add(d.key);
             gameEngine.updateSettings({ selectedDecades: Array.from(next) });
-            renderHostDrawer();
+            renderRoomMenu();
           }
         }))
       ])
@@ -1660,12 +1748,77 @@
     ]));
   }
 
+  function renderProfileHelpTab(container) {
+    const prof = root.TuneLineClient && typeof root.TuneLineClient.getProfile === "function"
+      ? root.TuneLineClient.getProfile()
+      : { playerName: "", avatarEmoji: "🎧", avatarColor: "#FF4D6D", joined: false };
+
+    // 1. Personal Profile Card
+    container.appendChild(el("div", { className: "tl-section-card" }, [
+      el("h3", { className: "tl-section-title", text: "Mein Profil" }),
+      el("div", { className: "tl-player-row" }, [
+        el("div", { style: "display:flex;align-items:center;gap:10px;min-width:0;" }, [
+          el("span", {
+            className: "avatar-chip",
+            style: `background:${prof.avatarColor || "#FF4D6D"};width:36px;height:36px;font-size:18px;`,
+            text: prof.avatarEmoji || "🎧"
+          }),
+          el("div", { style: "min-width:0;" }, [
+            el("div", { style: "font-weight:800;font-size:0.94rem;color:#141726;", text: prof.playerName || "Noch nicht beigetreten" }),
+            el("div", { style: "font-size:0.78rem;color:#5B627A;", text: prof.joined ? "Im Raum angemeldet" : "Tippe zum Einrichten" })
+          ])
+        ]),
+        el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-outline tl-btn-sm",
+          text: "✎ Ändern",
+          onclick: () => {
+            closeRoomMenu();
+            if (root.TuneLineClient && typeof root.TuneLineClient.openProfileEditor === "function") {
+              root.TuneLineClient.openProfileEditor();
+            }
+          }
+        })
+      ])
+    ]));
+
+    // 2. Game Rules Guide (Classic & Battle)
+    container.appendChild(el("div", { className: "tl-section-card" }, [
+      el("h3", { className: "tl-section-title", text: "Spielanleitung" }),
+      el("div", { className: "tl-help-block" }, [
+        el("strong", { text: "🎲 Klassisch (reihum)" }),
+        el("ul", { className: "tl-help-list" }, [
+          el("li", { text: "Jeder startet mit 1 offenen Musikkarte. Wer das früheste Jahr hat, beginnt." }),
+          el("li", { text: "Ziehe die verdeckte Karte per Drag & Drop in die passende Lücke deiner Zeitachse." }),
+          el("li", { text: "Stimmt das Erscheinungsjahr, behältst du die Karte. Titel & Interpret bringen bis zu +3 Extrapunkte!" })
+        ])
+      ]),
+      el("div", { className: "tl-help-block" }, [
+        el("strong", { text: "⚔️ Battle (alle gleichzeitig)" }),
+        el("ul", { className: "tl-help-list" }, [
+          el("li", { text: "Alle starten mit derselben Startkarte und sortieren denselben Song gleichzeitig ein." }),
+          el("li", { text: "Du kannst deine abgelegte Karte noch verschieben – erst wenn alle liegen, wird aufgedeckt." }),
+          el("li", { text: "Richtige und schnelle Tipps kassieren gestaffelte Speed-Bonus-Sterne!" })
+        ])
+      ])
+    ]));
+
+    // 3. Audio & Device Tips
+    container.appendChild(el("div", { className: "tl-section-card" }, [
+      el("h3", { className: "tl-section-title", text: "Audio- & Gerätetipps" }),
+      el("ul", { className: "tl-help-list" }, [
+        el("li", { text: "📱 Querformat & Vollbild: Drehe dein Handy quer oder aktiviere Vollbild (im Tab „Raum & Einladen“) für maximalen Platz auf dem Spieltisch." }),
+        el("li", { text: "🔊 Musik am Host & eigenem Gerät: Die 30-Sekunden-Hörproben laufen standardmäßig am Host (ideal mit Bluetooth-Lautsprecher). Mitspieler können über 🔊 oben oder unter „Raum & Einladen“ jederzeit den Sound zusätzlich auf dem eigenen Gerät aktivieren." }),
+        el("li", { text: "🍎 iPhone Safari: Über Teilen → „Zum Home-Bildschirm“ startet TuneLine im echten Vollbild ohne Adressleiste." })
+      ])
+    ]));
+  }
+
   function init() {
     appConnectionMode = loadInitialAppConnectionMode();
     ensureShellDom();
     document.addEventListener("fullscreenchange", syncFullscreenBodyClass);
     document.addEventListener("webkitfullscreenchange", syncFullscreenBodyClass);
-    // Also observe body ios-focus-mode class changes
     const obs = new MutationObserver(syncFullscreenBodyClass);
     obs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
@@ -1702,6 +1855,22 @@
     joinAsWebRtcPlayer,
     leaveRoomToLauncher,
     refreshLocalLanInfo,
-    setAppConnectionMode
+    setAppConnectionMode,
+    getRole: () => role,
+    getRoomCode: getActiveRoomCode,
+    getLocalLanInfo: () => localLanInfo,
+    openRoomMenu,
+    closeRoomMenu,
+    openQrModal,
+    copyInviteLink,
+    toggleHostAudio,
+    replayHostAudio,
+    skipHostSong,
+    removePlayer: removePlayerById,
+    onFullscreenChanged: () => renderRoomMenuIfOpen(),
+    syncTopbarAndMenu: () => {
+      syncHostTopbarAudioControls();
+      renderRoomMenuIfOpen();
+    }
   };
 })(typeof window !== "undefined" ? window : globalThis);
