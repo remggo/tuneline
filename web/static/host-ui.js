@@ -349,12 +349,13 @@
 
     const activeMode = getActiveLocalConnectionMode();
     const isDirect = localLanInfo.isLocalHostServer && activeMode === "direct";
+    const isJoinDirect = !hasNativeAndroidHostBridge() && isDirect;
 
     const joinBtn = el("button", {
       type: "button",
       className: "tl-btn tl-btn-blue",
       disabled: busy,
-      text: busy ? "Verbinde…" : (isDirect ? "Per direkter IP beitreten" : "Per WebRTC beitreten"),
+      text: busy ? "Verbinde…" : (isJoinDirect ? "Per direkter IP beitreten" : "Per WebRTC beitreten"),
       onclick: () => joinAsWebRtcPlayer(codeInput.value)
     });
 
@@ -689,8 +690,11 @@
     if (joinId !== hostStartSeq) return;
 
     const effectiveMode = explicitMode === "direct" ? "direct" : getActiveLocalConnectionMode();
+    // Inside the Android host app, the embedded 127.0.0.1 server only holds rooms hosted by this device itself.
+    // Joining another device's room by code must use PeerJS signaling rather than querying localhost.
+    const useLocalSignaling = !hasNativeAndroidHostBridge() && !!localLanInfo.localSignaling;
     const transport = new root.TuneLineWebRTC.WebRtcPlayerTransport(code, {
-      useLocalSignaling: !!localLanInfo.localSignaling,
+      useLocalSignaling,
       connectionMode: effectiveMode,
       onStatusChange: (status, message) => {
         if (role === "player") {

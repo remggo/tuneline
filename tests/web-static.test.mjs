@@ -650,3 +650,220 @@ test("WebGameEngine shares spoiler-free audio previewUrl only during active turn
   assert.equal(serialized.includes("secret_song_id_123"), false);
   assert.equal(serialized.includes(engine.state.currentMysterySong.title), false);
 });
+
+function createEventEmitter() {
+  const listeners = new Map();
+  return {
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(fn);
+    },
+    emit(event, ...args) {
+      for (const fn of (listeners.get(event) || []).slice()) {
+        fn(...args);
+      }
+    }
+  };
+}
+
+test("WebRtcHostServer recovers PeerJS signaling on disconnect, visibilitychange, and already-open connections", async () => {
+  require("../web/static/webrtc.js");
+  const webrtc = globalThis.TuneLineWebRTC;
+  const prevPeer = globalThis.Peer;
+  const prevDocument = globalThis.document;
+
+  const docListeners = new Map();
+  const mockDoc = {
+    visibilityState: "hidden",
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (docListeners.has(type)) docListeners.get(type).delete(fn);
+    },
+    dispatch(type) {
+      for (const fn of Array.from(docListeners.get(type) || [])) fn();
+    }
+  };
+  globalThis.document = mockDoc;
+
+  let createdPeer = null;
+  globalThis.Peer = class FakeHostPeer {
+    constructor(id) {
+      this.id = id;
+      this.disconnected = false;
+      this.destroyed = false;
+      this.reconnectCalls = 0;
+      this._ee = createEventEmitter();
+      createdPeer = this;
+      queueMicrotask(() => this._ee.emit("open", id));
+    }
+    on(ev, fn) { this._ee.on(ev, fn); }
+    emit(ev, ...args) { this._ee.emit(ev, ...args); }
+    reconnect() {
+      this.reconnectCalls++;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+  };
+
+  try {
+    const engine = new WebGameEngine();
+    engine.setActiveDeck(makeSampleDeck());
+    const audio = { state: { status: "IDLE" } };
+    const statuses = [];
+    const host = new webrtc.WebRtcHostServer(engine, audio, {
+      useLocalSignaling: false,
+      peerReconnectBaseMs: 25,
+      onStatusChange: (s) => statuses.push(s)
+    });
+
+    const code = await host.start("HOST42");
+    assert.equal(code, "HOST42");
+    assert.equal(statuses.at(-1).status, "online");
+
+    // Simulate mobile tab going to background and losing PeerJS signaling socket
+    createdPeer.disconnected = true;
+    createdPeer.emit("disconnected");
+    assert.equal(statuses.at(-1).status, "reconnecting");
+
+    // Returning to foreground should immediately attempt reconnect
+    mockDoc.visibilityState = "visible";
+    mockDoc.dispatch("visibilitychange");
+    assert.ok(createdPeer.reconnectCalls >= 1, "Expected immediate reconnect on visibilitychange");
+
+    // When PeerJS reconnects and emits open, host status must return to online
+    createdPeer.disconnected = false;
+    createdPeer.emit("open", createdPeer.id);
+    assert.equal(statuses.at(-1).status, "online");
+
+    // Incoming connection that is already open must receive initial state immediately
+    const sent = [];
+    const connEe = createEventEmitter();
+    const alreadyOpenConn = {
+      peer: "guest-1",
+      open: true,
+      on: (ev, fn) => connEe.on(ev, fn),
+      send: (msg) => sent.push(msg),
+      close: () => {}
+    };
+    createdPeer.emit("connection", alreadyOpenConn);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].type, "state");
+    assert.equal(statuses.at(-1).connectedPeers, 1);
+
+    // ICE failure must clean up the peer entry
+    connEe.emit("iceStateChanged", "failed");
+    assert.equal(statuses.at(-1).connectedPeers, 0);
+
+    host.stop();
+    assert.equal((docListeners.get("visibilitychange") || new Set()).size, 0);
+  } finally {
+    if (prevPeer === undefined) delete globalThis.Peer;
+    else globalThis.Peer = prevPeer;
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+test("WebRtcPlayerTransport retries transient PeerJS join errors and aborts cleanly on disconnect", async () => {
+  require("../web/static/webrtc.js");
+  const webrtc = globalThis.TuneLineWebRTC;
+  const prevPeer = globalThis.Peer;
+
+  let peerAttempt = 0;
+  const createdPeers = [];
+
+  globalThis.Peer = class FakeGuestPeer {
+    constructor() {
+      this.attempt = ++peerAttempt;
+      this.destroyed = false;
+      this.disconnected = false;
+      this._ee = createEventEmitter();
+      createdPeers.push(this);
+
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        if (this.attempt === 1) {
+          // Simulate host tab momentarily unavailable while switching back from messenger
+          this._ee.emit("error", { type: "peer-unavailable" });
+        } else {
+          this._ee.emit("open", "guest-peer-" + this.attempt);
+        }
+      });
+    }
+    on(ev, fn) { this._ee.on(ev, fn); }
+    connect() {
+      const connEe = createEventEmitter();
+      const conn = {
+        open: false,
+        sent: [],
+        on: (ev, fn) => connEe.on(ev, fn),
+        send: (msg) => conn.sent.push(msg),
+        close: () => { conn.open = false; }
+      };
+      queueMicrotask(() => {
+        if (this.destroyed) return;
+        if (this.attempt === 2) {
+          // Simulate transient data-channel failure on 2nd attempt
+          connEe.emit("error", new Error("ICE failed"));
+        } else {
+          conn.open = true;
+          connEe.emit("open");
+        }
+      });
+      return conn;
+    }
+    destroy() { this.destroyed = true; }
+  };
+
+  try {
+    const statusUpdates = [];
+    const transport = new webrtc.WebRtcPlayerTransport("MXUMZ9", {
+      useLocalSignaling: false,
+      joinMaxAttempts: 3,
+      joinAttemptTimeoutMs: 500,
+      joinRetryDelayMs: 10,
+      onStatusChange: (status, msg) => statusUpdates.push({ status, msg })
+    });
+
+    await transport.connect();
+    assert.equal(peerAttempt, 3);
+    assert.equal(createdPeers[0].destroyed, true);
+    assert.equal(createdPeers[1].destroyed, true);
+    assert.equal(transport.conn.open, true);
+    assert.equal(transport.reconnectTimer, null);
+    assert.equal(statusUpdates.at(-1).status, "online");
+    transport.disconnect();
+
+    // Verify disconnect() aborts an in-flight retry sleep cleanly
+    peerAttempt = 0;
+    globalThis.Peer = class AlwaysUnavailablePeer {
+      constructor() {
+        this.destroyed = false;
+        this._ee = createEventEmitter();
+        queueMicrotask(() => {
+          if (!this.destroyed) this._ee.emit("error", { type: "peer-unavailable" });
+        });
+      }
+      on(ev, fn) { this._ee.on(ev, fn); }
+      destroy() { this.destroyed = true; }
+    };
+
+    const abortedTransport = new webrtc.WebRtcPlayerTransport("ABORT1", {
+      useLocalSignaling: false,
+      joinMaxAttempts: 3,
+      joinAttemptTimeoutMs: 500,
+      joinRetryDelayMs: 5000
+    });
+    const connectPromise = abortedTransport.connect();
+    await new Promise((r) => setTimeout(r, 20));
+    abortedTransport.disconnect();
+    await assert.rejects(connectPromise, /abgebrochen/i);
+  } finally {
+    if (prevPeer === undefined) delete globalThis.Peer;
+    else globalThis.Peer = prevPeer;
+  }
+});

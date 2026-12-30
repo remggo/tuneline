@@ -240,9 +240,27 @@
       this.clients = new Map(); // peerId -> { conn, pc?, playerId }
       this.localPeers = new Map(); // clientId -> { pc, pendingIce, remoteReady }
       this.localPollTimer = null;
+      this.peerReconnectTimer = null;
+      this.peerReconnectAttempt = 0;
+      this.peerReconnectBaseMs = callbacks.peerReconnectBaseMs || 1500;
       this.localSubscribers = new Set(); // { getPlayerId, onState, onStatus }
       this.localNotifyQueued = false;
       this.destroyed = false;
+
+      this.boundVisibility = () => {
+        if (typeof document !== "undefined" && document.visibilityState === "visible") {
+          this._recoverHostSignalingIfNeeded();
+        }
+      };
+      this.boundOnline = () => {
+        this._recoverHostSignalingIfNeeded();
+      };
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", this.boundVisibility);
+      }
+      if (typeof root !== "undefined" && typeof root.addEventListener === "function") {
+        root.addEventListener("online", this.boundOnline);
+      }
     }
 
     async start(preferredRoomCode = null) {
@@ -625,14 +643,33 @@
     }
 
     _bindPeerEvents(peer) {
+      peer.on("open", () => {
+        if (this.destroyed || this.peer !== peer) return;
+        this.peerReconnectAttempt = 0;
+        if (this.peerReconnectTimer) {
+          clearTimeout(this.peerReconnectTimer);
+          this.peerReconnectTimer = null;
+        }
+        this._emitPeersCount();
+      });
+
       peer.on("connection", (conn) => {
+        const prev = this.clients.get(conn.peer);
+        if (prev && prev.conn && prev.conn !== conn) {
+          try { prev.conn.close(); } catch (_) {}
+        }
         const entry = { conn, playerId: null };
         this.clients.set(conn.peer, entry);
 
-        conn.on("open", () => {
+        let openedOnce = false;
+        const handleOpen = () => {
+          if (openedOnce) return;
+          openedOnce = true;
           this._emitPeersCount();
           this._sendStateToEntry(entry);
-        });
+        };
+
+        conn.on("open", handleOpen);
 
         conn.on("data", (msg) => {
           this._handleClientMessage(entry, msg);
@@ -644,17 +681,61 @@
 
         conn.on("close", handleClose);
         conn.on("error", handleClose);
+        if (typeof conn.on === "function") {
+          conn.on("iceStateChanged", (state) => {
+            if (state === "failed" || state === "closed") {
+              handleClose();
+            }
+          });
+        }
+
+        if (conn.open) {
+          handleOpen();
+        }
       });
 
       peer.on("disconnected", () => {
-        if (this.destroyed) return;
+        if (this.destroyed || this.peer !== peer) return;
         this.onStatusChange({ status: "reconnecting", connectedPeers: this.clients.size, roomCode: this.roomCode });
-        setTimeout(() => {
-          if (!this.destroyed && this.peer && !this.peer.destroyed && this.peer.disconnected) {
-            try { this.peer.reconnect(); } catch (_) {}
-          }
-        }, 1500);
+        this._scheduleHostPeerReconnect();
       });
+    }
+
+    _recoverHostSignalingIfNeeded() {
+      if (this.destroyed || this.useLocalSignaling || !this.peer || this.peer.destroyed) return;
+      if (!this.peer.disconnected) return;
+      if (this.peerReconnectTimer) {
+        clearTimeout(this.peerReconnectTimer);
+        this.peerReconnectTimer = null;
+      }
+      this.peerReconnectAttempt = 0;
+      try {
+        this.peer.reconnect();
+      } catch (_) {}
+      // If reconnect does not transition back to connected, keep retrying with backoff
+      this._scheduleHostPeerReconnect();
+    }
+
+    _scheduleHostPeerReconnect() {
+      if (this.destroyed || this.useLocalSignaling || !this.peer || this.peer.destroyed) return;
+      if (this.peerReconnectTimer) return;
+      this.peerReconnectAttempt++;
+      const delay = Math.min(8000, this.peerReconnectBaseMs * this.peerReconnectAttempt);
+      this.peerReconnectTimer = setTimeout(() => {
+        this.peerReconnectTimer = null;
+        if (this.destroyed || this.useLocalSignaling || !this.peer || this.peer.destroyed) return;
+        if (!this.peer.disconnected) {
+          this.peerReconnectAttempt = 0;
+          this._emitPeersCount();
+          return;
+        }
+        try {
+          this.peer.reconnect();
+        } catch (_) {}
+        if (!this.destroyed && this.peer && !this.peer.destroyed && this.peer.disconnected) {
+          this._scheduleHostPeerReconnect();
+        }
+      }, delay);
     }
 
     _emitPeersCount() {
@@ -753,6 +834,11 @@
         clearTimeout(this.localPollTimer);
         this.localPollTimer = null;
       }
+      if (this.peerReconnectTimer) {
+        clearTimeout(this.peerReconnectTimer);
+        this.peerReconnectTimer = null;
+      }
+      this.peerReconnectAttempt = 0;
       for (const entry of this.clients.values()) {
         try { entry.conn.close(); } catch (_) {}
       }
@@ -774,6 +860,12 @@
 
     stop() {
       this.destroyed = true;
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", this.boundVisibility);
+      }
+      if (typeof root !== "undefined" && typeof root.removeEventListener === "function") {
+        root.removeEventListener("online", this.boundOnline);
+      }
       this.localSubscribers.clear();
       this._teardownTransportOnly();
     }
@@ -786,6 +878,9 @@
       this.connectionMode = callbacks.connectionMode === "direct" ? "direct" : "webrtc";
       this.onStatusChange = callbacks.onStatusChange || (() => {});
       this.onFatalError = callbacks.onFatalError || (() => {});
+      this.joinMaxAttempts = Math.max(1, Number(callbacks.joinMaxAttempts) || 3);
+      this.joinAttemptTimeoutMs = Math.max(500, Number(callbacks.joinAttemptTimeoutMs) || 9000);
+      this.joinRetryDelayMs = Math.max(0, callbacks.joinRetryDelayMs != null ? Number(callbacks.joinRetryDelayMs) : 1200);
 
       this.peer = null;
       this.pc = null;
@@ -793,6 +888,8 @@
       this.conn = null;
       this.clientId = randomClientId();
       this.localPollTimer = null;
+      this.joinRetryTimer = null;
+      this.joinRetryCancel = null;
       this.destroyed = false;
       this.reqSeq = 0;
       this.pending = new Map();
@@ -801,13 +898,23 @@
       this.reconnectTimer = null;
       this.reconnectAttempt = 0;
       this.boundVisibility = () => {
-        if (document.visibilityState === "visible" && !this.destroyed) {
+        if (typeof document !== "undefined" && document.visibilityState === "visible" && !this.destroyed) {
           if (!this.conn || !this.conn.open) {
             this._scheduleReconnect(200);
           }
         }
       };
-      document.addEventListener("visibilitychange", this.boundVisibility);
+      this.boundOnline = () => {
+        if (!this.destroyed && (!this.conn || !this.conn.open)) {
+          this._scheduleReconnect(200);
+        }
+      };
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", this.boundVisibility);
+      }
+      if (typeof root !== "undefined" && typeof root.addEventListener === "function") {
+        root.addEventListener("online", this.boundOnline);
+      }
     }
 
     async connect() {
@@ -1120,9 +1227,85 @@
 
     async _connectPeerJs() {
       const PeerCtor = await loadPeerJs();
+      if (this.destroyed) {
+        throw new Error("Verbindung abgebrochen.");
+      }
 
+      const maxAttempts = this.joinMaxAttempts;
+      let lastErr = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (this.destroyed) {
+          throw new Error("Verbindung abgebrochen.");
+        }
+        if (attempt > 1) {
+          this.onStatusChange(
+            "connecting",
+            `Verbinde mit Raum ${this.roomCode} (Versuch ${attempt}/${maxAttempts})…`
+          );
+        }
+        try {
+          await this._connectPeerJsOnce(PeerCtor, this.joinAttemptTimeoutMs);
+          return;
+        } catch (err) {
+          lastErr = err;
+          const errType = (err && err.type) || "";
+          const retryable =
+            errType === "peer-unavailable" ||
+            errType === "timeout" ||
+            errType === "network" ||
+            errType === "disconnected" ||
+            errType === "server-error" ||
+            errType === "closed" ||
+            errType === "data-channel-error";
+
+          if (!retryable || attempt >= maxAttempts || this.destroyed) {
+            break;
+          }
+
+          const delay = this.joinRetryDelayMs * attempt;
+          this.onStatusChange(
+            "connecting",
+            errType === "peer-unavailable"
+              ? `Host antwortet noch nicht – neuer Versuch (${attempt + 1}/${maxAttempts})…`
+              : `Verbindung wird wiederholt (${attempt + 1}/${maxAttempts})…`
+          );
+          await this._sleepAbortable(delay);
+        }
+      }
+
+      if (this.destroyed) {
+        throw new Error("Verbindung abgebrochen.");
+      }
+      throw lastErr || new Error(`Verbindung zu Raum ${this.roomCode} fehlgeschlagen.`);
+    }
+
+    _sleepAbortable(ms) {
+      if (ms <= 0 || this.destroyed) return Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => {
+          this.joinRetryTimer = null;
+          this.joinRetryCancel = null;
+          resolve();
+        };
+        this.joinRetryCancel = () => {
+          if (this.joinRetryTimer) {
+            clearTimeout(this.joinRetryTimer);
+          }
+          done();
+        };
+        this.joinRetryTimer = setTimeout(done, ms);
+      });
+    }
+
+    _connectPeerJsOnce(PeerCtor, attemptTimeoutMs) {
       return new Promise((resolve, reject) => {
+        if (this.destroyed) {
+          reject(new Error("Verbindung abgebrochen."));
+          return;
+        }
         let settled = false;
+        let openedOnce = false;
         const peer = new PeerCtor({
           host: "0.peerjs.com",
           port: 443,
@@ -1133,20 +1316,32 @@
         });
         this.peer = peer;
 
-        const fail = (msg) => {
+        const fail = (msg, errType = "") => {
           if (!settled) {
             settled = true;
             clearTimeout(openTimeout);
+            if (this.conn) {
+              try { this.conn.close(); } catch (_) {}
+              this.conn = null;
+            }
             try { peer.destroy(); } catch (_) {}
-            reject(new Error(msg));
+            if (this.peer === peer) this.peer = null;
+            const err = new Error(msg);
+            if (errType) err.type = errType;
+            reject(err);
           }
         };
 
         const openTimeout = setTimeout(() => {
-          fail(`Raum ${this.roomCode} antwortet nicht. Prüfe den Code oder ob der Host noch aktiv ist.`);
-        }, 12000);
+          fail(
+            `Raum ${this.roomCode} antwortet nicht. Prüfe den Code und ob der Host-Tab im Vordergrund aktiv ist.`,
+            "timeout"
+          );
+        }, attemptTimeoutMs);
 
         peer.on("open", () => {
+          if (settled || openedOnce || this.destroyed) return;
+          openedOnce = true;
           this._openDataConnection(
             () => {
               clearTimeout(openTimeout);
@@ -1156,27 +1351,26 @@
               }
             },
             (errMsg) => {
-              fail(errMsg);
+              fail(errMsg, "data-channel-error");
             }
           );
         });
 
         peer.on("close", () => {
           if (!settled) {
-            fail("WebRTC-Verbindung wurde vorzeitig geschlossen. Bitte erneut versuchen.");
+            fail("WebRTC-Verbindung wurde vorzeitig geschlossen. Bitte erneut versuchen.", "closed");
           }
         });
 
         peer.on("error", (err) => {
           const type = err && err.type ? err.type : "";
           if (type === "peer-unavailable") {
-            const msg = `Raum „${this.roomCode}“ wurde nicht gefunden. Bitte Code beim Host prüfen.`;
-            this.onStatusChange("offline", msg);
-            fail(msg);
+            const msg = `Raum „${this.roomCode}“ wurde nicht gefunden. Prüfe den Code und ob der Host-Tab im Vordergrund aktiv ist.`;
+            fail(msg, "peer-unavailable");
             return;
           }
           if (!settled) {
-            fail("WebRTC-Verbindung fehlgeschlagen (" + (type || "Netzwerkfehler") + ").");
+            fail("WebRTC-Verbindung fehlgeschlagen (" + (type || "Netzwerkfehler") + ").", type || "network");
           } else {
             this._scheduleReconnect(1500);
           }
@@ -1212,8 +1406,11 @@
 
       const conn = this.peer.connect(ROOM_PREFIX + this.roomCode, { reliable: true });
       this.conn = conn;
+      let initialResolved = false;
 
       conn.on("open", () => {
+        if (this.destroyed || this.conn !== conn) return;
+        initialResolved = true;
         this.reconnectAttempt = 0;
         this.onStatusChange("online", "Verbunden mit Raum " + this.roomCode);
         if (this.subscriber) this.subscriber.onStatus("online");
@@ -1228,6 +1425,11 @@
       });
 
       conn.on("close", () => {
+        if (this.destroyed || this.conn !== conn) return;
+        if (!initialResolved && onInitialFail) {
+          onInitialFail("Datenkanal zum Host wurde vorzeitig geschlossen.");
+          return;
+        }
         this._rejectAllPending("Verbindung zum Host kurz unterbrochen…");
         if (this.subscriber) this.subscriber.onStatus("offline");
         this.onStatusChange("offline", "Verbindung unterbrochen – verbinde neu…");
@@ -1235,7 +1437,11 @@
       });
 
       conn.on("error", () => {
-        if (onInitialFail) onInitialFail("Datenkanal zum Host konnte nicht geöffnet werden.");
+        if (this.destroyed || this.conn !== conn) return;
+        if (!initialResolved && onInitialFail) {
+          onInitialFail("Datenkanal zum Host konnte nicht geöffnet werden.");
+          return;
+        }
         this._scheduleReconnect();
       });
     }
@@ -1319,7 +1525,15 @@
 
     disconnect() {
       this.destroyed = true;
-      document.removeEventListener("visibilitychange", this.boundVisibility);
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", this.boundVisibility);
+      }
+      if (typeof root !== "undefined" && typeof root.removeEventListener === "function") {
+        root.removeEventListener("online", this.boundOnline);
+      }
+      if (this.joinRetryCancel) {
+        this.joinRetryCancel();
+      }
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
