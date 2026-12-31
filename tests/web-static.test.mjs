@@ -1145,5 +1145,31 @@ test("TuneLineTutorial provides 5 steps, interactive demo scoring, context-aware
   assert.equal(hostUi.includes("tlMenuTutorialBtn"), true);
 });
 
+test("Screenshot generator script exposes deterministic targets and CLI argument parser", async () => {
+  const shotMod = await import("../scripts/generate-screenshots.mjs");
+  assert.deepEqual(shotMod.SCREENSHOT_TARGETS, [
+    "launcher",
+    "tutorial",
+    "playlists",
+    "host-menu",
+    "gameplay",
+    "reveal"
+  ]);
+
+  const parsed = shotMod.parseArgs([
+    "--only", "launcher,gameplay",
+    "--width", "1440",
+    "--height", "900",
+    "--scale", "2",
+    "--out", "tmp-shots"
+  ]);
+  assert.equal(parsed.width, 1440);
+  assert.equal(parsed.height, 900);
+  assert.equal(parsed.scale, 2);
+  assert.equal(parsed.help, false);
+  assert.deepEqual(Array.from(parsed.only), ["launcher", "gameplay"]);
+  assert.ok(parsed.outDir.endsWith("tmp-shots"));
+});
+
 
 

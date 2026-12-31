@@ -1259,20 +1259,20 @@ html, body {
 }
 
 .card-back-caption {
-  font-size: 8.5px;
+  font-size: 7.8px;
   font-weight: 800;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 3.5px 8px;
+  padding: 3.5px 7px;
   border-radius: 999px;
   text-align: center;
   white-space: nowrap;
-  max-width: calc(100% - 14px);
+  max-width: calc(100% - 10px);
   overflow: hidden;
   text-overflow: ellipsis;
-  margin: 0 7px;
+  margin: 0 5px;
 }
 
 .mystery-card-caption {

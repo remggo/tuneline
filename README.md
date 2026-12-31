@@ -8,39 +8,45 @@ Hört 30-Sekunden-Hörproben, zieht verdeckte Musikkarten per Drag & Drop an die
 
 ## Screenshots
 
-### Startseite – Raum hosten oder per WebRTC beitreten
-Ein Gerät erstellt mit einem Klick einen Raum inkl. Raum-Code & QR-Code (und kann direkt selbst mitspielen). Alle anderen treten einfach per Code oder QR-Scan im Browser bei.
+### Startseite – Raum hosten, beitreten & Hilfe öffnen
+Ein Gerät startet mit einem Tipp den 3-Schritte-Host-Assistenten (Modus, Playlist, Regeln) – alle anderen treten einfach per 6-stelligem Code oder integriertem QR-Scanner direkt im Browser bei.
 
 ![TuneLine Startseite – Raum hosten oder beitreten](docs/screenshots/launcher.png)
 
-### Spiel-UI – Drag & Drop auf der Musik-Zeitachse
-Verdeckte Musikkarten werden direkt in die passende Lücke der farbigen Ära-Karten gezogen – inklusive synchronisiertem Zug-Timer, Vollbild-Modus (mit aktivem Bildschirm) und Rangliste.
+### Aufgeräumte Lobby – QR-Einladung, Setup & Spieler
+In der Lobby liegen Raum-Code, Einladungs-Link und QR-Code sofort griffbereit. Modus, Playlist und Spielregeln lassen sich direkt per Tipp anpassen, bevor das Spiel für alle startet.
 
-![TuneLine Spiel-UI – Drag & Drop auf der Zeitachse](docs/screenshots/gameplay.png)
-
-### Auflösungsbildschirm – 3D-Kartenflip & Extrapunkte
-Nach dem Ablegen dreht sich die Karte für alle sichtbar um, zeigt Erscheinungsjahr, Titel & Interpret und erlaubt die Vergabe von Bonus-Sternen (inkl. 1-Sekunden-Schutz vor versehentlichem Wegklicken).
-
-![TuneLine Auflösung – 3D-Flip und Extrapunkte](docs/screenshots/reveal.png)
-
-### Host-Menü – QR-Einladung & Steuerung
-Über das Host-Menü lassen sich der Einladungs-QR-Code anzeigen, Spieler verwalten sowie der Spielmodus zwischen den Partien wechseln.
-
-![TuneLine Host-Menü – QR-Code und Bühne](docs/screenshots/host-menu.png)
+![TuneLine Lobby – Raum-Code, Setup und Spielerliste](docs/screenshots/host-menu.png)
 
 ### Playlists & Import (8 Decks + Deezer, YouTube Music & CSV/Text)
 Neben 8 eingebauten Decks lassen sich öffentliche Deezer-Playlists, YouTube-Music-Playlists und CSV-/Text-Listen direkt im Browser importieren.
 
-![TuneLine Playlists – Deezer-Import und eingebaute Decks](docs/screenshots/playlists.png)
+![TuneLine Playlists – Eingebaute Decks und eigener Import](docs/screenshots/playlists.png)
+
+### Spiel-UI – Drag & Drop auf der Musik-Zeitachse
+Verdeckte Musikkarten werden direkt in die passende Lücke der farbigen Ära-Karten gezogen – inklusive einheitlicher Audio-Controls, integrierter Timer-Linie, Vollbild-Modus (mit aktivem Bildschirm) und Rangliste.
+
+![TuneLine Spiel-UI – Drag & Drop auf der Zeitachse](docs/screenshots/gameplay.png)
+
+### Auflösungsbildschirm – 3D-Kartenflip & Extrapunkte
+Nach dem Ablegen dreht sich die Karte für alle sichtbar um, zeigt Erscheinungsjahr, Titel & Interpret und erlaubt die Vergabe von Extrapunkten als kompakte TuneLine-Pills (inkl. 1-Sekunden-Schutz vor versehentlichem Wegklicken).
+
+![TuneLine Auflösung – 3D-Flip und Extrapunkte](docs/screenshots/reveal.png)
+
+### Interaktives Tutorial & UI-Hilfe
+Über den `?`-Button auf dem Startscreen oder das Hamburger-Menü erklärt ein 5-Schritte-Tutorial das Spielprinzip, eine kleine Drag-&-Drop-Übung, die Spieloberfläche sowie Klassisch vs. Battle.
+
+![TuneLine Tutorial – Interaktive Spielfeld- und UI-Hilfe](docs/screenshots/tutorial.png)
 
 ---
 
 ## Highlights & Spielmodi
 
 - **Peer-to-Peer Multiplayer via WebRTC:** Verbindung per 6-stelligem Raum-Code oder QR-Link (`?room=XXXXXX`) über PeerJS – der Host spielt bei Bedarf nahtlos am selben Gerät mit.
-- **Zwei Spielmodi** *(frei wählbar in Lobby & nach Spielende)*:
-  - **🎲 Klassisch:** Reihum sortiert der aktive Spieler die verdeckte Karte ein; die anderen schauen live zu. Für Titel & Interpret gibt es bis zu +3 Extrapunkte.
-  - **⚔️ Battle:** Alle starten mit derselben Startkarte und legen denselben Song gleichzeitig ein. Wer die Karte nochmal anhebt, gilt erst wieder als eingeloggt, sobald sie liegt – richtige und schnelle Tipps erhalten gestaffelte Speed-Extrapunkte.
+- **Zwei Spielmodi** *(frei wählbar im Host-Setup, in der Lobby & nach Spielende)*:
+  - **Klassisch:** Reihum sortiert der aktive Spieler die verdeckte Karte ein; die anderen schauen live zu. Für Titel & Interpret gibt es bis zu +3 Extrapunkte.
+  - **Battle:** Alle starten mit derselben Startkarte und legen denselben Song gleichzeitig ein. Wer die Karte nochmal anhebt, gilt erst wieder als eingeloggt, sobald sie liegt – richtige und schnelle Tipps erhalten gestaffelte Speed-Extrapunkte.
+- **Interaktives 5-Schritte-Tutorial:** Erklärt Regeln, Drag & Drop (mit lokaler Mini-Übung), Top-Bar-Symbole, Modi und QR-Beitritt direkt in der App.
 - **8 eingebaute Playlists (> 2.300 Songs):** Direkte 30-Sekunden-Hörproben ohne Login.
 - **Eigene Playlists importieren** *(ermittelt automatisch das früheste Jahr der Erstveröffentlichung statt späterer Remaster/Best-Of-Alben)*:
   - **Öffentliche Deezer-Links** (bis 500 Songs) mit automatischer Erstveröffentlichungs-Auflösung.
@@ -88,9 +94,13 @@ Die Android-App startet beim Öffnen automatisch einen eingebauten lokalen HTTP-
 ### Option 3: GitHub Pages Deployment
 Das Repository enthält weiterhin einen fertigen GitHub-Actions-Workflow unter `.github/workflows/pages.yml`, der den Ordner `web/` automatisch bei jedem Push auf `main` / `master` auf **GitHub Pages** veröffentlicht (*Settings → Pages → Source: GitHub Actions*).
 
-### Tests ausführen
+### Tests & README-Screenshots ausführen
 ```bash
+# Unit-Tests
 node --test tests/web-static.test.mjs
+
+# README-Screenshots reproduzierbar neu erzeugen (benötigt Playwright + Chromium)
+node scripts/generate-screenshots.mjs
 ```
 
 ---
@@ -103,8 +113,9 @@ node --test tests/web-static.test.mjs
 │   ├── styles.css              # Spiel- & Karten-Styling inkl. 3D-Flip & Animationen
 │   ├── app.js                  # Spielclient, Drag & Drop, Timer, Wake Lock
 │   ├── decks/                  # 8 kuratierte JSON-Playlists + manifest.json
-│   └── static/                 # Host-Engine, WebRTC (PeerJS), Audio-Player, Importer, Host-UI
+│   └── static/                 # Host-Engine, WebRTC (PeerJS), Audio-Player, Importer, Host-UI, Tutorial
 ├── scripts/host-local.mjs      # Zero-Dependency LAN-Host-Server für PC/Mac (ohne GitHub Pages)
+├── scripts/generate-screenshots.mjs # Reproduzierbarer Playwright-Screenshot-Generator für docs/screenshots/
 ├── app/                        # Android-Host-App mit eingebettetem lokalen WLAN-Webserver
 ├── docs/screenshots/           # Screenshots für diese README
 ├── tests/web-static.test.mjs   # Unit-Tests für Engine, Battle-Modus, Importer, Decks & LAN-Server
