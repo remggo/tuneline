@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
             var isFullscreen by rememberSaveable { mutableStateOf(false) }
             var isSplashActive by rememberSaveable { mutableStateOf(true) }
             val containerColor by animateColorAsState(
-                targetValue = if (isSplashActive) Color(0xFFF8245B) else Color(0xFFF3F5FB),
+                targetValue = if (isSplashActive) Color(0xFFF8245B) else Color(0xFFF6F7FB),
                 animationSpec = tween(durationMillis = 380),
                 label = "splash_bg"
             )

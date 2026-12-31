@@ -795,7 +795,7 @@
       if (typeof requestAnimationFrame !== "function" || typeof document === "undefined") return;
       requestAnimationFrame(() => {
         const target = document.querySelector(
-          `#tlHostWizardOverlay:not(.hidden) ${selector}, #tlSetupEditOverlay:not(.hidden) ${selector}, #tlHostModalBackdrop:not(.hidden) ${selector}`
+          `#tlHostWizardOverlay:not(.hidden) ${selector}, #tlSetupEditOverlay:not(.hidden) ${selector}, #tlHostDrawerBackdrop:not(.hidden) ${selector}`
         ) || (container.isConnected ? container.querySelector(selector) : null);
         if (target && typeof target.scrollIntoView === "function") {
           target.scrollIntoView({ behavior: "smooth", block: "nearest" });
