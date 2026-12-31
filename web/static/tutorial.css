@@ -112,6 +112,9 @@
   align-items: center;
   justify-content: center;
   padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+}
+
+.tl-tut-overlay.is-opening {
   animation: tlTutFadeIn 0.18s ease-out;
 }
 
@@ -135,6 +138,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.tl-tut-overlay.is-opening .tl-tut-sheet {
   animation: tlTutPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1158,7 +1164,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tl-tut-overlay,
-  .tl-tut-sheet {
+  .tl-tut-overlay.is-opening,
+  .tl-tut-sheet,
+  .tl-tut-overlay.is-opening .tl-tut-sheet {
     animation: none;
   }
 }

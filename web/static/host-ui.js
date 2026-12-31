@@ -2048,38 +2048,81 @@
     }
 
     const currentTabKey = `${menuContext}|${activeDrawerTab}`;
-    const prevBody = backdrop.querySelector(".tl-drawer-body");
-    const prevScrollTop = (prevBody && currentTabKey === lastDrawerTabKey) ? prevBody.scrollTop : 0;
+    const isSameTab = currentTabKey === lastDrawerTabKey;
 
     lastDrawerRenderSig = computeRoomMenuSignature();
     lastDrawerTabKey = currentTabKey;
-    backdrop.innerHTML = "";
 
     const isHost = role === "host";
     const roomCode = getActiveRoomCode() || "…";
 
-    // Context === "game": compact 2-tab bar (Raum & Spiel | Profil & Hilfe).
-    // Context === "lobby": NO tab bar (clean 1-page sheet without duplicate Setup/QR/Player blocks).
-    const tabs = menuContext === "game"
-      ? el("div", { className: "tl-drawer-tabs is-two-tabs", role: "tablist" }, [
-          { id: "room", label: "Raum & Spiel" },
-          { id: "profile", label: "Profil & Hilfe" }
-        ].map((t) =>
+    // Build persistent drawer shell once so the modal card, header & tabs stay stably mounted
+    let sheet = backdrop.querySelector(".tl-drawer-sheet");
+    let titleEl = sheet ? sheet.querySelector(".tl-drawer-title-group h2") : null;
+    let rolePill = sheet ? sheet.querySelector(".tl-role-pill") : null;
+    let tabsEl = sheet ? sheet.querySelector(".tl-drawer-tabs") : null;
+    let body = sheet ? sheet.querySelector(".tl-drawer-body") : null;
+
+    if (!sheet || !titleEl || !rolePill || !tabsEl || !body) {
+      backdrop.innerHTML = "";
+      titleEl = el("h2");
+      rolePill = el("span", { className: "tl-role-pill" });
+      tabsEl = el("div", { className: "tl-drawer-tabs is-two-tabs hidden", role: "tablist" }, [
+        { id: "room", label: "Raum & Spiel" },
+        { id: "profile", label: "Profil & Hilfe" }
+      ].map((t) =>
+        el("button", {
+          type: "button",
+          role: "tab",
+          "data-tab-id": t.id,
+          className: "tl-tab-btn",
+          text: t.label,
+          onclick: () => {
+            if (activeDrawerTab === t.id) return;
+            activeDrawerTab = t.id;
+            renderRoomMenu();
+          }
+        })
+      ));
+      body = el("div", { className: "tl-drawer-body" });
+
+      sheet = el("div", { className: "tl-drawer-sheet" }, [
+        el("div", { className: "tl-drawer-header" }, [
+          el("div", { className: "tl-drawer-title-group" }, [titleEl, rolePill]),
           el("button", {
             type: "button",
-            role: "tab",
-            "aria-selected": activeDrawerTab === t.id ? "true" : "false",
-            className: "tl-tab-btn" + (activeDrawerTab === t.id ? " active" : ""),
-            text: t.label,
-            onclick: () => {
-              activeDrawerTab = t.id;
-              renderRoomMenu();
-            }
+            className: "icon-close",
+            text: "×",
+            "aria-label": "Menü schließen",
+            onclick: closeRoomMenu
           })
-        ))
-      : null;
+        ]),
+        tabsEl,
+        body
+      ]);
+      backdrop.appendChild(sheet);
+    }
 
-    const body = el("div", { className: "tl-drawer-body" });
+    const prevScrollTop = isSameTab ? body.scrollTop : 0;
+
+    sheet.className = "tl-drawer-sheet tl-menu-sheet-" + menuContext;
+    titleEl.textContent = `Raum ${roomCode}`;
+    rolePill.className = "tl-role-pill" + (isHost ? " is-host" : "");
+    rolePill.textContent = isHost ? "HOST" : "MITSPIELER";
+
+    // Context === "game": compact 2-tab bar (Raum & Spiel | Profil & Hilfe).
+    // Context === "lobby": hide tab bar (clean 1-page sheet without duplicate Setup/QR/Player blocks).
+    const showTabs = menuContext === "game";
+    tabsEl.classList.toggle("hidden", !showTabs);
+    if (showTabs) {
+      tabsEl.querySelectorAll(".tl-tab-btn").forEach((btn) => {
+        const isActive = btn.getAttribute("data-tab-id") === activeDrawerTab;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      });
+    }
+
+    body.innerHTML = "";
     if (menuContext === "lobby") {
       renderLobbyMenuBody(body, isHost);
     } else if (activeDrawerTab === "room") {
@@ -2088,31 +2131,7 @@
       renderGameProfileHelpTab(body, isHost);
     }
 
-    const sheet = el("div", { className: "tl-drawer-sheet tl-menu-sheet-" + menuContext }, [
-      el("div", { className: "tl-drawer-header" }, [
-        el("div", { className: "tl-drawer-title-group" }, [
-          el("h2", { text: `Raum ${roomCode}` }),
-          el("span", {
-            className: "tl-role-pill" + (isHost ? " is-host" : ""),
-            text: isHost ? "HOST" : "MITSPIELER"
-          })
-        ]),
-        el("button", {
-          type: "button",
-          className: "icon-close",
-          text: "×",
-          "aria-label": "Menü schließen",
-          onclick: closeRoomMenu
-        })
-      ]),
-      tabs,
-      body
-    ]);
-    backdrop.appendChild(sheet);
-
-    if (prevScrollTop > 0) {
-      body.scrollTop = prevScrollTop;
-    }
+    body.scrollTop = prevScrollTop;
   }
 
   function makeSwitchRow(label, checked, onChange, subText = "") {

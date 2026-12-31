@@ -210,6 +210,10 @@
   let demoDragActive = false;
   let demoDragGhost = null;
   let swipeStart = null;
+  let openingAnimTimer = null;
+  let shellRefs = null;
+  let step1Refs = null;
+  let step2Refs = null;
 
   function createFreshDemoState() {
     return {
@@ -239,6 +243,13 @@
     return node;
   }
 
+  function clearOpeningTimer() {
+    if (openingAnimTimer !== null) {
+      clearTimeout(openingAnimTimer);
+      openingAnimTimer = null;
+    }
+  }
+
   function ensureOverlay() {
     let overlay = document.getElementById("tlTutorialOverlay");
     if (!overlay) {
@@ -252,9 +263,121 @@
       overlay.addEventListener("click", (e) => {
         if (e.target === overlay) close();
       });
+      overlay.addEventListener("animationend", (e) => {
+        if (e.target === overlay || (shellRefs && e.target === shellRefs.sheet)) {
+          overlay.classList.remove("is-opening");
+          clearOpeningTimer();
+        }
+      });
       document.body.appendChild(overlay);
+      shellRefs = null;
     }
     return overlay;
+  }
+
+  function ensureShell() {
+    const overlay = ensureOverlay();
+    if (shellRefs && shellRefs.sheet && shellRefs.sheet.parentNode === overlay) {
+      return shellRefs;
+    }
+
+    overlay.innerHTML = "";
+
+    const kicker = el("span", { id: "tlTutorialKicker", className: "tl-tut-kicker" });
+    const title = el("h2", { id: "tlTutorialHeading", className: "tl-tut-title" });
+    const subtitle = el("p", { id: "tlTutorialSubtitle", className: "tl-tut-subtitle" });
+    const closeBtn = el("button", {
+      id: "tlTutorialCloseBtn",
+      type: "button",
+      className: "tl-tut-close-btn",
+      "aria-label": "Tutorial schließen",
+      html: SVG_CLOSE,
+      onclick: () => close()
+    });
+
+    const header = el("header", { className: "tl-tut-header" }, [
+      el("div", { className: "tl-tut-header-copy" }, [kicker, title, subtitle]),
+      closeBtn
+    ]);
+
+    const stepPills = STEPS.map((s, idx) => el("button", {
+      type: "button",
+      className: "tl-tut-step-pill",
+      text: s.shortLabel,
+      onclick: () => goToStep(idx)
+    }));
+    const stepNav = el("nav", {
+      id: "tlTutorialStepNav",
+      className: "tl-tut-step-pills",
+      "aria-label": "Tutorial-Kapitel"
+    }, stepPills);
+
+    const body = el("div", { id: "tutorial-body", className: "tl-tut-body" });
+
+    // Touch swipe navigation on body (disabled while actively dragging demo card)
+    body.addEventListener("touchstart", (e) => {
+      if (demoDragActive || !e.touches || e.touches.length !== 1) return;
+      if (e.target && e.target.closest && e.target.closest("#tlTutDemoCard")) return;
+      swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+
+    body.addEventListener("touchend", (e) => {
+      if (!swipeStart || demoDragActive || !e.changedTouches || !e.changedTouches.length) {
+        swipeStart = null;
+        return;
+      }
+      const dx = e.changedTouches[0].clientX - swipeStart.x;
+      const dy = e.changedTouches[0].clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0 && currentStep < STEPS.length - 1) goToStep(currentStep + 1);
+        else if (dx > 0 && currentStep > 0) goToStep(currentStep - 1);
+      }
+    }, { passive: true });
+
+    const backBtn = el("button", {
+      id: "tlTutorialBackBtn",
+      type: "button",
+      className: "tl-tut-btn tl-tut-btn-ghost",
+      text: "Zurück",
+      onclick: () => goToStep(currentStep - 1)
+    });
+
+    const dots = STEPS.map(() => el("span", { className: "tl-tut-dot" }));
+
+    const nextBtn = el("button", {
+      id: "tlTutorialNextBtn",
+      type: "button",
+      className: "tl-tut-btn tl-tut-btn-primary",
+      onclick: () => {
+        if (currentStep === STEPS.length - 1) close();
+        else goToStep(currentStep + 1);
+      }
+    });
+
+    const footer = el("footer", { className: "tl-tut-footer" }, [
+      backBtn,
+      el("div", { className: "tl-tut-dots", "aria-hidden": "true" }, dots),
+      nextBtn
+    ]);
+
+    const sheet = el("div", { className: "tl-tut-sheet" }, [header, stepNav, body, footer]);
+    overlay.appendChild(sheet);
+
+    shellRefs = {
+      overlay,
+      sheet,
+      kicker,
+      title,
+      subtitle,
+      closeBtn,
+      stepPills,
+      body,
+      backBtn,
+      dots,
+      nextBtn
+    };
+    return shellRefs;
   }
 
   function cleanupDemoGhost() {
@@ -291,7 +414,7 @@
     if (currentStep === 1) {
       demoState = createFreshDemoState();
     }
-    render();
+    updateStepView(true);
   }
 
   function submitDemoSlot(slotIdx) {
@@ -303,7 +426,11 @@
     demoState.isCorrect = res.isCorrect;
     demoState.bonusTitle = false;
     demoState.bonusArtist = false;
-    render();
+    if (step1Refs && step1Refs.stage) {
+      renderDemoStageContent(step1Refs.stage);
+    } else {
+      updateStepView(false);
+    }
   }
 
   function renderStep0Basics() {
@@ -412,8 +539,32 @@
     });
   }
 
-  function renderStep1Practice() {
-    const stage = el("div", { className: "tl-tut-stage-card tl-tut-demo-stage" });
+  function updateStep1BonusUi() {
+    if (!step1Refs) return;
+    const bonusTotal =
+      (demoState.bonusTitle ? 1 : 0) +
+      (demoState.bonusArtist ? 1 : 0) +
+      (demoState.bonusTitle && demoState.bonusArtist ? 1 : 0);
+
+    if (step1Refs.bonusTextEl) {
+      step1Refs.bonusTextEl.textContent = bonusTotal > 0
+        ? `Extrapunkte-Vorschau: +${bonusTotal}`
+        : "Extrapunkte testen (antippen):";
+    }
+    if (step1Refs.titlePill) {
+      step1Refs.titlePill.classList.toggle("active", demoState.bonusTitle);
+      step1Refs.titlePill.setAttribute("aria-pressed", demoState.bonusTitle ? "true" : "false");
+      if (step1Refs.titleCircle) step1Refs.titleCircle.innerHTML = demoState.bonusTitle ? SVG_CHECK : "";
+    }
+    if (step1Refs.artistPill) {
+      step1Refs.artistPill.classList.toggle("active", demoState.bonusArtist);
+      step1Refs.artistPill.setAttribute("aria-pressed", demoState.bonusArtist ? "true" : "false");
+      if (step1Refs.artistCircle) step1Refs.artistCircle.innerHTML = demoState.bonusArtist ? SVG_CHECK : "";
+    }
+  }
+
+  function renderDemoStageContent(stage) {
+    stage.innerHTML = "";
 
     if (demoState.status === "idle") {
       const mysteryCard = el("div", {
@@ -468,10 +619,10 @@
       stage.appendChild(topRow);
       stage.appendChild(track);
       attachDemoDrag(mysteryCard, stage);
+      step1Refs = { stage };
     } else {
       const m = DEMO_SCENARIO.mystery;
       const isOk = demoState.isCorrect;
-      const bonusTotal = (demoState.bonusTitle ? 1 : 0) + (demoState.bonusArtist ? 1 : 0) + (demoState.bonusTitle && demoState.bonusArtist ? 1 : 0);
 
       const stamp = el("div", {
         className: "tl-tut-demo-stamp " + (isOk ? "is-correct" : "is-wrong")
@@ -492,31 +643,35 @@
         ])
       ]);
 
-      const makeBonusPill = (label, active, onToggle) => el("button", {
+      const bonusTextEl = el("span", { id: "tlTutDemoBonusText" });
+      const titleCircle = el("span", { className: "tl-tut-bonus-circle" });
+      const titlePill = el("button", {
         type: "button",
-        className: "tl-tut-bonus-pill" + (active ? " active" : ""),
-        "aria-pressed": active ? "true" : "false",
-        onclick: onToggle
-      }, [
-        el("span", { className: "tl-tut-bonus-circle", html: active ? SVG_CHECK : "" }),
-        el("span", { text: label })
-      ]);
+        className: "tl-tut-bonus-pill",
+        "aria-pressed": "false",
+        onclick: () => {
+          demoState.bonusTitle = !demoState.bonusTitle;
+          updateStep1BonusUi();
+        }
+      }, [titleCircle, el("span", { text: "Titel (+1)" })]);
+
+      const artistCircle = el("span", { className: "tl-tut-bonus-circle" });
+      const artistPill = el("button", {
+        type: "button",
+        className: "tl-tut-bonus-pill",
+        "aria-pressed": "false",
+        onclick: () => {
+          demoState.bonusArtist = !demoState.bonusArtist;
+          updateStep1BonusUi();
+        }
+      }, [artistCircle, el("span", { text: "Interpret (+1)" })]);
 
       const bonusRow = el("div", { className: "tl-tut-demo-bonus" }, [
         el("div", { className: "tl-tut-demo-bonus-head" }, [
           el("span", { html: SVG_STAR }),
-          el("span", { text: bonusTotal > 0 ? `Extrapunkte-Vorschau: +${bonusTotal}` : "Extrapunkte testen (antippen):" })
+          bonusTextEl
         ]),
-        el("div", { className: "tl-tut-demo-bonus-pills" }, [
-          makeBonusPill("Titel (+1)", demoState.bonusTitle, () => {
-            demoState.bonusTitle = !demoState.bonusTitle;
-            render();
-          }),
-          makeBonusPill("Interpret (+1)", demoState.bonusArtist, () => {
-            demoState.bonusArtist = !demoState.bonusArtist;
-            render();
-          })
-        ])
+        el("div", { className: "tl-tut-demo-bonus-pills" }, [titlePill, artistPill])
       ]);
 
       const feedback = el("div", { className: "tl-tut-demo-result" }, [
@@ -533,13 +688,20 @@
           text: "Nochmal probieren",
           onclick: () => {
             demoState = createFreshDemoState();
-            render();
+            renderDemoStageContent(stage);
           }
         })
       ]);
 
       stage.appendChild(el("div", { className: "tl-tut-demo-revealed-layout" }, [revealedCard, feedback]));
+      step1Refs = { stage, bonusTextEl, titlePill, titleCircle, artistPill, artistCircle };
+      updateStep1BonusUi();
     }
+  }
+
+  function renderStep1Practice() {
+    const stage = el("div", { className: "tl-tut-stage-card tl-tut-demo-stage" });
+    renderDemoStageContent(stage);
 
     const copy = el("div", { className: "tl-tut-copy-col" }, [
       el("div", { className: "tl-tut-tip-box" }, [
@@ -555,96 +717,137 @@
     return el("div", { className: "tl-tut-grid" }, [stage, copy]);
   }
 
-  function renderStep2UiLegend() {
+  function updateStep2CalloutUi() {
+    if (!step2Refs) return;
     const active = UI_CALLOUTS.find((c) => c.id === activeUiCallout) || UI_CALLOUTS[0];
 
+    step2Refs.hotspots.forEach(({ id, node }) => {
+      node.classList.toggle("is-active", id === active.id);
+    });
+    step2Refs.chips.forEach(({ id, node }) => {
+      const isSelected = id === active.id;
+      node.classList.toggle("active", isSelected);
+      node.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+    if (step2Refs.detailTitle) step2Refs.detailTitle.textContent = active.title;
+    if (step2Refs.detailText) step2Refs.detailText.textContent = active.text;
+  }
+
+  function renderStep2UiLegend() {
     const selectCallout = (id) => {
       if (activeUiCallout === id) return;
       activeUiCallout = id;
-      render();
+      updateStep2CalloutUi();
     };
 
-    const preview = el("div", { className: "tl-tut-stage-card tl-tut-ui-stage" }, [
-      el("div", { className: "tl-tut-mock-topbar" }, [
-        el("div", { className: "tl-tut-mock-topbar-row" }, [
-          el("button", {
-            type: "button",
-            className: "tl-tut-hotspot tl-tut-mock-audio" + (activeUiCallout === "audio" ? " is-active" : ""),
-            "aria-label": "Audio-Steuerung erklären",
-            onclick: () => selectCallout("audio")
-          }, [
-            el("span", { className: "tl-tut-mock-circle is-pink", html: SVG_PLAY }),
-            el("span", { className: "tl-tut-mock-circle", html: SVG_REPLAY }),
-            el("span", { className: "tl-tut-mock-circle", html: SVG_SKIP })
-          ]),
-          el("button", {
-            type: "button",
-            className: "tl-tut-hotspot tl-tut-mock-turn" + (activeUiCallout === "timer" ? " is-active" : ""),
-            "aria-label": "Zug-Status und Timer erklären",
-            onclick: () => selectCallout("timer")
-          }, [
-            el("span", { className: "tl-tut-mock-turn-dot" }),
-            el("span", { text: "Du bist dran · 24s" })
-          ]),
-          el("button", {
-            type: "button",
-            className: "tl-tut-hotspot tl-tut-mock-right" + (activeUiCallout === "scoreboard" ? " is-active" : ""),
-            "aria-label": "Rangliste, Vollbild und Menü erklären",
-            onclick: () => selectCallout("scoreboard")
-          }, [
-            el("span", { className: "tl-tut-mock-pill" }, [
-              el("span", { html: SVG_TROPHY }),
-              el("span", { text: "#1 · 4 K." })
-            ]),
-            el("span", { className: "tl-tut-mock-circle", html: SVG_FULLSCREEN }),
-            el("span", { className: "tl-tut-mock-circle", html: SVG_MENU })
-          ])
-        ]),
-        el("button", {
-          type: "button",
-          className: "tl-tut-mock-timer-track" + (activeUiCallout === "timer" ? " is-active" : ""),
-          "aria-label": "Timer-Linie erklären",
-          onclick: () => selectCallout("timer")
-        }, [
-          el("span", { className: "tl-tut-mock-timer-fill" })
-        ])
+    const audioBtn = el("button", {
+      type: "button",
+      className: "tl-tut-hotspot tl-tut-mock-audio",
+      "aria-label": "Audio-Steuerung erklären",
+      onclick: () => selectCallout("audio")
+    }, [
+      el("span", { className: "tl-tut-mock-circle is-pink", html: SVG_PLAY }),
+      el("span", { className: "tl-tut-mock-circle", html: SVG_REPLAY }),
+      el("span", { className: "tl-tut-mock-circle", html: SVG_SKIP })
+    ]);
+
+    const turnBtn = el("button", {
+      type: "button",
+      className: "tl-tut-hotspot tl-tut-mock-turn",
+      "aria-label": "Zug-Status und Timer erklären",
+      onclick: () => selectCallout("timer")
+    }, [
+      el("span", { className: "tl-tut-mock-turn-dot" }),
+      el("span", { text: "Du bist dran · 24s" })
+    ]);
+
+    const rightBtn = el("button", {
+      type: "button",
+      className: "tl-tut-hotspot tl-tut-mock-right",
+      "aria-label": "Rangliste, Vollbild und Menü erklären",
+      onclick: () => selectCallout("scoreboard")
+    }, [
+      el("span", { className: "tl-tut-mock-pill" }, [
+        el("span", { html: SVG_TROPHY }),
+        el("span", { text: "#1 · 4 K." })
       ]),
-      el("button", {
-        type: "button",
-        className: "tl-tut-hotspot tl-tut-mock-bonus" + (activeUiCallout === "bonus" ? " is-active" : ""),
-        "aria-label": "Extrapunkte erklären",
-        onclick: () => selectCallout("bonus")
-      }, [
-        el("span", { className: "tl-tut-mock-bonus-label" }, [
-          el("span", { html: SVG_STAR }),
-          el("span", { text: "Extrapunkte" })
-        ]),
-        el("span", { className: "tl-tut-mock-bonus-chip is-on" }, [
-          el("span", { className: "tl-tut-bonus-circle", html: SVG_CHECK }),
-          el("span", { text: "Titel (+1)" })
-        ]),
-        el("span", { className: "tl-tut-mock-bonus-chip" }, [
-          el("span", { className: "tl-tut-bonus-circle" }),
-          el("span", { text: "Interpret (+1)" })
-        ])
+      el("span", { className: "tl-tut-mock-circle", html: SVG_FULLSCREEN }),
+      el("span", { className: "tl-tut-mock-circle", html: SVG_MENU })
+    ]);
+
+    const timerBtn = el("button", {
+      type: "button",
+      className: "tl-tut-mock-timer-track",
+      "aria-label": "Timer-Linie erklären",
+      onclick: () => selectCallout("timer")
+    }, [
+      el("span", { className: "tl-tut-mock-timer-fill" })
+    ]);
+
+    const bonusBtn = el("button", {
+      type: "button",
+      className: "tl-tut-hotspot tl-tut-mock-bonus",
+      "aria-label": "Extrapunkte erklären",
+      onclick: () => selectCallout("bonus")
+    }, [
+      el("span", { className: "tl-tut-mock-bonus-label" }, [
+        el("span", { html: SVG_STAR }),
+        el("span", { text: "Extrapunkte" })
+      ]),
+      el("span", { className: "tl-tut-mock-bonus-chip is-on" }, [
+        el("span", { className: "tl-tut-bonus-circle", html: SVG_CHECK }),
+        el("span", { text: "Titel (+1)" })
+      ]),
+      el("span", { className: "tl-tut-mock-bonus-chip" }, [
+        el("span", { className: "tl-tut-bonus-circle" }),
+        el("span", { text: "Interpret (+1)" })
       ])
     ]);
 
-    const chips = el("div", { className: "tl-tut-callout-chips", role: "tablist", "aria-label": "UI-Bereiche" },
-      UI_CALLOUTS.map((c) => el("button", {
+    const preview = el("div", { className: "tl-tut-stage-card tl-tut-ui-stage" }, [
+      el("div", { className: "tl-tut-mock-topbar" }, [
+        el("div", { className: "tl-tut-mock-topbar-row" }, [audioBtn, turnBtn, rightBtn]),
+        timerBtn
+      ]),
+      bonusBtn
+    ]);
+
+    const chipEntries = UI_CALLOUTS.map((c) => {
+      const node = el("button", {
         type: "button",
         role: "tab",
-        "aria-selected": activeUiCallout === c.id ? "true" : "false",
-        className: "tl-tut-callout-chip" + (activeUiCallout === c.id ? " active" : ""),
+        "aria-selected": "false",
+        className: "tl-tut-callout-chip",
         text: c.label,
         onclick: () => selectCallout(c.id)
-      }))
+      });
+      return { id: c.id, node };
+    });
+
+    const chips = el("div", { className: "tl-tut-callout-chips", role: "tablist", "aria-label": "UI-Bereiche" },
+      chipEntries.map((entry) => entry.node)
     );
 
+    const detailTitle = el("strong");
+    const detailText = el("p");
     const detail = el("div", { className: "tl-tut-callout-detail", "aria-live": "polite" }, [
-      el("strong", { text: active.title }),
-      el("p", { text: active.text })
+      detailTitle,
+      detailText
     ]);
+
+    step2Refs = {
+      hotspots: [
+        { id: "audio", node: audioBtn },
+        { id: "timer", node: turnBtn },
+        { id: "timer", node: timerBtn },
+        { id: "scoreboard", node: rightBtn },
+        { id: "bonus", node: bonusBtn }
+      ],
+      chips: chipEntries,
+      detailTitle,
+      detailText
+    };
+    updateStep2CalloutUi();
 
     return el("div", { className: "tl-tut-grid" }, [
       preview,
@@ -739,100 +942,47 @@
     }
   }
 
-  function render() {
-    const overlay = ensureOverlay();
-    overlay.innerHTML = "";
-    overlay.classList.toggle("hidden", !isOpen);
-    if (!isOpen) return;
-
+  function updateStepView(resetScroll = false) {
+    const refs = ensureShell();
     const step = STEPS[currentStep] || STEPS[0];
     const isFirst = currentStep === 0;
     const isLast = currentStep === STEPS.length - 1;
 
-    const header = el("header", { className: "tl-tut-header" }, [
-      el("div", { className: "tl-tut-header-copy" }, [
-        el("span", { className: "tl-tut-kicker", text: `Anleitung · Schritt ${currentStep + 1} von ${STEPS.length}` }),
-        el("h2", { id: "tlTutorialHeading", className: "tl-tut-title", text: step.title }),
-        el("p", { className: "tl-tut-subtitle", text: step.subtitle })
-      ]),
-      el("button", {
-        id: "tlTutorialCloseBtn",
-        type: "button",
-        className: "tl-tut-close-btn",
-        "aria-label": "Tutorial schließen",
-        html: SVG_CLOSE,
-        onclick: () => close()
-      })
-    ]);
+    refs.kicker.textContent = `Anleitung · Schritt ${currentStep + 1} von ${STEPS.length}`;
+    refs.title.textContent = step.title;
+    refs.subtitle.textContent = step.subtitle;
 
-    const stepNav = el("nav", { className: "tl-tut-step-pills", "aria-label": "Tutorial-Kapitel" },
-      STEPS.map((s, idx) => el("button", {
-        type: "button",
-        className: "tl-tut-step-pill" + (idx === currentStep ? " active" : (idx < currentStep ? " done" : "")),
-        "aria-current": idx === currentStep ? "step" : null,
-        text: s.shortLabel,
-        onclick: () => goToStep(idx)
-      }))
-    );
-
-    const body = el("div", { className: "tl-tut-body" }, [renderActiveStepContent()]);
-
-    // Touch swipe navigation on body (disabled while actively dragging demo card)
-    body.addEventListener("touchstart", (e) => {
-      if (demoDragActive || !e.touches || e.touches.length !== 1) return;
-      if (e.target && e.target.closest && e.target.closest("#tlTutDemoCard")) return;
-      swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    }, { passive: true });
-
-    body.addEventListener("touchend", (e) => {
-      if (!swipeStart || demoDragActive || !e.changedTouches || !e.changedTouches.length) {
-        swipeStart = null;
-        return;
-      }
-      const dx = e.changedTouches[0].clientX - swipeStart.x;
-      const dy = e.changedTouches[0].clientY - swipeStart.y;
-      swipeStart = null;
-      if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-        if (dx < 0 && currentStep < STEPS.length - 1) goToStep(currentStep + 1);
-        else if (dx > 0 && currentStep > 0) goToStep(currentStep - 1);
-      }
-    }, { passive: true });
-
-    const backBtn = el("button", {
-      id: "tlTutorialBackBtn",
-      type: "button",
-      className: "tl-tut-btn tl-tut-btn-ghost" + (isFirst ? " is-invisible" : ""),
-      disabled: isFirst,
-      text: "Zurück",
-      onclick: () => goToStep(currentStep - 1)
+    refs.stepPills.forEach((pill, idx) => {
+      pill.classList.toggle("active", idx === currentStep);
+      pill.classList.toggle("done", idx < currentStep);
+      if (idx === currentStep) pill.setAttribute("aria-current", "step");
+      else pill.removeAttribute("aria-current");
     });
 
-    const nextBtn = el("button", {
-      id: "tlTutorialNextBtn",
-      type: "button",
-      className: "tl-tut-btn tl-tut-btn-primary",
-      text: isLast ? "Verstanden – los geht’s" : "Weiter",
-      onclick: () => {
-        if (isLast) close();
-        else goToStep(currentStep + 1);
-      }
+    refs.dots.forEach((dot, idx) => {
+      dot.classList.toggle("active", idx === currentStep);
     });
 
-    const footer = el("footer", { className: "tl-tut-footer" }, [
-      backBtn,
-      el("div", { className: "tl-tut-dots", "aria-hidden": "true" },
-        STEPS.map((_, idx) => el("span", { className: "tl-tut-dot" + (idx === currentStep ? " active" : "") }))
-      ),
-      nextBtn
-    ]);
+    refs.backBtn.classList.toggle("is-invisible", isFirst);
+    refs.backBtn.disabled = isFirst;
+    refs.nextBtn.textContent = isLast ? "Verstanden – los geht’s" : "Weiter";
 
-    const sheet = el("div", { className: "tl-tut-sheet" }, [header, stepNav, body, footer]);
-    overlay.appendChild(sheet);
+    step1Refs = null;
+    step2Refs = null;
+    refs.body.innerHTML = "";
+    refs.body.appendChild(renderActiveStepContent());
+
+    if (resetScroll) {
+      refs.body.scrollTop = 0;
+    }
   }
 
   function open(options = {}) {
+    const wasOpen = isOpen;
     const startStep = resolveStartStep(options.startStep !== undefined ? options.startStep : options.context);
-    returnFocusEl = options.returnFocusTo || (typeof document !== "undefined" ? document.activeElement : null);
+    if (!wasOpen) {
+      returnFocusEl = options.returnFocusTo || (typeof document !== "undefined" ? document.activeElement : null);
+    }
     if (typeof options.onSeenChange === "function") {
       onSeenCallback = options.onSeenChange;
     }
@@ -848,29 +998,44 @@
     demoState = createFreshDemoState();
     isOpen = true;
 
-    if (typeof window !== "undefined") {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.addEventListener("keydown", handleKeyDown);
+    const refs = ensureShell();
+    refs.overlay.classList.remove("hidden");
+
+    if (!wasOpen) {
+      refs.overlay.classList.remove("is-opening");
+      void refs.overlay.offsetWidth;
+      refs.overlay.classList.add("is-opening");
+      clearOpeningTimer();
+      openingAnimTimer = setTimeout(() => {
+        refs.overlay.classList.remove("is-opening");
+        openingAnimTimer = null;
+      }, 260);
+
+      if (typeof window !== "undefined") {
+        window.removeEventListener("keydown", handleKeyDown);
+        window.addEventListener("keydown", handleKeyDown);
+      }
     }
 
-    render();
-    const closeBtn = document.getElementById("tlTutorialCloseBtn");
-    if (closeBtn && typeof closeBtn.focus === "function") {
-      try { closeBtn.focus({ preventScroll: true }); } catch (_) {}
+    updateStepView(true);
+
+    if (!wasOpen && refs.closeBtn && typeof refs.closeBtn.focus === "function") {
+      try { refs.closeBtn.focus({ preventScroll: true }); } catch (_) {}
     }
   }
 
   function close() {
     if (!isOpen) return;
     cleanupDemoGhost();
+    clearOpeningTimer();
     isOpen = false;
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", handleKeyDown);
     }
     const overlay = document.getElementById("tlTutorialOverlay");
     if (overlay) {
+      overlay.classList.remove("is-opening");
       overlay.classList.add("hidden");
-      overlay.innerHTML = "";
     }
     if (returnFocusEl && typeof returnFocusEl.focus === "function") {
       try { returnFocusEl.focus({ preventScroll: true }); } catch (_) {}

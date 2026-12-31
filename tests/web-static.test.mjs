@@ -1171,5 +1171,39 @@ test("Screenshot generator script exposes deterministic targets and CLI argument
   assert.ok(parsed.outDir.endsWith("tmp-shots"));
 });
 
+test("Tutorial and room menu modals keep persistent shells without replaying entry animations", () => {
+  const tutCss = fs.readFileSync(path.resolve("web/static/tutorial.css"), "utf8");
+  const tutJs = fs.readFileSync(path.resolve("web/static/tutorial.js"), "utf8");
+  const hostUi = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
 
+  // Entry animations are scoped strictly to .is-opening
+  const overlayAnimMatches = tutCss.match(/animation\s*:\s*tlTutFadeIn\b/g) || [];
+  const sheetAnimMatches = tutCss.match(/animation\s*:\s*tlTutPopIn\b/g) || [];
+  assert.equal(overlayAnimMatches.length, 1);
+  assert.equal(sheetAnimMatches.length, 1);
+  assert.match(tutCss, /\.tl-tut-overlay\.is-opening\s*\{[^}]*animation:\s*tlTutFadeIn/);
+  assert.match(tutCss, /\.tl-tut-overlay\.is-opening\s+\.tl-tut-sheet\s*\{[^}]*animation:\s*tlTutPopIn/);
+  // Reduced-motion rule must match .is-opening specificity
+  assert.match(tutCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.tl-tut-overlay\.is-opening[^}]*animation:\s*none/s);
 
+  // Tutorial JS uses persistent shell, fine-grained updates, and only initializes overlay.innerHTML once in ensureShell
+  assert.equal(tutJs.includes('id: "tutorial-body"'), true);
+  assert.equal(tutJs.includes("function ensureShell()"), true);
+  assert.equal(tutJs.includes("function updateStep1BonusUi()"), true);
+  assert.equal(tutJs.includes("function updateStep2CalloutUi()"), true);
+  assert.equal(tutJs.includes("function updateStepView("), true);
+  const overlayWipes = tutJs.match(/overlay\.innerHTML\s*=/g) || [];
+  assert.equal(overlayWipes.length, 1);
+  const updateStepViewSlice = tutJs.slice(tutJs.indexOf("function updateStepView("));
+  assert.equal(/overlay\.innerHTML\s*=/.test(updateStepViewSlice), false);
+  assert.equal(updateStepViewSlice.includes("refs.body.innerHTML = \"\""), true);
+
+  // Room menu builds persistent .tl-drawer-sheet once and preserves scrollTop on same-tab updates
+  const renderMenuIdx = hostUi.indexOf("function renderRoomMenu(");
+  assert.ok(renderMenuIdx !== -1, "renderRoomMenu should exist in host-ui.js");
+  const renderMenuSlice = hostUi.slice(renderMenuIdx, renderMenuIdx + 4000);
+  const backdropWipes = renderMenuSlice.match(/backdrop\.innerHTML\s*=\s*""/g) || [];
+  assert.equal(backdropWipes.length, 1);
+  assert.equal(renderMenuSlice.includes("if (!sheet || !titleEl || !rolePill || !tabsEl || !body)"), true);
+  assert.equal(renderMenuSlice.includes("const prevScrollTop = isSameTab ? body.scrollTop : 0;"), true);
+});
