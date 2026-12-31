@@ -51,9 +51,13 @@
   let localAudioAutoplayBlocked = false;
   let localAudioUnlocked = false;
 
-  // Screen Wake Lock state (keeps phone display awake while in Fullscreen / Focus Mode)
+  // Screen Wake Lock state (user toggle + Fullscreen / Focus Mode)
   let screenWakeLock = null;
   let wakeLockRequestInFlight = false;
+  let userWakeLockEnabled = false;
+  try {
+    userWakeLockEnabled = localStorage.getItem("tuneline_wake_lock") === "1";
+  } catch (_) {}
   let keepAwakeVideoEl = null;
   let keepAwakeStream = null;
   let keepAwakeCanvasTimer = null;
@@ -111,8 +115,48 @@
     );
   }
 
+  function hasNativeWakeLockBridge() {
+    return !!(window.TuneLineHost && typeof window.TuneLineHost.setKeepScreenOn === "function");
+  }
+
+  function isWakeLockSupported() {
+    if (hasNativeWakeLockBridge()) return true;
+    return !!(
+      window.isSecureContext &&
+      "wakeLock" in navigator &&
+      navigator.wakeLock &&
+      typeof navigator.wakeLock.request === "function"
+    );
+  }
+
+  function isWakeLockEnabled() {
+    if (hasNativeWakeLockBridge() && typeof window.TuneLineHost.isKeepScreenOn === "function") {
+      try { return !!window.TuneLineHost.isKeepScreenOn(); } catch (_) {}
+    }
+    return !!userWakeLockEnabled;
+  }
+
+  async function setWakeLockEnabled(enabled) {
+    const next = !!enabled;
+    userWakeLockEnabled = next;
+    try {
+      localStorage.setItem("tuneline_wake_lock", next ? "1" : "0");
+    } catch (_) {}
+    if (hasNativeWakeLockBridge()) {
+      try { window.TuneLineHost.setKeepScreenOn(next); } catch (_) {}
+    } else if (next) {
+      await requestNativeScreenWakeLock();
+    } else if (!isBrowserFullscreen() && !isStandaloneFullscreen()) {
+      releaseScreenWakeLock();
+    }
+    if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.onWakeLockChanged === "function") {
+      window.TuneLineStaticApp.onWakeLockChanged(next);
+    }
+    return next;
+  }
+
   function shouldKeepScreenAwake() {
-    return isBrowserFullscreen() || isStandaloneFullscreen();
+    return userWakeLockEnabled || isBrowserFullscreen() || isStandaloneFullscreen();
   }
 
   function stopKeepAwakeVideoFallback() {
@@ -1053,6 +1097,9 @@
     },
     openProfileEditor,
     toggleFullscreen,
+    isWakeLockSupported,
+    isWakeLockEnabled,
+    setWakeLockEnabled,
     isLocalAudioEnabled: () => localAudioEnabled,
     isLocalAudioBlocked: () => localAudioAutoplayBlocked,
     setLocalAudioEnabled,
@@ -1208,9 +1255,8 @@
     $("btnScoreboard").classList.toggle("hidden", !inActivePlay);
     const fsBtn = $("btnFullscreen");
     if (fsBtn) {
-      // Keep fullscreen icon in Lobby/Join/GameOver and on wide landscape screens;
-      // during portrait gameplay it's inside the ☰ menu so the 1-row bar stays spacious!
-      fsBtn.classList.toggle("hide-game-portrait", inActivePlay);
+      // Fullscreen stays exclusively in the Top-Bar (never duplicated inside the ☰ menu)
+      fsBtn.classList.remove("hide-game-portrait");
     }
     const menuBtn = $("btnRoomMenu");
     if (menuBtn) {
@@ -2520,10 +2566,6 @@
     lobbyChipPlaylist.onclick = () => {
       if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openSetupEditSheet === "function") {
         window.TuneLineStaticApp.openSetupEditSheet("playlist");
-        return;
-      }
-      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
-        window.TuneLineStaticApp.openRoomMenu("playlists");
       }
     };
   }
@@ -2533,10 +2575,6 @@
     lobbyChipRules.onclick = () => {
       if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openSetupEditSheet === "function") {
         window.TuneLineStaticApp.openSetupEditSheet("rules");
-        return;
-      }
-      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
-        window.TuneLineStaticApp.openRoomMenu("settings");
       }
     };
   }

@@ -1029,5 +1029,23 @@ test("TuneLineSetup persists wizard config (mode, playlistId, rules) and exposes
   }
 });
 
+test("Hamburger menu switches cleanly between lobby and game contexts without redundant setup tabs", () => {
+  require("../web/static/host-ui.js");
+  const app = globalThis.TuneLineStaticApp;
+  assert.equal(typeof app.getRoomMenuContext, "function");
+
+  assert.equal(app.getRoomMenuContext(null), "lobby");
+  assert.equal(app.getRoomMenuContext({ phase: "LOBBY" }), "lobby");
+  assert.equal(app.getRoomMenuContext({ phase: "TURN_ACTIVE" }), "game");
+  assert.equal(app.getRoomMenuContext({ phase: "TURN_REVEALED" }), "game");
+  assert.equal(app.getRoomMenuContext({ phase: "GAME_OVER" }), "game");
+
+  const hostUiSource = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
+  assert.equal(hostUiSource.includes("function renderPlaylistsTab"), false);
+  assert.equal(hostUiSource.includes("function renderSettingsTab"), false);
+  assert.equal(hostUiSource.includes("Vollbild umschalten"), false);
+  assert.equal(hostUiSource.includes("Bildschirm wach halten"), true);
+});
+
 
 

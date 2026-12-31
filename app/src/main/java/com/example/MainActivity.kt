@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
     private var webViewRef: WebView? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCameraPermissionRequest: PermissionRequest? = null
+    @Volatile
+    private var keepScreenOnEnabled: Boolean = true
 
     private val openDocumentLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -282,6 +284,24 @@ class MainActivity : ComponentActivity() {
                                         @JavascriptInterface
                                         fun toggleFullscreen() {
                                             post { isFullscreen = !isFullscreen }
+                                        }
+
+                                        @JavascriptInterface
+                                        fun isKeepScreenOn(): Boolean {
+                                            return keepScreenOnEnabled
+                                        }
+
+                                        @JavascriptInterface
+                                        fun setKeepScreenOn(enabled: Boolean): Boolean {
+                                            keepScreenOnEnabled = enabled
+                                            runOnUiThread {
+                                                if (enabled) {
+                                                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                                } else {
+                                                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                                }
+                                            }
+                                            return keepScreenOnEnabled
                                         }
 
                                         @JavascriptInterface

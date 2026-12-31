@@ -2317,5 +2317,169 @@ body.is-lobby-view .toast {
   bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
+/* ==========================================================================
+   Context-Aware Hamburger Menu (Lobby 1-Page Sheet vs. Game 2-Tab Sheet)
+   ========================================================================== */
+.tl-drawer-tabs.is-two-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tl-menu-sheet-lobby {
+  max-width: 520px;
+}
+
+.tl-conn-card {
+  box-shadow: none;
+}
+
+.tl-conn-trigger {
+  min-height: 48px;
+}
+
+.tl-conn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #16A34A;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+}
+.tl-conn-dot.is-warn {
+  background: #F59E0B;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.tl-conn-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-conn-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tl-guide-accordion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Compact 1-Row Latecomer Invite Bar in Game Context */
+.tl-game-invite-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #201547 0%, #2D1F63 100%);
+  color: #FFFFFF;
+}
+
+.tl-game-invite-code {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tl-game-invite-label {
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.tl-game-invite-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #FFFFFF;
+  line-height: 1.1;
+}
+
+.tl-game-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tl-game-invite-bar .tl-btn-outline {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Read-Only Active Game Info Bar */
+.tl-active-game-summary {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F6F7FB;
+  border: 1px solid #E2E6F2;
+  min-width: 0;
+}
+
+.tl-mode-badge-sm {
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tl-mode-badge-sm.is-classic {
+  background: #FFF0F4;
+  color: #C81346;
+}
+.tl-mode-badge-sm.is-battle {
+  background: rgba(110, 27, 142, 0.12);
+  color: #6E1B8E;
+}
+
+.tl-active-game-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #201547;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compact 44x44 Touch-Friendly Remove Player Button */
+.tl-player-remove-x {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: #FEE2E2;
+  color: #991B1B;
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+.tl-player-remove-x:active {
+  transform: scale(0.94);
+}
+
+
 
 
