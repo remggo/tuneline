@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     wv.evaluateJavascript(
                         """
                         (function() {
-                          var ids = ['tlQrScannerBackdrop', 'tlNetworkSheetBackdrop', 'tlModeSelectionOverlay', 'tlQrModalBackdrop', 'tlHostDrawerBackdrop', 'scoreboardModal'];
+                          var ids = ['tlLoadingOverlay', 'tlQrScannerBackdrop', 'tlNetworkSheetBackdrop', 'tlSetupEditOverlay', 'tlHostWizardOverlay', 'tlModeSelectionOverlay', 'tlQrModalBackdrop', 'tlHostDrawerBackdrop', 'scoreboardModal'];
                           for (var i = 0; i < ids.length; i++) {
                             var el = document.getElementById(ids[i]);
                             if (el && !el.classList.contains('hidden')) {

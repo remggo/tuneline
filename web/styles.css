@@ -1,20 +1,22 @@
 :root {
-  --bg: #F3F5FB;
+  --bg: #F6F7FB;
   --table-felt: #EAEEF8;
   --surface: #FFFFFF;
   --surface-soft: #EEF1F8;
-  --outline: #D9DFEE;
-  --ink: #141726;
+  --outline: #E2E6F2;
+  --ink: #201547;
   --ink-muted: #5B627A;
-  --primary: #FF4D6D;
-  --primary-dark: #E03556;
-  --secondary: #3A86FF;
+  --primary: #F8245B;
+  --primary-dark: #E21B4F;
+  --secondary: #1DC2E8;
+  --battle: #6E1B8E;
+  --accent-yellow: #FFC814;
   --success: #10B981;
   --warning: #F59E0B;
-  --radius-lg: 22px;
-  --shadow-card: 0 10px 24px rgba(20, 23, 38, 0.08);
+  --radius-lg: 20px;
+  --shadow-card: 0 10px 24px rgba(32, 21, 71, 0.07);
   --shadow-physical: 0 12px 24px rgba(15, 23, 42, 0.22), 0 4px 8px rgba(15, 23, 42, 0.12);
-  --shadow-pop: 0 10px 24px rgba(255, 77, 109, 0.28);
+  --shadow-pop: 0 10px 24px rgba(248, 36, 91, 0.28);
 }
 
 * {
@@ -79,16 +81,16 @@ html, body {
   flex: 1 1 auto;
 }
 
-.topbar-center-status {
-  font-size: 12px;
+.topbar-lobby-pill {
+  font-size: 11.5px;
   font-weight: 800;
-  color: var(--ink-muted);
+  color: #201547;
+  background: #F6F7FB;
+  border: 1.5px solid #E2E6F2;
+  padding: 4px 10px;
+  border-radius: 999px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  padding: 0 4px;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -348,8 +350,8 @@ html, body {
   font-variant-numeric: tabular-nums;
   font-weight: 900;
   font-size: 11px;
-  color: #1554C0;
-  background: #E3EEFF;
+  color: #201547;
+  background: #EEF0FA;
   padding: 2px 6px;
   border-radius: 999px;
   flex-shrink: 0;
@@ -364,12 +366,12 @@ html, body {
   height: 100%;
   transform-origin: left center;
   will-change: transform;
-  background: linear-gradient(90deg, #3A86FF, #0EA5E9);
+  background: linear-gradient(90deg, #1DC2E8, #6E1B8E);
   transition: background 0.25s ease;
 }
 .timer-fill.waiting { background: linear-gradient(90deg, #CBD5E1, #94A3B8); }
-.timer-fill.warn { background: linear-gradient(90deg, #F59E0B, #F97316); }
-.timer-fill.danger { background: linear-gradient(90deg, #FF4D6D, #E11D48); }
+.timer-fill.warn { background: linear-gradient(90deg, #FFC814, #F59E0B); }
+.timer-fill.danger { background: linear-gradient(90deg, #F8245B, #E21B4F); }
 
 @keyframes pulseScale {
   from { transform: scale(1); }
@@ -423,8 +425,8 @@ html, body {
 .color-opt.selected { border-color: var(--ink); transform: scale(1.1); }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary), #FF6B81);
-  color: #fff; border: none; border-radius: 14px; padding: 12px 18px; min-height: 46px;
+  background: linear-gradient(135deg, #F8245B, #E21B4F);
+  color: #fff; border: none; border-radius: 16px; padding: 12px 18px; min-height: 48px;
   font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: var(--shadow-pop);
   transition: transform 0.12s ease, opacity 0.15s ease;
 }
@@ -447,20 +449,22 @@ html, body {
 
 .card-header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .section-title { margin: 4px 0 3px; font-size: 19px; font-weight: 900; }
-.player-count-pill { background: #E3EEFF; color: #1554C0; font-weight: 800; font-size: 12px; padding: 6px 10px; border-radius: 11px; white-space: nowrap; }
+.player-count-pill { background: #EEF0FA; color: #201547; font-weight: 800; font-size: 12px; padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
 
 .join-form-actions { display: flex; flex-direction: column; gap: 8px; }
 
-/* Lobby Setup Hub (Single Source of Truth) */
+/* Minimalist Waiting-Room Lobby */
 .lobby-screen {
-  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
 .lobby-hub {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
 }
 
 .lobby-col-main,
@@ -480,60 +484,68 @@ html, body {
   color: var(--ink-muted);
 }
 
+/* 1. Prominent Dark-Indigo Invite Card */
 .lobby-invite-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  background: linear-gradient(135deg, #141726 0%, #222947 100%);
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, #201547 0%, #2D1F63 100%);
   color: #FFFFFF;
-  border-radius: 18px;
-  padding: 12px 14px;
-  box-shadow: 0 10px 24px rgba(20, 23, 38, 0.14);
+  border-radius: 20px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 28px rgba(32, 21, 71, 0.18);
 }
-.lobby-invite-card .lobby-card-eyebrow { color: rgba(255, 255, 255, 0.68); }
+.lobby-invite-card .lobby-card-eyebrow {
+  color: rgba(255, 255, 255, 0.72);
+}
 
-.lobby-invite-left { min-width: 0; }
+.lobby-invite-left {
+  min-width: 0;
+}
 .lobby-invite-code-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 2px;
+  gap: 8px;
+  margin-top: 3px;
 }
 .lobby-room-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #FFFFFF;
-  line-height: 1.1;
+  line-height: 1.08;
 }
 .lobby-lan-pill {
   font-size: 9.5px;
   font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.22);
-  border: 1px solid rgba(110, 231, 183, 0.45);
-  color: #A7F3D0;
+  background: rgba(29, 194, 232, 0.22);
+  border: 1px solid rgba(29, 194, 232, 0.55);
+  color: #BAE6FD;
 }
 
 .lobby-invite-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+  flex-wrap: wrap;
 }
 .lobby-mini-btn {
-  min-height: 38px;
-  padding: 6px 11px;
-  border-radius: 11px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
-  font-size: 12px;
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -541,70 +553,124 @@ html, body {
 }
 .lobby-mini-btn:active { transform: scale(0.96); }
 .lobby-mini-btn.primary {
-  background: var(--primary);
+  background: #F8245B;
   border-color: transparent;
-  box-shadow: 0 4px 12px rgba(255, 77, 109, 0.35);
+  box-shadow: 0 6px 16px rgba(248, 36, 91, 0.36);
 }
 
-.lobby-config-card {
-  width: 100%;
-  text-align: left;
+/* 2. Tappable 3-Chip Setup Summary Bar */
+.lobby-setup-chips {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 14px;
-  background: var(--surface);
-  border: 1.5px solid var(--outline);
-  border-radius: 18px;
-  box-shadow: var(--shadow-card);
-  cursor: pointer;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.lobby-setup-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  padding: 6px 11px 6px 8px;
+  border-radius: 14px;
+  border: 1.5px solid #E2E6F2;
+  background: #FFFFFF;
+  color: #201547;
   font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(32, 21, 71, 0.05);
   transition: border-color 0.15s ease, transform 0.12s ease, background 0.15s ease;
 }
-.lobby-config-card:hover { border-color: rgba(255, 77, 109, 0.5); }
-.lobby-config-card:active { transform: scale(0.99); background: #FFF8FA; }
-
-.lobby-deck-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--primary);
-  box-shadow: 0 0 0 4px rgba(255, 77, 109, 0.14);
+.lobby-setup-chip:active {
+  transform: scale(0.975);
 }
-.lobby-config-body { flex: 1; min-width: 0; }
-.lobby-config-title {
-  font-size: 15.5px;
+.lobby-setup-chip.is-mode.mode-is-classic {
+  border-color: rgba(248, 36, 91, 0.28);
+  background: linear-gradient(180deg, #FFF8FA 0%, #FFFFFF 100%);
+}
+.lobby-setup-chip.is-mode.mode-is-battle {
+  border-color: rgba(110, 27, 142, 0.30);
+  background: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 100%);
+}
+.lobby-setup-chip.is-playlist:hover {
+  border-color: rgba(248, 36, 91, 0.45);
+}
+.lobby-setup-chip.is-rules:hover {
+  border-color: rgba(32, 21, 71, 0.35);
+}
+
+.lobby-chip-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #FFF0F4;
+}
+.lobby-chip-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+.lobby-setup-chip.is-mode.mode-is-battle .lobby-chip-icon {
+  background: rgba(110, 27, 142, 0.10);
+}
+.lobby-chip-icon.is-playlist {
+  background: #FFF0F4;
+}
+.lobby-chip-icon.is-rules {
+  background: #F6F7FB;
+}
+
+.lobby-chip-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobby-chip-edit {
+  font-size: 12px;
   font-weight: 900;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 1px;
-}
-.lobby-config-sub {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.lobby-config-chevron {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--primary-dark);
-  background: #FFF0F3;
-  padding: 6px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
+  color: #7D849E;
   flex-shrink: 0;
+  line-height: 1;
+}
+.lobby-setup-chip.is-mode.mode-is-classic .lobby-chip-edit {
+  color: #F8245B;
+}
+.lobby-setup-chip.is-mode.mode-is-battle .lobby-chip-edit {
+  color: #6E1B8E;
 }
 
-.lobby-rules-card,
+@media (max-width: 440px) {
+  .lobby-invite-card {
+    padding: 13px 14px;
+  }
+  .lobby-invite-actions {
+    width: 100%;
+  }
+  .lobby-mini-btn {
+    flex: 1 1 0;
+    text-align: center;
+  }
+  .lobby-setup-chip.is-playlist {
+    flex: 1 1 100%;
+  }
+}
+
 .lobby-players-card {
   margin-bottom: 0;
-  padding: 14px;
+  padding: 16px;
 }
 
 .lobby-section-head {
@@ -613,92 +679,6 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
-}
-
-.lobby-section-head-compact {
-  margin-bottom: 8px;
-}
-
-.lobby-mode-row {
-  width: 100%;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 10px 11px;
-  margin-bottom: 10px;
-  min-height: 54px;
-  background: #F6F7FB;
-  border: 1.5px solid var(--outline);
-  border-radius: 15px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: border-color 0.16s ease, transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
-}
-.lobby-mode-row:hover {
-  border-color: rgba(248, 36, 91, 0.48);
-  background: #FFF8FA;
-}
-.lobby-mode-row.mode-is-battle:hover {
-  border-color: rgba(110, 27, 142, 0.48);
-  background: #FAF5FF;
-}
-.lobby-mode-row:active {
-  transform: scale(0.985);
-}
-
-.lobby-mode-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: rgba(248, 36, 91, 0.11);
-  border: 1px solid rgba(248, 36, 91, 0.22);
-}
-.lobby-mode-row.mode-is-battle .lobby-mode-icon {
-  background: rgba(110, 27, 142, 0.11);
-  border-color: rgba(110, 27, 142, 0.24);
-}
-.lobby-mode-row.mode-is-battle .lobby-config-chevron {
-  color: #6E1B8E;
-  background: rgba(110, 27, 142, 0.10);
-}
-
-.lobby-rule-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 14px;
-  background: var(--bg);
-  border: 1.5px solid var(--outline);
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.lobby-rule-chips:hover {
-  border-color: rgba(58, 134, 255, 0.5);
-  background: #F5F9FF;
-}
-.rule-chip {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--outline);
-  padding: 4px 9px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.rule-chip-action {
-  margin-left: auto;
-  background: #E3EEFF;
-  border-color: #C1D9FF;
-  color: #1554C0;
-  font-weight: 800;
 }
 
 .lobby-players-title-wrap {
@@ -754,13 +734,14 @@ html, body {
   text-overflow: ellipsis;
 }
 .lobby-edit-glyph {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--primary-dark);
-  background: rgba(255, 77, 109, 0.12);
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 900;
+  color: #F8245B;
+  background: #FFF0F4;
+  border: 1px solid rgba(248, 36, 91, 0.28);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -2269,6 +2250,15 @@ html, body {
   backdrop-filter: blur(6px);
 }
 
+/* In Lobby, position toasts as a slim pill just above the Start CTA so cards are never covered */
+body.is-lobby-view .toast {
+  top: auto;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  background: rgba(32, 21, 71, 0.92);
+  padding: 7px 14px;
+  font-size: 12px;
+}
+
 /* =====================================================================
    LANDSCAPE / QUERFORMAT TABLETOP MODE (Primary Tabletop Experience!)
    ===================================================================== */
@@ -2299,9 +2289,10 @@ html, body {
 
   .lobby-hub {
     display: grid;
-    grid-template-columns: 1.22fr 1fr;
-    gap: 12px;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 14px;
     align-items: start;
+    max-width: 1040px;
   }
 
   /* Side-by-side Tabletop: Left = Face-Down Draggable Card Deck, Right = Personal Card Row */

@@ -130,16 +130,19 @@
     <!-- Unified Single-Row Context-Aware Top Bar -->
     <header id="appTopbar" class="topbar">
       <div class="topbar-left">
-        <!-- Brand (Join & Game Over screens) -->
+        <!-- Brand (Lobby: Logo + "Lobby" + player count; Join/GameOver: Logo + "TuneLine") -->
         <div id="brandBlock" class="brand">
           <img class="brand-disc" src="./static/tuneline-animated.svg" alt="" aria-hidden="true" width="32" height="32" />
           <div class="brand-text">
-            <div class="brand-name">TuneLine</div>
+            <div id="brandTitle" class="brand-name">TuneLine</div>
             <div id="headerDeck" class="brand-sub">Verbinde mit Host…</div>
           </div>
         </div>
 
-        <!-- Lobby / Join Room Chip (Host: QR · CODE -> opens QR Modal; Player: Raum CODE -> opens Menu) -->
+        <!-- Lobby Compact Player Count Pill (sits right beside TuneLine Logo + "Lobby") -->
+        <div id="topbarLobbyStatus" class="topbar-lobby-pill hidden" aria-live="polite">0 Spieler</div>
+
+        <!-- Join Screen Room Chip (not duplicated in Lobby where the invite card already displays the code) -->
         <button id="topbarRoomChip" class="topbar-room-chip hidden" type="button" aria-label="Raum-Code und QR-Code anzeigen">
           <span id="topbarRoomChipText">QR · …</span>
         </button>
@@ -161,9 +164,6 @@
           <span id="timerSeconds" class="timer-seconds-inline hidden" aria-live="off">30s</span>
         </div>
       </div>
-
-      <!-- Lobby Center Compact Status -->
-      <div id="topbarLobbyStatus" class="topbar-center-status hidden" aria-live="polite">Lobby · 0 Spieler</div>
 
       <div class="topbar-right">
         <!-- Remote Player Local Sound Toggle (Mitspieler opt-in: plays preview on own device too) -->
@@ -249,11 +249,11 @@
       </div>
     </main>
 
-    <!-- View 2: Lobby Setup Hub (Single Source of Truth) -->
+    <!-- View 2: Minimalist Waiting-Room Lobby -->
     <main id="viewLobby" class="screen lobby-screen hidden">
       <div class="lobby-hub">
         <div class="lobby-col-main">
-          <!-- 1. Compact Invite Card -->
+          <!-- 1. Prominent Dark-Indigo Invite Card -->
           <section id="lobbyInviteCard" class="lobby-invite-card hidden" aria-label="Raum einladen">
             <div class="lobby-invite-left">
               <span class="lobby-card-eyebrow">RAUM-CODE</span>
@@ -263,50 +263,60 @@
               </div>
             </div>
             <div class="lobby-invite-actions">
-              <button id="btnLobbyCopyLink" class="lobby-mini-btn" type="button">🔗 Link</button>
-              <button id="btnLobbyShowQr" class="lobby-mini-btn primary" type="button">📱 QR zeigen</button>
+              <button id="btnLobbyCopyLink" class="lobby-mini-btn" type="button">Link kopieren</button>
+              <button id="btnLobbyShowQr" class="lobby-mini-btn primary" type="button">QR anzeigen</button>
             </div>
           </section>
 
-          <!-- 2. Clickable Playlist Card -->
-          <button id="lobbyPlaylistCard" class="lobby-config-card" type="button" aria-label="Aktive Playlist ändern">
-            <span id="lobbyDeckDot" class="lobby-deck-dot" aria-hidden="true"></span>
-            <div class="lobby-config-body">
-              <span class="lobby-card-eyebrow">AKTIVE PLAYLIST</span>
-              <div id="lobbyDeckTitle" class="lobby-config-title">All-Time Kult-Hits</div>
-              <div id="lobbyDeckMeta" class="lobby-config-sub">300 Songs</div>
-            </div>
-            <span id="lobbyPlaylistAction" class="lobby-config-chevron">Ändern ›</span>
-          </button>
-
-          <!-- 3. Mode & Rules Card (Clickable Mode Row + Interactive Rule Chips) -->
-          <section class="card lobby-rules-card">
-            <div class="lobby-section-head lobby-section-head-compact">
-              <span class="lobby-card-eyebrow">MODUS &amp; REGELN</span>
-            </div>
-
-            <button id="lobbyModeRow" class="lobby-mode-row mode-is-classic" type="button" aria-label="Spielmodus ändern">
-              <span id="lobbyModeIcon" class="lobby-mode-icon" aria-hidden="true"></span>
-              <div class="lobby-config-body">
-                <div id="lobbyModeTitle" class="lobby-config-title">Klassisch</div>
-                <div id="lobbyModeDesc" class="lobby-config-sub">Reihum · eigene Startkarte</div>
-              </div>
-              <span id="lobbyModeAction" class="lobby-config-chevron">Ändern ›</span>
+          <!-- 2. Tappable 3-Chip Setup Summary Bar (opens reusable Setup Steps in edit mode) -->
+          <div id="lobbySetupChips" class="lobby-setup-chips" role="group" aria-label="Spiel-Einstellungen">
+            <button id="lobbyChipMode" class="lobby-setup-chip is-mode mode-is-classic" type="button" aria-label="Spielmodus ändern">
+              <span id="lobbyModeChipIcon" class="lobby-chip-icon" aria-hidden="true"></span>
+              <span id="lobbyModeChipValue" class="lobby-chip-val">Klassisch</span>
+              <span id="lobbyModeChipEdit" class="lobby-chip-edit" aria-hidden="true">✎</span>
             </button>
 
-            <!-- Interactive Rule Chips -> open Spielregeln tab directly -->
-            <div id="lobbyRulesChips" class="lobby-rule-chips" role="button" tabindex="0" aria-label="Spielregeln öffnen">
-              <span id="chipTargetCards" class="rule-chip">10 Karten</span>
-              <span id="chipTurnTime" class="rule-chip">45 s Zug</span>
-              <span id="chipSnippetTime" class="rule-chip">30 s Hörprobe</span>
-              <span id="chipDecades" class="rule-chip">Alle Jahrzehnte</span>
-              <span id="chipRulesAction" class="rule-chip rule-chip-action">Regeln ›</span>
-            </div>
-          </section>
+            <button id="lobbyChipPlaylist" class="lobby-setup-chip is-playlist" type="button" aria-label="Playlist ändern">
+              <span class="lobby-chip-icon is-playlist" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="22" height="22">
+                  <circle cx="32" cy="24" r="12" fill="#201547" />
+                  <path d="M 32 15.5 A 8.5 8.5 0 0 1 40.5 24" fill="none" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
+                  <circle cx="32" cy="24" r="4.8" fill="#F8245B" />
+                  <circle cx="32" cy="24" r="1.6" fill="#FFFFFF" />
+                  <rect x="4" y="10" width="24" height="28" rx="4" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+                  <rect x="8" y="14.5" width="16" height="4" rx="2" fill="#F8245B" />
+                  <rect x="8" y="21" width="11" height="3.2" rx="1.6" fill="#1DC2E8" />
+                  <rect x="8" y="26.5" width="14" height="3.2" rx="1.6" fill="#FFC814" />
+                </svg>
+              </span>
+              <span id="lobbyPlaylistChipValue" class="lobby-chip-val">All-Time Kult-Hits</span>
+              <span id="lobbyPlaylistChipEdit" class="lobby-chip-edit" aria-hidden="true">✎</span>
+            </button>
+
+            <button id="lobbyChipRules" class="lobby-setup-chip is-rules" type="button" aria-label="Spielregeln ändern">
+              <span class="lobby-chip-icon is-rules" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="22" height="22">
+                  <g stroke-linecap="round">
+                    <line x1="8" y1="13" x2="40" y2="13" stroke="#201547" stroke-width="3" opacity="0.18" />
+                    <line x1="8" y1="13" x2="19" y2="13" stroke="#F8245B" stroke-width="3" />
+                    <circle cx="19" cy="13" r="4.2" fill="#F8245B" stroke="#201547" stroke-width="2.2" />
+                    <line x1="8" y1="24" x2="40" y2="24" stroke="#201547" stroke-width="3" opacity="0.18" />
+                    <line x1="8" y1="24" x2="31" y2="24" stroke="#1DC2E8" stroke-width="3" />
+                    <circle cx="31" cy="24" r="4.2" fill="#1DC2E8" stroke="#201547" stroke-width="2.2" />
+                    <line x1="8" y1="35" x2="40" y2="35" stroke="#201547" stroke-width="3" opacity="0.18" />
+                    <line x1="8" y1="35" x2="23" y2="35" stroke="#FFC814" stroke-width="3" />
+                    <circle cx="23" cy="35" r="4.2" fill="#FFC814" stroke="#201547" stroke-width="2.2" />
+                  </g>
+                </svg>
+              </span>
+              <span id="lobbyRulesChipValue" class="lobby-chip-val">12 Karten · 30 s</span>
+              <span id="lobbyRulesChipEdit" class="lobby-chip-edit" aria-hidden="true">✎</span>
+            </button>
+          </div>
         </div>
 
         <div class="lobby-col-players">
-          <!-- 4. Players Section -->
+          <!-- 3. Players Section (Central Focus) -->
           <section class="card lobby-players-card">
             <div class="lobby-section-head">
               <div class="lobby-players-title-wrap">

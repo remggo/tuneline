@@ -947,3 +947,87 @@ test("Launcher QR scanner payload parser extracts invite URLs, LAN direct URLs, 
   assert.equal(app.parseQrScanPayload("AB"), null);
 });
 
+test("Spielregeln quick presets match Schnell, Standard, Party and clear on custom values", () => {
+  require("../web/static/host-wizard.js");
+  require("../web/static/host-ui.js");
+  const app = globalThis.TuneLineStaticApp;
+  const setup = globalThis.TuneLineSetup;
+  assert.ok(setup, "TuneLineSetup should be exported on globalThis");
+  assert.ok(Array.isArray(app.RULE_PRESETS) && app.RULE_PRESETS.length === 3);
+  assert.equal(
+    app.getMatchingRulePresetId({ targetCards: 7, turnDurationSec: 20, snippetDurationSec: 20 }),
+    "quick"
+  );
+  assert.equal(
+    app.getMatchingRulePresetId({ targetCards: 12, turnDurationSec: 30, snippetDurationSec: 30 }),
+    "standard"
+  );
+  assert.equal(
+    app.getMatchingRulePresetId({ targetCards: 15, turnDurationSec: 45, snippetDurationSec: 30 }),
+    "party"
+  );
+  assert.equal(
+    app.getMatchingRulePresetId({ targetCards: 10, turnDurationSec: 30, snippetDurationSec: 30 }),
+    null
+  );
+});
+
+test("TuneLineSetup persists wizard config (mode, playlistId, rules) and exposes exact spinner SVG", () => {
+  require("../web/static/mode-selection.js");
+  require("../web/static/host-wizard.js");
+  const setup = globalThis.TuneLineSetup;
+  assert.ok(setup);
+
+  // Verify exact room spinner SVG ID & reduced motion rule
+  assert.ok(setup.SVG_ROOM_SPINNER.includes('id="svg-room-spinner"'));
+  assert.ok(setup.SVG_ROOM_SPINNER.includes("prefers-reduced-motion: reduce"));
+  assert.ok(setup.SVG_PLAYLIST_48.includes('viewBox="0 0 48 48"'));
+  assert.ok(setup.SVG_RULES_48.includes('viewBox="0 0 48 48"'));
+
+  const store = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+
+  try {
+    assert.equal(setup.hasSavedWizardConfig(), false);
+    const initial = setup.loadSavedWizardConfig();
+    assert.equal(initial.mode, "CLASSIC");
+    assert.equal(initial.rules.targetCards, 12);
+    assert.equal(initial.rules.turnDurationSec, 30);
+
+    const saved = setup.saveWizardConfig({
+      mode: "BATTLE",
+      playlistId: "deck_80s",
+      rules: {
+        targetCards: 15,
+        turnDurationSec: 45,
+        snippetDurationSec: 25,
+        selectedDecades: [1980, 1990],
+        allowActivePlayerBonusCheck: false,
+        autoPlayOnTurnStart: true
+      }
+    });
+    assert.equal(saved.hasCompleted, true);
+    assert.equal(setup.hasSavedWizardConfig(), true);
+
+    const loaded = setup.loadSavedWizardConfig();
+    assert.equal(loaded.mode, "BATTLE");
+    assert.equal(loaded.playlistId, "deck_80s");
+    assert.equal(loaded.rules.targetCards, 15);
+    assert.equal(loaded.rules.turnDurationSec, 45);
+    assert.equal(loaded.rules.snippetDurationSec, 25);
+    assert.deepEqual(loaded.rules.selectedDecades, [1980, 1990]);
+    assert.equal(loaded.rules.allowActivePlayerBonusCheck, false);
+    assert.equal(loaded.rules.autoPlayOnTurnStart, true);
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+});
+
+
+

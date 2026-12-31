@@ -1157,13 +1157,22 @@
     const inGameOver = !showJoin && state.phase === "GAME_OVER";
 
     // Context-aware single-row Top-Bar
+    document.body.classList.toggle("is-lobby-view", inLobby);
     const topbar = $("appTopbar");
     if (topbar) {
       topbar.classList.toggle("is-game", inActivePlay);
       topbar.classList.toggle("is-lobby", inLobby);
     }
-    const showRoomChip = (inLobby || showJoin) && !!roomCode;
+    // Never duplicate the room code in the Lobby Top-Bar (the black invite card displays it prominently right below)
+    const showRoomChip = showJoin && !!roomCode;
     $("brandBlock").classList.toggle("hidden", showRoomChip || inActivePlay);
+    const brandTitleEl = $("brandTitle");
+    if (brandTitleEl) {
+      brandTitleEl.textContent = inLobby ? "Lobby" : "TuneLine";
+    }
+    if (headerDeckEl) {
+      headerDeckEl.classList.toggle("hidden", inLobby);
+    }
     const roomChip = $("topbarRoomChip");
     if (roomChip) {
       roomChip.classList.toggle("hidden", !showRoomChip);
@@ -1181,7 +1190,8 @@
     if (lobbyStatusEl) {
       lobbyStatusEl.classList.toggle("hidden", !inLobby);
       if (inLobby) {
-        lobbyStatusEl.textContent = `Lobby · ${state.players.length} Spieler`;
+        const count = state.players.length;
+        lobbyStatusEl.textContent = `${count} Spieler`;
       }
     }
 
@@ -1358,7 +1368,7 @@
     const staticApp = window.TuneLineStaticApp || null;
     syncModeSwitchers(state);
 
-    // 1. Compact Invite Card
+    // 1. Prominent Dark-Indigo Invite Card (available for host & players)
     const inviteCard = $("lobbyInviteCard");
     if (inviteCard) {
       inviteCard.classList.toggle("hidden", !roomCode);
@@ -1366,7 +1376,7 @@
         const codeEl = $("lobbyRoomCode");
         if (codeEl) codeEl.textContent = roomCode;
         const qrBtn = $("btnLobbyShowQr");
-        if (qrBtn) qrBtn.classList.toggle("hidden", !isHost);
+        if (qrBtn) qrBtn.classList.remove("hidden");
         const lanBadge = $("lobbyLanBadge");
         const lanInfo = staticApp && typeof staticApp.getLocalLanInfo === "function" ? staticApp.getLocalLanInfo() : null;
         if (lanBadge) {
@@ -1375,63 +1385,57 @@
       }
     }
 
-    // 2. Clickable Playlist Card
-    const deckDot = $("lobbyDeckDot");
-    if (deckDot) deckDot.style.background = state.activeDeckAccentHex || "#FF4D6D";
-    $("lobbyDeckTitle").textContent = state.activeDeckName || "Playlist";
-    const deckMeta = $("lobbyDeckMeta");
-    if (deckMeta) {
-      const sub = state.activeDeckSubtitle ? ` · ${state.activeDeckSubtitle}` : "";
-      deckMeta.textContent = `${state.totalSongsInDeck} Songs${sub}`;
-    }
-    const playlistAction = $("lobbyPlaylistAction");
-    if (playlistAction) {
-      playlistAction.textContent = isHost ? "Ändern ›" : "Ansehen ›";
-    }
-
-    // 3. Clickable Mode Row + Interactive Rule Chips
-    const modeRow = $("lobbyModeRow");
-    if (modeRow) {
-      modeRow.classList.toggle("mode-is-battle", isBattle);
-      modeRow.classList.toggle("mode-is-classic", !isBattle);
-      modeRow.setAttribute("aria-label", isHost ? "Spielmodus ändern" : "Spielmodus ansehen");
-    }
+    // 2. Tappable 3-Chip Setup Summary Bar (Mode / Playlist / Rules)
+    const editCue = isHost ? "✎" : "›";
     const modeInfo = window.TuneLineModeSelection && typeof window.TuneLineModeSelection.getModeInfo === "function"
       ? window.TuneLineModeSelection.getModeInfo(state.gameMode)
       : null;
-    const modeIcon = $("lobbyModeIcon");
-    if (modeIcon) {
-      modeIcon.innerHTML = modeInfo ? modeInfo.miniIcon : (isBattle ? "⚔️" : "🎲");
-    }
-    const modeTitle = $("lobbyModeTitle");
-    if (modeTitle) {
-      modeTitle.textContent = modeInfo ? modeInfo.title : (isBattle ? "Battle" : "Klassisch");
-    }
-    const modeDesc = $("lobbyModeDesc");
-    if (modeDesc) {
-      modeDesc.textContent = modeInfo
-        ? modeInfo.shortDesc
-        : (isBattle ? "Gleichzeitig · gleiche Songs" : "Reihum · eigene Startkarte");
-    }
-    const modeAction = $("lobbyModeAction");
-    if (modeAction) {
-      modeAction.textContent = isHost ? "Ändern ›" : "Ansehen ›";
-    }
 
-    const chipCards = $("chipTargetCards");
-    if (chipCards) chipCards.textContent = `${state.settings.targetCards} Karten`;
-    const chipTurn = $("chipTurnTime");
-    if (chipTurn) {
-      chipTurn.textContent = state.settings.turnDurationSec > 0
-        ? `${state.settings.turnDurationSec} s Zug`
-        : "Ohne Zug-Limit";
+    const modeChip = $("lobbyChipMode");
+    if (modeChip) {
+      modeChip.classList.toggle("mode-is-battle", isBattle);
+      modeChip.classList.toggle("mode-is-classic", !isBattle);
+      modeChip.setAttribute("aria-label", isHost ? "Spielmodus ändern" : "Spielmodus ansehen");
     }
-    const chipSnippet = $("chipSnippetTime");
-    if (chipSnippet) chipSnippet.textContent = `${state.settings.snippetDurationSec || 30} s Hörprobe`;
-    const chipDecades = $("chipDecades");
-    if (chipDecades) chipDecades.textContent = formatDecadesSummary(state.settings.selectedDecades);
-    const chipAction = $("chipRulesAction");
-    if (chipAction) chipAction.textContent = isHost ? "Regeln ›" : "Details ›";
+    const modeChipIcon = $("lobbyModeChipIcon");
+    if (modeChipIcon) {
+      modeChipIcon.innerHTML = modeInfo ? modeInfo.miniIcon : (isBattle ? "⚔️" : "🎲");
+    }
+    const modeChipVal = $("lobbyModeChipValue");
+    if (modeChipVal) {
+      modeChipVal.textContent = modeInfo ? modeInfo.title : (isBattle ? "Battle" : "Klassisch");
+    }
+    const modeChipEdit = $("lobbyModeChipEdit");
+    if (modeChipEdit) modeChipEdit.textContent = editCue;
+
+    const playlistChip = $("lobbyChipPlaylist");
+    if (playlistChip) {
+      playlistChip.setAttribute("aria-label", isHost ? "Playlist ändern" : "Playlist ansehen");
+    }
+    const playlistChipVal = $("lobbyPlaylistChipValue");
+    if (playlistChipVal) {
+      const deckName = state.activeDeckName || "Playlist";
+      const songCount = state.totalSongsInDeck || 0;
+      playlistChipVal.textContent = songCount > 0 ? `${deckName} (${songCount})` : deckName;
+    }
+    const playlistChipEdit = $("lobbyPlaylistChipEdit");
+    if (playlistChipEdit) playlistChipEdit.textContent = editCue;
+
+    const rulesChip = $("lobbyChipRules");
+    if (rulesChip) {
+      rulesChip.setAttribute("aria-label", isHost ? "Spielregeln ändern" : "Spielregeln ansehen");
+    }
+    const rulesChipVal = $("lobbyRulesChipValue");
+    if (rulesChipVal) {
+      const turnText = state.settings.turnDurationSec > 0
+        ? `${state.settings.turnDurationSec} s`
+        : "Aus";
+      const hasDecadeFilter = Array.isArray(state.settings.selectedDecades) && state.settings.selectedDecades.length > 0;
+      const decadeSuffix = hasDecadeFilter ? ` · ${formatDecadesSummary(state.settings.selectedDecades)}` : "";
+      rulesChipVal.textContent = `${state.settings.targetCards} Karten · ${turnText}${decadeSuffix}`;
+    }
+    const rulesChipEdit = $("lobbyRulesChipEdit");
+    if (rulesChipEdit) rulesChipEdit.textContent = editCue;
 
     // 4. Players Section (tap own entry to edit Name/Avatar; Host sees direct × remove on others)
     $("lobbyCount").textContent = String(state.players.length);
@@ -2481,34 +2485,13 @@
     };
   }
 
-  const lobbyPlaylistCard = $("lobbyPlaylistCard");
-  if (lobbyPlaylistCard) {
-    lobbyPlaylistCard.onclick = () => {
-      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
-        window.TuneLineStaticApp.openRoomMenu("playlists");
+  const lobbyChipMode = $("lobbyChipMode");
+  if (lobbyChipMode) {
+    lobbyChipMode.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openSetupEditSheet === "function") {
+        window.TuneLineStaticApp.openSetupEditSheet("mode");
+        return;
       }
-    };
-  }
-
-  const lobbyRulesChips = $("lobbyRulesChips");
-  if (lobbyRulesChips) {
-    const openRules = () => {
-      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
-        window.TuneLineStaticApp.openRoomMenu("settings");
-      }
-    };
-    lobbyRulesChips.onclick = openRules;
-    lobbyRulesChips.onkeydown = (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        openRules();
-      }
-    };
-  }
-
-  const lobbyModeRow = $("lobbyModeRow");
-  if (lobbyModeRow) {
-    lobbyModeRow.onclick = () => {
       if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openModeSelectionForRoom === "function") {
         window.TuneLineStaticApp.openModeSelectionForRoom();
         return;
@@ -2528,6 +2511,32 @@
             showToast(`Spielmodus: ${chosenMode === "BATTLE" ? "Battle" : "Klassisch"}`);
           }
         });
+      }
+    };
+  }
+
+  const lobbyChipPlaylist = $("lobbyChipPlaylist");
+  if (lobbyChipPlaylist) {
+    lobbyChipPlaylist.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openSetupEditSheet === "function") {
+        window.TuneLineStaticApp.openSetupEditSheet("playlist");
+        return;
+      }
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
+        window.TuneLineStaticApp.openRoomMenu("playlists");
+      }
+    };
+  }
+
+  const lobbyChipRules = $("lobbyChipRules");
+  if (lobbyChipRules) {
+    lobbyChipRules.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openSetupEditSheet === "function") {
+        window.TuneLineStaticApp.openSetupEditSheet("rules");
+        return;
+      }
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openRoomMenu === "function") {
+        window.TuneLineStaticApp.openRoomMenu("settings");
       }
     };
   }

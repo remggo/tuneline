@@ -12,6 +12,7 @@
     "./static/importer.js",
     "./static/webrtc.js",
     "./static/mode-selection.js",
+    "./static/host-wizard.js",
     "./static/host-ui.js"
   ];
 
