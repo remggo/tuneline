@@ -767,6 +767,7 @@
       className: "tl-room-input",
       placeholder: "7CJ349",
       "aria-label": "Raum-Code eingeben",
+      size: "6",
       maxlength: "12",
       autocomplete: "off",
       spellcheck: "false",
