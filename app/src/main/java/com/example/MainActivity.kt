@@ -1,11 +1,16 @@
 package com.example
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -17,6 +22,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
@@ -50,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var localServer: LocalStaticWebServer? = null
     private var webViewRef: WebView? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraPermissionRequest: PermissionRequest? = null
 
     private val openDocumentLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -58,6 +71,51 @@ class MainActivity : ComponentActivity() {
         pendingFileCallback = null
         if (callback != null) {
             callback.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        }
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val req = pendingCameraPermissionRequest
+        pendingCameraPermissionRequest = null
+        if (req != null) {
+            if (granted) {
+                try {
+                    req.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                } catch (_: Exception) {
+                    try { req.deny() } catch (_: Exception) {}
+                }
+            } else {
+                try { req.deny() } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun decodeQrFromDataUrl(dataUrl: String): String {
+        val commaIdx = dataUrl.indexOf(',')
+        val base64Part = if (commaIdx >= 0) dataUrl.substring(commaIdx + 1) else dataUrl
+        if (base64Part.isBlank()) return ""
+        return try {
+            val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return ""
+            try {
+                val width = bitmap.width
+                val height = bitmap.height
+                val pixels = IntArray(width * height)
+                bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+                val source = RGBLuminanceSource(width, height, pixels)
+                val binaryBitmap = BinaryBitmap(HybridBinarizer(source))
+                val hints = mapOf(
+                    DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                    DecodeHintType.TRY_HARDER to true
+                )
+                MultiFormatReader().decode(binaryBitmap, hints).text.orEmpty()
+            } finally {
+                bitmap.recycle()
+            }
+        } catch (_: Exception) {
+            ""
         }
     }
 
@@ -97,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     wv.evaluateJavascript(
                         """
                         (function() {
-                          var ids = ['tlQrModalBackdrop', 'tlHostDrawerBackdrop', 'scoreboardModal'];
+                          var ids = ['tlQrScannerBackdrop', 'tlNetworkSheetBackdrop', 'tlModeSelectionOverlay', 'tlQrModalBackdrop', 'tlHostDrawerBackdrop', 'scoreboardModal'];
                           for (var i = 0; i < ids.length; i++) {
                             var el = document.getElementById(ids[i]);
                             if (el && !el.classList.contains('hidden')) {
@@ -159,6 +217,34 @@ class MainActivity : ComponentActivity() {
                                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
                                 webChromeClient = object : WebChromeClient() {
+                                    override fun onPermissionRequest(request: PermissionRequest?) {
+                                        if (request == null) return
+                                        val wantsVideo = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                                        if (!wantsVideo) {
+                                            request.deny()
+                                            return
+                                        }
+                                        val hasCamera = ContextCompat.checkSelfPermission(
+                                            this@MainActivity,
+                                            Manifest.permission.CAMERA
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasCamera) {
+                                            runOnUiThread {
+                                                try {
+                                                    request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                                                } catch (_: Exception) {
+                                                    try { request.deny() } catch (_: Exception) {}
+                                                }
+                                            }
+                                        } else {
+                                            runOnUiThread {
+                                                try { pendingCameraPermissionRequest?.deny() } catch (_: Exception) {}
+                                                pendingCameraPermissionRequest = request
+                                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            }
+                                        }
+                                    }
+
                                     override fun onShowFileChooser(
                                         webView: WebView?,
                                         filePathCallback: ValueCallback<Array<Uri>>?,
@@ -250,6 +336,11 @@ class MainActivity : ComponentActivity() {
                                             return localServer?.pollSignalsJson(roomCode, peer)
                                                 ?: """{"ok":false,"notFound":true,"messages":[]}"""
                                         }
+
+                                        @JavascriptInterface
+                                        fun decodeQrBase64(dataUrl: String): String {
+                                            return decodeQrFromDataUrl(dataUrl)
+                                        }
                                     },
                                     "TuneLineHost"
                                 )
@@ -270,6 +361,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        try { pendingCameraPermissionRequest?.deny() } catch (_: Exception) {}
+        pendingCameraPermissionRequest = null
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         webViewRef?.let { wv ->

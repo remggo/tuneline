@@ -11,6 +11,7 @@
     "./static/audio.js",
     "./static/importer.js",
     "./static/webrtc.js",
+    "./static/mode-selection.js",
     "./static/host-ui.js"
   ];
 

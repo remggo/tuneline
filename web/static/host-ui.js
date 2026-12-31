@@ -20,7 +20,110 @@
     { key: 2020, label: "2020er" }
   ];
 
+  const SVG_LAUNCHER_HOST = `<svg id="svg-launcher-host" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Spiel hosten">
+  <style>
+    #svg-launcher-host .host-arc {
+      fill: none;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      animation: tlHostArcPulse 2.4s ease-in-out infinite;
+    }
+    #svg-launcher-host .arc-1 { animation-delay: 0.0s; }
+    #svg-launcher-host .arc-2 { animation-delay: 0.25s; }
+    #svg-launcher-host .arc-3 { animation-delay: 0.5s; }
+
+    @keyframes tlHostArcPulse {
+      0%, 100% { opacity: 0.35; }
+      45%      { opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #svg-launcher-host .host-arc { animation: none; opacity: 1; }
+    }
+  </style>
+
+  <!-- 3-farbige Tuneline-Sendewellen (Gelb, Tuerkis, Lila) -->
+  <path class="host-arc arc-1" stroke="#FFC814" d="M 28.6 18.5 A 22 22 0 0 1 45.5 35.4" />
+  <path class="host-arc arc-2" stroke="#1DC2E8" d="M 29.9 12.1 A 28.5 28.5 0 0 1 51.9 34.1" />
+  <path class="host-arc arc-3" stroke="#6E1B8E" d="M 31.3 5.8 A 35 35 0 0 1 58.2 32.7" />
+
+  <!-- Schallplatte mit Play-Zentrum -->
+  <circle cx="24" cy="40" r="16" fill="#FFFFFF" stroke="#201547" stroke-width="3" />
+  <path d="M 13.5 40 A 10.5 10.5 0 0 0 24 50.5" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round" />
+  <circle cx="24" cy="40" r="7.2" fill="#F8245B" />
+  <path d="M 22.2 36.8 L 27.6 40 L 22.2 43.2 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" />
+</svg>`;
+
+  const SVG_LAUNCHER_JOIN = `<svg id="svg-launcher-join" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Einem Raum beitreten">
+  <style>
+    #svg-launcher-join .scan-beam {
+      animation: tlJoinScanSweep 2.6s ease-in-out infinite;
+    }
+
+    @keyframes tlJoinScanSweep {
+      0%, 100% { transform: translateY(-10px); }
+      50%      { transform: translateY(10px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #svg-launcher-join .scan-beam { animation: none; }
+    }
+  </style>
+
+  <!-- 4 Sucher-Ecken -->
+  <g fill="none" stroke="#201547" stroke-width="3.4" stroke-linecap="round">
+    <path d="M 10 21 L 10 14 A 4 4 0 0 1 14 10 L 21 10" />
+    <path d="M 43 10 L 50 10 A 4 4 0 0 1 54 14 L 54 21" />
+    <path d="M 54 43 L 54 50 A 4 4 0 0 1 50 54 L 43 54" />
+    <path d="M 21 54 L 14 54 A 4 4 0 0 1 10 50 L 10 43" />
+  </g>
+
+  <!-- Stilisierter QR-Code in Tuneline-Farben -->
+  <rect x="18" y="18" width="11" height="11" rx="2.5" fill="none" stroke="#1DC2E8" stroke-width="2.8" />
+  <rect x="22" y="22" width="3" height="3" rx="0.8" fill="#201547" />
+
+  <rect x="35" y="18" width="11" height="11" rx="2.5" fill="none" stroke="#6E1B8E" stroke-width="2.8" />
+  <rect x="39" y="22" width="3" height="3" rx="0.8" fill="#201547" />
+
+  <rect x="18" y="35" width="11" height="11" rx="2.5" fill="none" stroke="#FFC814" stroke-width="2.8" />
+  <rect x="22" y="39" width="3" height="3" rx="0.8" fill="#201547" />
+
+  <circle cx="38" cy="38" r="2.1" fill="#201547" />
+  <circle cx="44" cy="38" r="2.1" fill="#1DC2E8" />
+  <circle cx="38" cy="44" r="2.1" fill="#FFC814" />
+  <circle cx="44" cy="44" r="2.1" fill="#201547" />
+
+  <!-- Animierter Pink-Scan-Strahl -->
+  <line class="scan-beam" x1="13" y1="32" x2="51" y2="32" stroke="#F8245B" stroke-width="3" stroke-linecap="round" />
+</svg>`;
+
+  function buildWifiChipSvg(strokeColor = "#16A34A") {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+  <g fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round">
+    <path d="M 3.2 7.8 A 10 10 0 0 1 16.8 7.8" />
+    <path d="M 5.8 11 A 6.2 6.2 0 0 1 14.2 11" />
+  </g>
+  <circle cx="10" cy="14.6" r="1.8" fill="${strokeColor}" />
+</svg>`;
+  }
+
+  const SVG_QR_BTN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8V6a2 2 0 0 1 2-2h2" />
+    <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+    <path d="M20 16v2a2 2 0 0 1-2 2h-2" />
+    <path d="M8 20H6a2 2 0 0 1-2-2v-2" />
+    <rect x="7.5" y="7.5" width="3.5" height="3.5" rx="0.6" />
+    <rect x="13" y="7.5" width="3.5" height="3.5" rx="0.6" />
+    <rect x="7.5" y="13" width="3.5" height="3.5" rx="0.6" />
+    <path d="M13 13h1.5v1.5H13zM15.5 15.5H17V17h-1.5z" fill="currentColor" stroke="none" />
+  </g>
+</svg>`;
+
   let role = "launcher"; // "launcher" | "host" | "player"
+  let qrScannerStream = null;
+  let qrScannerTimer = null;
+  let qrScannerActive = false;
   let builtInDecks = [];
   let customDecks = [];
   let allDecks = [];
@@ -121,7 +224,8 @@
     if (launcherBusy) {
       cancelPendingConnection();
     } else if (role === "launcher") {
-      renderLauncher();
+      updateLocalLanBannerInLauncher();
+      renderNetworkSheetIfOpen();
     }
     showToast(
       next === "direct"
@@ -160,39 +264,32 @@
   }
 
   function updateLocalLanBannerInLauncher() {
-    const banner = document.getElementById("tlLocalLanBanner");
-    const badge = document.getElementById("tlLauncherModeBadge");
-    if (badge) {
-      if (localLanInfo.isLocalHostServer) {
-        badge.textContent = getActiveLocalConnectionMode() === "direct"
-          ? "📶 Lokales WLAN · Direkte IP"
-          : "🏠 Lokales WLAN · WebRTC";
-      } else {
-        badge.textContent = "⚡ Peer-to-Peer WebRTC";
+    const chip = document.getElementById("tlLauncherNetworkChip");
+    if (chip) {
+      const hasLocal = !!localLanInfo.isLocalHostServer;
+      const hasIp = !!localLanInfo.lanBaseUrl;
+      const isWarn = hasLocal && !hasIp;
+      const isDirect = hasLocal && getActiveLocalConnectionMode() === "direct";
+      chip.classList.toggle("is-warning", isWarn);
+      chip.classList.toggle("is-direct", isDirect && !isWarn);
+
+      const iconWrap = chip.querySelector(".tl-net-chip-icon");
+      const labelEl = chip.querySelector(".tl-net-chip-label");
+      if (iconWrap) {
+        iconWrap.innerHTML = buildWifiChipSvg(isWarn ? "#D97706" : "#16A34A");
       }
+      if (labelEl) {
+        if (hasLocal) {
+          labelEl.textContent = isWarn ? "Kein WLAN" : (isDirect ? "WLAN · IP" : "WLAN");
+        } else {
+          labelEl.textContent = "Online";
+        }
+      }
+      chip.title = hasLocal
+        ? (hasIp ? `Lokales WLAN aktiv (${localLanInfo.lanBaseUrl}) – Tippen für Netzwerk-Einstellungen` : "Kein WLAN erkannt – Tippen für Netzwerk-Einstellungen")
+        : "Netzwerk & Verbindungseinstellungen";
     }
-    if (!banner) return;
-    if (!localLanInfo.isLocalHostServer) {
-      banner.classList.add("hidden");
-      banner.innerHTML = "";
-      return;
-    }
-    banner.classList.remove("hidden");
-    banner.classList.toggle("warning", !localLanInfo.lanBaseUrl);
-    banner.innerHTML = "";
-    const textSpan = el("span", {
-      text: localLanInfo.lanBaseUrl
-        ? `🏠 Lokaler WLAN-Server aktiv · ${localLanInfo.lanBaseUrl}`
-        : "🏠 Lokaler Server aktiv · Bitte WLAN oder Hotspot einschalten, damit Freunde beitreten können."
-    });
-    const refreshBtn = el("button", {
-      type: "button",
-      className: "tl-btn tl-btn-soft tl-btn-sm",
-      text: "↻ WLAN-IP",
-      onclick: () => refreshLocalLanInfo(true)
-    });
-    banner.appendChild(textSpan);
-    banner.appendChild(refreshBtn);
+    renderNetworkSheetIfOpen();
   }
 
   async function refreshLocalLanInfo(showFeedback = false) {
@@ -327,6 +424,334 @@
       });
       document.body.appendChild(qrModal);
     }
+
+    // 4. Compact WLAN & Connection Settings Bottom-Sheet
+    if (!document.getElementById("tlNetworkSheetBackdrop")) {
+      const netModal = el("div", {
+        id: "tlNetworkSheetBackdrop",
+        className: "tl-modal-backdrop tl-sheet-backdrop hidden",
+        onclick: (e) => { if (e.target.id === "tlNetworkSheetBackdrop") closeNetworkSheet(); }
+      });
+      document.body.appendChild(netModal);
+    }
+
+    // 5. In-App Live QR Scanner Modal
+    if (!document.getElementById("tlQrScannerBackdrop")) {
+      const scanModal = el("div", {
+        id: "tlQrScannerBackdrop",
+        className: "tl-modal-backdrop hidden",
+        onclick: (e) => { if (e.target.id === "tlQrScannerBackdrop") closeQrScanner(); }
+      });
+      document.body.appendChild(scanModal);
+    }
+  }
+
+  function openNetworkSheet() {
+    const backdrop = document.getElementById("tlNetworkSheetBackdrop");
+    if (!backdrop) return;
+    backdrop.classList.remove("hidden");
+    renderNetworkSheet();
+  }
+
+  function closeNetworkSheet() {
+    const backdrop = document.getElementById("tlNetworkSheetBackdrop");
+    if (backdrop) {
+      backdrop.classList.add("hidden");
+      backdrop.innerHTML = "";
+    }
+  }
+
+  function renderNetworkSheetIfOpen() {
+    const backdrop = document.getElementById("tlNetworkSheetBackdrop");
+    if (backdrop && !backdrop.classList.contains("hidden")) {
+      renderNetworkSheet();
+    }
+  }
+
+  function renderNetworkSheet() {
+    const backdrop = document.getElementById("tlNetworkSheetBackdrop");
+    if (!backdrop) return;
+    backdrop.innerHTML = "";
+
+    const hasLocal = !!localLanInfo.isLocalHostServer;
+    const hasIp = !!localLanInfo.lanBaseUrl;
+    const isAndroidApp = hasNativeAndroidHostBridge();
+
+    const bodyChildren = [];
+
+    if (hasLocal) {
+      const ipCard = el("div", { className: "tl-net-ip-box" + (hasIp ? "" : " is-warning") }, [
+        el("div", { className: "tl-net-ip-meta" }, [
+          el("span", { className: "tl-net-ip-label", text: hasIp ? "Lokale WLAN-Adresse" : "Kein WLAN / Hotspot aktiv" }),
+          el("strong", {
+            className: "tl-net-ip-val",
+            text: hasIp
+              ? localLanInfo.lanBaseUrl.replace(/^https?:\/\//i, "")
+              : "Bitte WLAN oder Hotspot einschalten"
+          })
+        ]),
+        el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-soft tl-btn-sm",
+          text: "↻ Prüfen",
+          onclick: () => refreshLocalLanInfo(true)
+        })
+      ]);
+      bodyChildren.push(ipCard);
+    } else {
+      bodyChildren.push(el("div", { className: "tl-net-ip-box" }, [
+        el("div", { className: "tl-net-ip-meta" }, [
+          el("span", { className: "tl-net-ip-label", text: "Verbindungsstatus" }),
+          el("strong", { className: "tl-net-ip-val", text: "Peer-to-Peer WebRTC aktiv" })
+        ])
+      ]));
+    }
+
+    if (isAndroidApp) {
+      bodyChildren.push(el("div", { className: "tl-mode-switch-box" }, [
+        el("div", { className: "tl-mode-switch-label", text: "Verbindungsmodus" }),
+        el("div", { className: "tl-mode-segmented" }, [
+          el("button", {
+            type: "button",
+            className: "tl-mode-seg-btn" + (appConnectionMode === "webrtc" ? " active" : ""),
+            text: "⚡ WebRTC",
+            onclick: () => setAppConnectionMode("webrtc")
+          }),
+          el("button", {
+            type: "button",
+            className: "tl-mode-seg-btn" + (appConnectionMode === "direct" ? " active" : ""),
+            text: "📶 Direkte IP",
+            onclick: () => setAppConnectionMode("direct")
+          })
+        ]),
+        el("div", {
+          className: "tl-mode-switch-hint",
+          text: appConnectionMode === "direct"
+            ? "Freunde verbinden sich direkt über deine WLAN-IP – ideal bei strengen Routern oder mobilen Hotspots."
+            : "Standard-Verbindung mit automatischem Fallback auf die direkte WLAN-IP."
+        })
+      ]));
+    }
+
+    const sheet = el("div", { className: "tl-bottom-sheet", role: "dialog", "aria-modal": "true", "aria-label": "WLAN & Verbindung" }, [
+      el("div", { className: "tl-sheet-handle", "aria-hidden": "true" }),
+      el("div", { className: "tl-drawer-header" }, [
+        el("h2", { text: "WLAN & Verbindung" }),
+        el("button", { type: "button", className: "icon-close", text: "✕", "aria-label": "Schließen", onclick: closeNetworkSheet })
+      ]),
+      el("div", { className: "tl-drawer-body" }, bodyChildren)
+    ]);
+
+    backdrop.appendChild(sheet);
+  }
+
+  function parseQrScanPayload(rawText) {
+    const raw = String(rawText || "").trim();
+    if (!raw) return null;
+
+    // 1. URL format: https://.../?room=7CJ349 or http://192.168.0.199:8080/?room=7CJ349&mode=direct
+    if (/^https?:\/\//i.test(raw)) {
+      try {
+        const parsed = new URL(raw);
+        const roomParam = parsed.searchParams.get("room");
+        const modeParam = parsed.searchParams.get("mode");
+        const normCode = root.TuneLineWebRTC && typeof root.TuneLineWebRTC.normalizeRoomCode === "function"
+          ? root.TuneLineWebRTC.normalizeRoomCode(roomParam || "")
+          : String(roomParam || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+        if (normCode) {
+          return {
+            code: normCode,
+            mode: modeParam === "direct" ? "direct" : null,
+            directLanUrl: (modeParam === "direct" && isPrivateOrLocalHostname(parsed.hostname)) ? parsed.toString() : null
+          };
+        }
+      } catch (_) {}
+    }
+
+    // 2. Direct 4-8 character room code (e.g. "7CJ349")
+    const cleaned = root.TuneLineWebRTC && typeof root.TuneLineWebRTC.normalizeRoomCode === "function"
+      ? root.TuneLineWebRTC.normalizeRoomCode(raw)
+      : raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (cleaned && cleaned.length >= 4 && cleaned.length <= 8) {
+      return { code: cleaned, mode: null, directLanUrl: null };
+    }
+    return null;
+  }
+
+  function stopQrScannerResources() {
+    qrScannerActive = false;
+    if (qrScannerTimer) {
+      clearTimeout(qrScannerTimer);
+      qrScannerTimer = null;
+    }
+    if (qrScannerStream) {
+      try { qrScannerStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      qrScannerStream = null;
+    }
+  }
+
+  function closeQrScanner() {
+    stopQrScannerResources();
+    const backdrop = document.getElementById("tlQrScannerBackdrop");
+    if (backdrop) {
+      backdrop.classList.add("hidden");
+      backdrop.innerHTML = "";
+    }
+  }
+
+  async function openQrScanner() {
+    if (launcherBusy) return;
+    const backdrop = document.getElementById("tlQrScannerBackdrop");
+    if (!backdrop) return;
+    stopQrScannerResources();
+
+    backdrop.innerHTML = "";
+    backdrop.classList.remove("hidden");
+
+    const videoEl = el("video", {
+      className: "tl-qr-scan-video",
+      autoplay: "",
+      playsinline: "",
+      muted: ""
+    });
+    videoEl.playsInline = true;
+    videoEl.muted = true;
+
+    const statusLine = el("div", {
+      className: "tl-qr-scan-status",
+      text: "Kamera wird gestartet…"
+    });
+
+    const viewport = el("div", { className: "tl-qr-scan-viewport" }, [
+      videoEl,
+      el("div", { className: "tl-qr-scan-reticle", "aria-hidden": "true" }, [
+        el("span", { className: "tl-qr-corner tl-c-tl" }),
+        el("span", { className: "tl-qr-corner tl-c-tr" }),
+        el("span", { className: "tl-qr-corner tl-c-bl" }),
+        el("span", { className: "tl-qr-corner tl-c-br" }),
+        el("span", { className: "tl-qr-scan-line" })
+      ])
+    ]);
+
+    const sheet = el("div", { className: "tl-drawer-sheet tl-qr-scan-sheet", role: "dialog", "aria-modal": "true", "aria-label": "QR-Code scannen" }, [
+      el("div", { className: "tl-drawer-header" }, [
+        el("h2", { text: "QR-Code scannen" }),
+        el("button", { type: "button", className: "icon-close", text: "✕", "aria-label": "Scanner schließen", onclick: closeQrScanner })
+      ]),
+      el("div", { className: "tl-drawer-body tl-qr-scan-body" }, [
+        viewport,
+        statusLine,
+        el("button", {
+          type: "button",
+          className: "tl-btn tl-btn-soft",
+          text: "Lieber Code eintippen",
+          onclick: () => {
+            closeQrScanner();
+            const inp = document.getElementById("tlLauncherRoomInput");
+            if (inp) inp.focus();
+          }
+        })
+      ])
+    ]);
+    backdrop.appendChild(sheet);
+
+    const hasNativeZxing = !!(root.TuneLineHost && typeof root.TuneLineHost.decodeQrBase64 === "function");
+    const hasBarcodeDetector = typeof root.BarcodeDetector === "function";
+    const hasMedia = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+
+    if (!hasMedia) {
+      statusLine.classList.add("error");
+      statusLine.textContent = "Kamera in diesem Browser nicht verfügbar. Bitte gib den Raum-Code manuell ein.";
+      return;
+    }
+
+    if (!hasBarcodeDetector && !hasNativeZxing) {
+      statusLine.classList.add("error");
+      statusLine.textContent = "Direktes QR-Scannen wird von diesem Browser nicht unterstützt – nutze deine Kamera-App oder tippe den Code ein.";
+      return;
+    }
+
+    qrScannerActive = true;
+    let detector = null;
+    if (hasBarcodeDetector) {
+      try {
+        detector = new root.BarcodeDetector({ formats: ["qr_code"] });
+      } catch (_) {
+        detector = null;
+      }
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+      if (!qrScannerActive) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        return;
+      }
+      qrScannerStream = stream;
+      videoEl.srcObject = stream;
+      await videoEl.play();
+      statusLine.textContent = "Halte den QR-Code vom Host in den Rahmen";
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const handleDetectedRaw = (rawValue) => {
+        const parsed = parseQrScanPayload(rawValue);
+        if (!parsed || !parsed.code) return false;
+        closeQrScanner();
+        // If scanning a Direct-IP LAN host URL from another origin, jump straight to that local host URL
+        if (parsed.directLanUrl) {
+          try {
+            const target = new URL(parsed.directLanUrl);
+            if (target.origin !== window.location.origin) {
+              window.location.href = parsed.directLanUrl;
+              return true;
+            }
+          } catch (_) {}
+        }
+        const inp = document.getElementById("tlLauncherRoomInput");
+        if (inp) inp.value = parsed.code;
+        joinAsWebRtcPlayer(parsed.code, parsed.mode);
+        return true;
+      };
+
+      const scanTick = async () => {
+        if (!qrScannerActive) return;
+        try {
+          if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+            if (detector) {
+              const codes = await detector.detect(videoEl);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                if (handleDetectedRaw(codes[0].rawValue)) return;
+              }
+            } else if (hasNativeZxing && ctx) {
+              const maxSide = 480;
+              const scale = Math.min(1, maxSide / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+              canvas.width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+              canvas.height = Math.max(1, Math.round(videoEl.videoHeight * scale));
+              ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+              const decoded = root.TuneLineHost.decodeQrBase64(dataUrl);
+              if (decoded && handleDetectedRaw(decoded)) return;
+            }
+          }
+        } catch (_) {}
+        if (qrScannerActive) {
+          qrScannerTimer = setTimeout(scanTick, detector ? 220 : 350);
+        }
+      };
+
+      qrScannerTimer = setTimeout(scanTick, 300);
+    } catch (err) {
+      if (!qrScannerActive) return;
+      statusLine.classList.add("error");
+      statusLine.textContent = (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError"))
+        ? "Kamerazugriff verweigert – erlaube die Kamera oder tippe den Raum-Code ein."
+        : "Kamera konnte nicht gestartet werden. Bitte gib den Raum-Code manuell ein.";
+    }
   }
 
   function renderLauncher(prefillCode = "", statusMsg = "", isError = false, busy = false) {
@@ -340,22 +765,31 @@
       id: "tlLauncherRoomInput",
       type: "text",
       className: "tl-room-input",
-      placeholder: "z. B. K7M4P9",
+      placeholder: "7CJ349",
+      "aria-label": "Raum-Code eingeben",
       maxlength: "12",
       autocomplete: "off",
       spellcheck: "false",
       value: prefillCode
     });
 
-    const activeMode = getActiveLocalConnectionMode();
-    const isDirect = localLanInfo.isLocalHostServer && activeMode === "direct";
-    const isJoinDirect = !hasNativeAndroidHostBridge() && isDirect;
+    const qrScanBtn = el("button", {
+      id: "tlLauncherQrScanBtn",
+      type: "button",
+      className: "tl-qr-inline-btn",
+      disabled: busy,
+      "aria-label": "QR-Code scannen",
+      title: "QR-Code scannen",
+      onclick: () => openQrScanner()
+    });
+    qrScanBtn.innerHTML = SVG_QR_BTN_ICON;
 
     const joinBtn = el("button", {
+      id: "tlLauncherJoinBtn",
       type: "button",
-      className: "tl-btn tl-btn-blue",
+      className: "tl-btn tl-btn-join",
       disabled: busy,
-      text: busy ? "Verbinde…" : (isJoinDirect ? "Per direkter IP beitreten" : "Per WebRTC beitreten"),
+      text: busy ? "Verbinde…" : "Beitreten",
       onclick: () => joinAsWebRtcPlayer(codeInput.value)
     });
 
@@ -364,117 +798,108 @@
     });
 
     const hostBtn = el("button", {
+      id: "tlLauncherHostBtn",
       type: "button",
-      className: "tl-btn tl-btn-coral",
+      className: "tl-btn tl-btn-pink",
       disabled: busy,
       text: busy ? "Starte Raum…" : "Neuen Raum hosten",
-      onclick: () => startAsWebHost()
+      onclick: () => openCreateModeSelection()
     });
 
     const statusTextSpan = el("span", { className: "tl-status-text", text: statusMsg || "" });
     const statusChildren = [statusTextSpan];
     if (busy) {
-      const cancelBtn = el("button", {
+      statusChildren.push(el("button", {
         id: "tlCancelPendingBtn",
         type: "button",
         className: "tl-btn tl-btn-soft tl-btn-sm tl-cancel-btn",
         "data-tl-cancel": "1",
         text: "Abbrechen"
-      });
-      statusChildren.push(cancelBtn);
+      }));
+    } else if (isError) {
+      statusChildren.push(el("button", {
+        type: "button",
+        className: "tl-btn tl-btn-outline tl-btn-sm",
+        text: "⚙ Netzwerk",
+        onclick: () => openNetworkSheet()
+      }));
     }
     const statusBox = el("div", {
       className: "tl-launcher-status" + (statusMsg ? (isError ? " error" : "") : " hidden")
     }, statusChildren);
 
-    const lanBanner = el("div", {
-      id: "tlLocalLanBanner",
-      className: "tl-lan-banner hidden"
-    });
+    // Compact 1-line Header: Logo + Title + playful subtitle left, compact clickable WLAN chip right
+    const netChipIcon = el("span", { className: "tl-net-chip-icon", "aria-hidden": "true" });
+    const netChipLabel = el("span", { className: "tl-net-chip-label", text: "WLAN" });
+    const netChipGear = el("span", { className: "tl-net-chip-gear", "aria-hidden": "true", text: "⚙" });
+    const netChip = el("button", {
+      id: "tlLauncherNetworkChip",
+      type: "button",
+      className: "tl-network-chip",
+      "aria-label": "WLAN- und Verbindungseinstellungen öffnen",
+      onclick: () => openNetworkSheet()
+    }, [netChipIcon, netChipLabel, netChipGear]);
 
-    // App-only connection mode toggle (WebRTC vs Direct IP) — hidden on GitHub Pages / PC browser
-    const modeToggleSection = hasNativeAndroidHostBridge()
-      ? el("div", { className: "tl-mode-switch-box" }, [
-          el("div", { className: "tl-mode-switch-label", text: "Verbindungsmodus (nur in der App)" }),
-          el("div", { className: "tl-mode-segmented" }, [
-            el("button", {
-              type: "button",
-              className: "tl-mode-seg-btn" + (appConnectionMode === "webrtc" ? " active" : ""),
-              text: "⚡ WebRTC",
-              onclick: () => setAppConnectionMode("webrtc")
-            }),
-            el("button", {
-              type: "button",
-              className: "tl-mode-seg-btn" + (appConnectionMode === "direct" ? " active" : ""),
-              text: "📶 Direkte IP",
-              onclick: () => setAppConnectionMode("direct")
-            })
-          ]),
-          el("div", {
-            className: "tl-mode-switch-hint",
-            text: appConnectionMode === "direct"
-              ? "Freunde verbinden sich direkt über deine WLAN-IP – kein WebRTC/STUN nötig, ideal bei Hotspot- oder Router-Problemen."
-              : "Peer-to-Peer WebRTC im WLAN mit automatischem Fallback auf die direkte IP-Verbindung."
-          })
-        ])
-      : null;
+    const hostIconBox = el("div", { className: "tl-role-icon-box host", "aria-hidden": "true" });
+    hostIconBox.innerHTML = SVG_LAUNCHER_HOST;
+
+    const joinIconBox = el("div", { className: "tl-role-icon-box join", "aria-hidden": "true" });
+    joinIconBox.innerHTML = SVG_LAUNCHER_JOIN;
 
     const cardChildren = [
-      el("div", { className: "tl-launcher-header" }, [
+      el("header", { className: "tl-launcher-header" }, [
         el("div", { className: "tl-launcher-brand" }, [
           el("img", {
             className: "tl-launcher-disc",
             src: "./static/tuneline-animated.svg",
             alt: "",
             "aria-hidden": "true",
-            width: "48",
-            height: "48"
+            width: "44",
+            height: "44"
           }),
-          el("div", {}, [
+          el("div", { className: "tl-launcher-brand-text" }, [
             el("h1", { className: "tl-launcher-title", text: "TuneLine" }),
-            el("p", {
-              className: "tl-launcher-sub",
-              text: isDirect
-                ? "Das Musik-Zeitachsen-Partyspiel – direkt über deine WLAN-IP"
-                : "Das Musik-Zeitachsen-Partyspiel – direkt im Browser per WebRTC"
-            })
+            el("p", { className: "tl-launcher-sub", text: "Das Musik-Zeitachsen-Partyspiel" })
           ])
         ]),
-        el("span", {
-          id: "tlLauncherModeBadge",
-          className: "tl-badge-webrtc",
-          text: localLanInfo.isLocalHostServer
-            ? (isDirect ? "📶 Lokales WLAN · Direkte IP" : "🏠 Lokales WLAN · WebRTC")
-            : "⚡ Peer-to-Peer WebRTC"
-        })
+        netChip
       ]),
-      lanBanner
-    ];
-    if (modeToggleSection) cardChildren.push(modeToggleSection);
-    cardChildren.push(statusBox);
-    cardChildren.push(
+      statusBox,
       el("div", { className: "tl-launcher-grid" }, [
-        el("div", { className: "tl-role-box host-role" }, [
-          el("span", { className: "tl-role-tag", text: "🎙 Host + Mitspielen" }),
-          el("h2", { text: "Spiel hosten" }),
-          el("p", { text: "Erstellt sofort einen Raum-Code & QR-Code, spielt die 30-Sekunden-Hörproben aus allen 8 Decks (plus Deezer, YouTube Music & CSV) ab – und du kannst direkt am selben Gerät mitspielen." }),
+        el("section", { className: "tl-role-box host-role", "aria-label": "Spiel hosten" }, [
+          el("div", { className: "tl-role-head" }, [
+            hostIconBox,
+            el("div", { className: "tl-role-copy" }, [
+              el("h2", { text: "Spiel hosten" }),
+              el("p", { text: "Raum öffnen, Musik abspielen & mitspielen" })
+            ])
+          ]),
           hostBtn
         ]),
-        el("div", { className: "tl-role-box join-role" }, [
-          el("span", { className: "tl-role-tag", text: "📱 Mitspieler" }),
-          el("h2", { text: "Einem Raum beitreten" }),
-          el("p", { text: "Gib den 6-stelligen Raum-Code vom Host ein oder scanne einfach den QR-Code – keine App und kein Login nötig." }),
-          codeInput,
-          joinBtn
+        el("section", { className: "tl-role-box join-role", "aria-label": "Raum beitreten" }, [
+          el("div", { className: "tl-role-head" }, [
+            joinIconBox,
+            el("div", { className: "tl-role-copy" }, [
+              el("h2", { text: "Raum beitreten" }),
+              el("p", { text: "Code eingeben oder QR-Code scannen" })
+            ])
+          ]),
+          el("div", { className: "tl-join-inline-row" }, [
+            codeInput,
+            qrScanBtn,
+            joinBtn
+          ])
         ])
       ])
-    );
+    ];
 
     overlay.appendChild(el("div", { className: "tl-launcher-card" }, cardChildren));
     updateLocalLanBannerInLauncher();
   }
 
   function hideLauncher() {
+    closeNetworkSheet();
+    closeQrScanner();
     const overlay = document.getElementById("tlStaticLauncher");
     if (overlay) overlay.classList.add("hidden");
   }
@@ -561,7 +986,57 @@
     return preloadDecksPromise;
   }
 
-  async function startAsWebHost() {
+  function openCreateModeSelection() {
+    if (launcherBusy) return;
+    if (root.TuneLineModeSelection && typeof root.TuneLineModeSelection.open === "function") {
+      root.TuneLineModeSelection.open({
+        context: "create",
+        initialMode: root.TuneLineModeSelection.getSavedMode(),
+        readOnly: false,
+        onConfirm: (selectedMode) => {
+          startAsWebHost(selectedMode);
+        }
+      });
+      return;
+    }
+    startAsWebHost();
+  }
+
+  function openModeSelectionForRoom() {
+    if (!root.TuneLineModeSelection || typeof root.TuneLineModeSelection.open !== "function") return;
+    const isHost = role === "host" && !!gameEngine;
+    const snap = isHost
+      ? gameEngine.state
+      : (root.TuneLineClient && typeof root.TuneLineClient.getState === "function" ? root.TuneLineClient.getState() : null);
+    if (!snap) return;
+
+    const currentMode = (snap.settings && snap.settings.gameMode) || snap.gameMode || "CLASSIC";
+    const canSwitchPhase = snap.phase === "LOBBY" || snap.phase === "GAME_OVER";
+    const readOnly = !isHost || !canSwitchPhase;
+    const readOnlyHint = !isHost
+      ? "Nur der Host kann den Spielmodus ändern."
+      : "Der Spielmodus kann erst nach der aktuellen Runde gewechselt werden.";
+
+    root.TuneLineModeSelection.open({
+      context: "edit",
+      initialMode: currentMode,
+      readOnly,
+      readOnlyHint,
+      onConfirm: (chosenMode) => {
+        if (!isHost || !gameEngine) return;
+        const res = gameEngine.setGameMode(chosenMode);
+        if (res && res.ok === false) {
+          showToast(res.error || "Spielmodus konnte nicht geändert werden.");
+          return;
+        }
+        const info = root.TuneLineModeSelection.getModeInfo(chosenMode);
+        showToast(`Spielmodus geändert: ${info.title}`);
+        renderRoomMenuIfOpen();
+      }
+    });
+  }
+
+  async function startAsWebHost(selectedGameMode = null) {
     const startId = ++hostStartSeq;
     cleanupSession();
     try {
@@ -578,6 +1053,16 @@
 
       const savedSettings = root.TuneLineImporter.loadHostSettings();
       const savedDeckId = root.TuneLineImporter.loadSavedActiveDeckId();
+      const preferredMode = selectedGameMode
+        ? (String(selectedGameMode).toUpperCase() === "BATTLE" ? "BATTLE" : "CLASSIC")
+        : (root.TuneLineModeSelection && typeof root.TuneLineModeSelection.getSavedMode === "function"
+            ? root.TuneLineModeSelection.getSavedMode()
+            : ((savedSettings && savedSettings.gameMode) || "CLASSIC"));
+      const initialSettings = Object.assign({}, savedSettings || {}, { gameMode: preferredMode });
+      root.TuneLineImporter.saveHostSettings(initialSettings);
+      if (root.TuneLineModeSelection && typeof root.TuneLineModeSelection.savePreferredMode === "function") {
+        root.TuneLineModeSelection.savePreferredMode(preferredMode);
+      }
 
       audioController = new root.TuneLineAudio.WebHostAudio({
         onAudioStarted: (songId) => {
@@ -592,7 +1077,7 @@
       audioController.unlockFromGesture();
 
       gameEngine = new root.TuneLineEngine.WebGameEngine({
-        initialSettings: savedSettings || undefined,
+        initialSettings,
         onTurnSongChanged: (song, autoPlay) => {
           if (song) {
             audioController.prepareAndPlay(song, gameEngine.state.settings.snippetDurationSec, autoPlay);
@@ -608,6 +1093,9 @@
         },
         onSettingsChanged: (newSettings) => {
           root.TuneLineImporter.saveHostSettings(newSettings);
+          if (newSettings && newSettings.gameMode && root.TuneLineModeSelection) {
+            root.TuneLineModeSelection.savePreferredMode(newSettings.gameMode);
+          }
         }
       });
 
@@ -761,6 +1249,11 @@
     if (roomChip) roomChip.classList.add("hidden");
     closeRoomMenu();
     closeQrModal();
+    closeNetworkSheet();
+    closeQrScanner();
+    if (root.TuneLineModeSelection && typeof root.TuneLineModeSelection.close === "function") {
+      root.TuneLineModeSelection.close(false);
+    }
   }
 
   function leaveRoomToLauncher() {
@@ -1630,8 +2123,40 @@
     renderRoomMenu();
   }
 
+  function buildSettingsModeRow(modeId, actionLabel) {
+    const info = root.TuneLineModeSelection && typeof root.TuneLineModeSelection.getModeInfo === "function"
+      ? root.TuneLineModeSelection.getModeInfo(modeId)
+      : {
+          id: modeId === "BATTLE" ? "BATTLE" : "CLASSIC",
+          title: modeId === "BATTLE" ? "Battle" : "Klassisch",
+          shortDesc: modeId === "BATTLE" ? "Gleichzeitig · gleiche Songs" : "Reihum · eigene Startkarte",
+          miniIcon: ""
+        };
+    const isBattle = info.id === "BATTLE";
+    const iconBox = el("span", {
+      className: "tl-settings-mode-icon" + (isBattle ? " is-battle" : " is-classic"),
+      "aria-hidden": "true"
+    });
+    if (info.miniIcon) iconBox.innerHTML = info.miniIcon;
+    else iconBox.textContent = isBattle ? "⚔️" : "🎲";
+
+    return el("button", {
+      type: "button",
+      className: "tl-settings-mode-row" + (isBattle ? " is-battle" : " is-classic"),
+      onclick: () => openModeSelectionForRoom()
+    }, [
+      iconBox,
+      el("div", { className: "tl-deck-meta" }, [
+        el("div", { className: "tl-deck-name", text: info.title }),
+        el("div", { className: "tl-deck-sub", text: info.shortDesc })
+      ]),
+      el("span", { className: "tl-settings-mode-action", text: actionLabel })
+    ]);
+  }
+
   function renderSettingsTab(container, snap, isHost) {
     const s = snap.settings || {};
+    const currentMode = s.gameMode || snap.gameMode || "CLASSIC";
 
     // Read-only rules summary for remote players
     if (!isHost) {
@@ -1648,8 +2173,12 @@
       ]);
 
       container.appendChild(el("div", { className: "tl-section-card" }, [
+        el("h3", { className: "tl-section-title", text: "Spielmodus" }),
+        buildSettingsModeRow(currentMode, "Ansehen ›")
+      ]));
+
+      container.appendChild(el("div", { className: "tl-section-card" }, [
         el("h3", { className: "tl-section-title", text: "Aktive Spielregeln" }),
-        makeInfoRow("Spielmodus", s.gameMode === "BATTLE" ? "⚔️ Battle (gleichzeitig)" : "🎲 Klassisch (reihum)"),
         makeInfoRow("Zielkarten", `${s.targetCards || 10} Karten`),
         makeInfoRow("Zug-Timer", s.turnDurationSec > 0 ? `${s.turnDurationSec} Sekunden` : "Kein Limit"),
         makeInfoRow("Hörproben-Länge", `${s.snippetDurationSec || 30} Sekunden`),
@@ -1662,6 +2191,12 @@
       ]));
       return;
     }
+
+    const canSwitchPhase = snap.phase === "LOBBY" || snap.phase === "GAME_OVER";
+    container.appendChild(el("div", { className: "tl-section-card" }, [
+      el("h3", { className: "tl-section-title", text: "Spielmodus" }),
+      buildSettingsModeRow(currentMode, canSwitchPhase ? "Ändern ›" : "Ansehen ›")
+    ]));
 
     const makeChoiceRow = (title, options, currentVal, onSelect) => {
       return el("div", { className: "tl-section-card" }, [
@@ -1865,6 +2400,13 @@
     getLocalLanInfo: () => localLanInfo,
     openRoomMenu,
     closeRoomMenu,
+    openCreateModeSelection,
+    openModeSelectionForRoom,
+    openNetworkSheet,
+    closeNetworkSheet,
+    openQrScanner,
+    closeQrScanner,
+    parseQrScanPayload,
     openQrModal,
     copyInviteLink,
     toggleHostAudio,

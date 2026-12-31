@@ -867,3 +867,83 @@ test("WebRtcPlayerTransport retries transient PeerJS join errors and aborts clea
     else globalThis.Peer = prevPeer;
   }
 });
+
+test("ModeSelectionScreen exposes scoped SVGs, metadata, and persists preferred game mode", () => {
+  require("../web/static/mode-selection.js");
+  const modeSel = globalThis.TuneLineModeSelection;
+  assert.ok(modeSel, "TuneLineModeSelection should be exported on globalThis");
+  assert.equal(globalThis.ModeSelectionScreen, modeSel);
+
+  // Mock localStorage to verify preferred mode persistence
+  const store = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+
+  try {
+    assert.equal(modeSel.getSavedMode(), "CLASSIC");
+    modeSel.savePreferredMode("BATTLE");
+    assert.equal(modeSel.getSavedMode(), "BATTLE");
+    modeSel.savePreferredMode("classic");
+    assert.equal(modeSel.getSavedMode(), "CLASSIC");
+
+    // Verify both SVGs are scoped to unique IDs and preserve prefers-reduced-motion
+    const classic = modeSel.getModeInfo("CLASSIC");
+    const battle = modeSel.getModeInfo("BATTLE");
+    assert.equal(classic.title, "Klassisch");
+    assert.equal(classic.tag, "Reihum");
+    assert.equal(classic.shortDesc, "Reihum · eigene Startkarte");
+    assert.ok(classic.svg.includes('id="svg-mode-classic"'));
+    assert.ok(classic.svg.includes("#svg-mode-classic .lane-1"));
+    assert.ok(classic.svg.includes("prefers-reduced-motion: reduce"));
+
+    assert.equal(battle.title, "Battle");
+    assert.equal(battle.tag, "Gleichzeitig");
+    assert.equal(battle.shortDesc, "Gleichzeitig · gleiche Songs");
+    assert.ok(battle.svg.includes('id="svg-mode-battle"'));
+    assert.ok(battle.svg.includes("#svg-mode-battle .vinyl-spin"));
+    assert.ok(battle.svg.includes("prefers-reduced-motion: reduce"));
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+});
+
+test("Launcher QR scanner payload parser extracts invite URLs, LAN direct URLs, and raw room codes", () => {
+  require("../web/static/host-ui.js");
+  const app = globalThis.TuneLineStaticApp;
+  assert.ok(app && typeof app.parseQrScanPayload === "function");
+
+  assert.deepEqual(
+    app.parseQrScanPayload("https://remggo.github.io/tuneline/?room=7cj349"),
+    { code: "7CJ349", mode: null, directLanUrl: null }
+  );
+
+  assert.deepEqual(
+    app.parseQrScanPayload("http://192.168.0.199:8080/?room=7CJ349&mode=direct"),
+    {
+      code: "7CJ349",
+      mode: "direct",
+      directLanUrl: "http://192.168.0.199:8080/?room=7CJ349&mode=direct"
+    }
+  );
+
+  // Public domain with mode=direct should NOT treat it as a private LAN direct URL
+  assert.deepEqual(
+    app.parseQrScanPayload("https://remggo.github.io/tuneline/?room=ab12cd&mode=direct"),
+    { code: "AB12CD", mode: "direct", directLanUrl: null }
+  );
+
+  assert.deepEqual(
+    app.parseQrScanPayload("  k7m4p9  "),
+    { code: "K7M4P9", mode: null, directLanUrl: null }
+  );
+
+  assert.equal(app.parseQrScanPayload(""), null);
+  assert.equal(app.parseQrScanPayload("https://example.com"), null);
+  assert.equal(app.parseQrScanPayload("AB"), null);
+});
+

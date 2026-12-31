@@ -615,45 +615,56 @@ html, body {
   margin-bottom: 10px;
 }
 
-.help-circle-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1.5px solid var(--outline);
-  background: var(--bg);
-  color: var(--ink-muted);
-  font-size: 13px;
-  font-weight: 900;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-.help-circle-btn.active {
-  background: #E3EEFF;
-  border-color: #3A86FF;
-  color: #1554C0;
+.lobby-section-head-compact {
+  margin-bottom: 8px;
 }
 
-.lobby-mode-seg {
-  display: grid;
+.lobby-mode-row {
   width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
   margin-bottom: 10px;
+  min-height: 54px;
+  background: #F6F7FB;
+  border: 1.5px solid var(--outline);
+  border-radius: 15px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.16s ease, transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.lobby-mode-row:hover {
+  border-color: rgba(248, 36, 91, 0.48);
+  background: #FFF8FA;
+}
+.lobby-mode-row.mode-is-battle:hover {
+  border-color: rgba(110, 27, 142, 0.48);
+  background: #FAF5FF;
+}
+.lobby-mode-row:active {
+  transform: scale(0.985);
 }
 
-.lobby-howto-collapse {
-  background: var(--bg);
-  border: 1px solid var(--outline);
-  border-radius: 13px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
+.lobby-mode-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(248, 36, 91, 0.11);
+  border: 1px solid rgba(248, 36, 91, 0.22);
 }
-.lobby-howto-title {
-  font-size: 12px;
-  font-weight: 900;
-  color: var(--ink);
-  margin-bottom: 4px;
+.lobby-mode-row.mode-is-battle .lobby-mode-icon {
+  background: rgba(110, 27, 142, 0.11);
+  border-color: rgba(110, 27, 142, 0.24);
+}
+.lobby-mode-row.mode-is-battle .lobby-config-chevron {
+  color: #6E1B8E;
+  background: rgba(110, 27, 142, 0.10);
 }
 
 .lobby-rule-chips {

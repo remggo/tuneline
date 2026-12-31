@@ -279,28 +279,20 @@
             <span id="lobbyPlaylistAction" class="lobby-config-chevron">Ändern ›</span>
           </button>
 
-          <!-- 3. Mode & Rules Card (Direct Switcher + Interactive Rule Chips + Collapsible Help) -->
+          <!-- 3. Mode & Rules Card (Clickable Mode Row + Interactive Rule Chips) -->
           <section class="card lobby-rules-card">
-            <div class="lobby-section-head">
+            <div class="lobby-section-head lobby-section-head-compact">
               <span class="lobby-card-eyebrow">MODUS &amp; REGELN</span>
-              <button id="btnLobbyHelpToggle" class="help-circle-btn" type="button" aria-label="So funktioniert’s ein- oder ausblenden" aria-expanded="false" title="So funktioniert’s">?</button>
             </div>
 
-            <div id="lobbyModeSwitchWrap" class="mode-seg lobby-mode-seg" role="group" aria-label="Spielmodus wechseln">
-              <button type="button" class="mode-seg-btn active" data-mode-switch="CLASSIC">🎲 Klassisch</button>
-              <button type="button" class="mode-seg-btn" data-mode-switch="BATTLE">⚔️ Battle</button>
-            </div>
-
-            <!-- Collapsible Game Explanation (toggled via ? button) -->
-            <div id="lobbyHowToCollapse" class="lobby-howto-collapse hidden">
-              <div id="lobbyHowToTitle" class="lobby-howto-title">So funktioniert Klassisch</div>
-              <ul id="lobbyRulesList" class="rules-list">
-                <li><strong>Startkarte:</strong> Jeder beginnt mit 1 offenen Musikkarte auf dem Tisch vor sich.</li>
-                <li><strong>Drag &amp; Drop:</strong> Bist du dran, ziehe die verdeckte Karte an die richtige Lücke deiner Kartenreihe.</li>
-                <li><strong>Umdrehen:</strong> Die Karte dreht sich für alle sichtbar um – richtig? Du behältst sie!</li>
-                <li><strong>Extrapunkte:</strong> Titel &amp; Interpret erraten bringt wertvolle Bonus-Sterne!</li>
-              </ul>
-            </div>
+            <button id="lobbyModeRow" class="lobby-mode-row mode-is-classic" type="button" aria-label="Spielmodus ändern">
+              <span id="lobbyModeIcon" class="lobby-mode-icon" aria-hidden="true"></span>
+              <div class="lobby-config-body">
+                <div id="lobbyModeTitle" class="lobby-config-title">Klassisch</div>
+                <div id="lobbyModeDesc" class="lobby-config-sub">Reihum · eigene Startkarte</div>
+              </div>
+              <span id="lobbyModeAction" class="lobby-config-chevron">Ändern ›</span>
+            </button>
 
             <!-- Interactive Rule Chips -> open Spielregeln tab directly -->
             <div id="lobbyRulesChips" class="lobby-rule-chips" role="button" tabindex="0" aria-label="Spielregeln öffnen">

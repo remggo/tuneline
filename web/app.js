@@ -1342,6 +1342,9 @@
 
   async function switchGameMode(mode) {
     if (!currentState || !currentState.canSwitchMode) return;
+    if (window.TuneLineModeSelection && typeof window.TuneLineModeSelection.savePreferredMode === "function") {
+      window.TuneLineModeSelection.savePreferredMode(mode);
+    }
     if (currentState.gameMode === mode) return;
     try {
       await apiPost("/api/mode", { mode, playerId });
@@ -1386,7 +1389,35 @@
       playlistAction.textContent = isHost ? "Ändern ›" : "Ansehen ›";
     }
 
-    // 3. Mode & Rules Interactive Chips + Collapsible Help
+    // 3. Clickable Mode Row + Interactive Rule Chips
+    const modeRow = $("lobbyModeRow");
+    if (modeRow) {
+      modeRow.classList.toggle("mode-is-battle", isBattle);
+      modeRow.classList.toggle("mode-is-classic", !isBattle);
+      modeRow.setAttribute("aria-label", isHost ? "Spielmodus ändern" : "Spielmodus ansehen");
+    }
+    const modeInfo = window.TuneLineModeSelection && typeof window.TuneLineModeSelection.getModeInfo === "function"
+      ? window.TuneLineModeSelection.getModeInfo(state.gameMode)
+      : null;
+    const modeIcon = $("lobbyModeIcon");
+    if (modeIcon) {
+      modeIcon.innerHTML = modeInfo ? modeInfo.miniIcon : (isBattle ? "⚔️" : "🎲");
+    }
+    const modeTitle = $("lobbyModeTitle");
+    if (modeTitle) {
+      modeTitle.textContent = modeInfo ? modeInfo.title : (isBattle ? "Battle" : "Klassisch");
+    }
+    const modeDesc = $("lobbyModeDesc");
+    if (modeDesc) {
+      modeDesc.textContent = modeInfo
+        ? modeInfo.shortDesc
+        : (isBattle ? "Gleichzeitig · gleiche Songs" : "Reihum · eigene Startkarte");
+    }
+    const modeAction = $("lobbyModeAction");
+    if (modeAction) {
+      modeAction.textContent = isHost ? "Ändern ›" : "Ansehen ›";
+    }
+
     const chipCards = $("chipTargetCards");
     if (chipCards) chipCards.textContent = `${state.settings.targetCards} Karten`;
     const chipTurn = $("chipTurnTime");
@@ -1401,29 +1432,6 @@
     if (chipDecades) chipDecades.textContent = formatDecadesSummary(state.settings.selectedDecades);
     const chipAction = $("chipRulesAction");
     if (chipAction) chipAction.textContent = isHost ? "Regeln ›" : "Details ›";
-
-    const howToTitle = $("lobbyHowToTitle");
-    if (howToTitle) {
-      howToTitle.textContent = isBattle ? "So funktioniert Battle" : "So funktioniert Klassisch";
-    }
-    const rulesList = $("lobbyRulesList");
-    if (rulesList) {
-      if (isBattle) {
-        rulesList.innerHTML = `
-          <li><strong>Gleiche Startkarte:</strong> Alle starten mit genau derselben Musikkarte.</li>
-          <li><strong>Alle gleichzeitig:</strong> Jeder sortiert denselben Song parallel in seine eigene Reihe ein.</li>
-          <li><strong>Gemeinsames Aufdecken:</strong> Erst wenn alle eingeloggt haben, wird aufgedeckt!</li>
-          <li><strong>Speed-Extrapunkte:</strong> Wer richtig liegt und am schnellsten einloggt, holt gestaffelte Bonus-Sterne!</li>
-        `;
-      } else {
-        rulesList.innerHTML = `
-          <li><strong>Startkarte:</strong> Jeder beginnt mit 1 offenen Musikkarte auf dem Tisch vor sich.</li>
-          <li><strong>Drag &amp; Drop:</strong> Bist du dran, ziehe die verdeckte Karte an die richtige Lücke deiner Kartenreihe.</li>
-          <li><strong>Umdrehen:</strong> Die Karte dreht sich für alle sichtbar um – richtig? Du behältst sie!</li>
-          <li><strong>Extrapunkte:</strong> Titel &amp; Interpret erraten bringt wertvolle Bonus-Sterne!</li>
-        `;
-      }
-    }
 
     // 4. Players Section (tap own entry to edit Name/Avatar; Host sees direct × remove on others)
     $("lobbyCount").textContent = String(state.players.length);
@@ -2498,15 +2506,29 @@
     };
   }
 
-  const btnLobbyHelpToggle = $("btnLobbyHelpToggle");
-  if (btnLobbyHelpToggle) {
-    btnLobbyHelpToggle.onclick = () => {
-      const box = $("lobbyHowToCollapse");
-      if (!box) return;
-      const willOpen = box.classList.contains("hidden");
-      box.classList.toggle("hidden", !willOpen);
-      btnLobbyHelpToggle.classList.toggle("active", willOpen);
-      btnLobbyHelpToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  const lobbyModeRow = $("lobbyModeRow");
+  if (lobbyModeRow) {
+    lobbyModeRow.onclick = () => {
+      if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.openModeSelectionForRoom === "function") {
+        window.TuneLineStaticApp.openModeSelectionForRoom();
+        return;
+      }
+      if (window.TuneLineModeSelection && typeof window.TuneLineModeSelection.open === "function" && currentState) {
+        const isHost = isCurrentUserHost();
+        const canEdit = isHost && !!currentState.canSwitchMode;
+        window.TuneLineModeSelection.open({
+          context: "edit",
+          initialMode: currentState.gameMode || "CLASSIC",
+          readOnly: !canEdit,
+          readOnlyHint: !isHost
+            ? "Nur der Host kann den Spielmodus ändern."
+            : "Im laufenden Spiel nicht änderbar.",
+          onConfirm: async (chosenMode) => {
+            await switchGameMode(chosenMode);
+            showToast(`Spielmodus: ${chosenMode === "BATTLE" ? "Battle" : "Klassisch"}`);
+          }
+        });
+      }
     };
   }
 
