@@ -1733,15 +1733,68 @@
     container.innerHTML = "";
     container.classList.toggle("view-only", !canPlace && !liveSpectatorMode);
 
+    const renderMysteryCardSvg = (idSuffix, isPaused) => `
+      <svg class="tl-mystery-svg${isPaused ? " is-paused" : ""}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
+        <defs>
+          <linearGradient id="tl-mf-grad-${idSuffix}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+            <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
+            <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+          </linearGradient>
+          <mask id="tl-mf-mask-${idSuffix}" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
+            <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-${idSuffix})" />
+          </mask>
+        </defs>
+        <g mask="url(#tl-mf-mask-${idSuffix})" fill="none" stroke-linecap="round">
+          <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
+          <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
+          <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
+        </g>
+        <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
+        <g fill="none" stroke-linecap="round">
+          <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
+          <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
+        </g>
+        <g>
+          <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
+          <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
+          <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
+          <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
+        </g>
+        <g>
+          <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
+          <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
+            <path d="M 106 110 A 34 34 0 0 1 140 76" />
+            <path d="M 101 110 A 39 39 0 0 1 140 71" />
+            <path d="M 96 110 A 44 44 0 0 1 140 66" />
+            <path d="M 174 110 A 34 34 0 0 1 140 144" />
+            <path d="M 179 110 A 39 39 0 0 1 140 149" />
+            <path d="M 184 110 A 44 44 0 0 1 140 154" />
+          </g>
+        </g>
+        <g>
+          <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
+          <g class="q-mark">
+            <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
+            <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
+          </g>
+        </g>
+      </svg>
+    `;
+
+    const isAudioPausedNow = Boolean(
+      currentState && currentState.audio &&
+      (currentState.audio.status === "PAUSED" || currentState.audio.status === "FINISHED" || currentState.audio.status === "ERROR")
+    );
+
     const addInteractiveSlot = (slotIdx) => {
       if (!canPlace) return;
 
       // In Battle Mode after locking in, show the face-down locked card right inside the chosen slot!
       if (lockedBattleSlot !== null && slotIdx === lockedBattleSlot) {
-        const isPausedNow = currentState && currentState.audio
-          && (currentState.audio.status === "PAUSED" || currentState.audio.status === "FINISHED" || currentState.audio.status === "ERROR");
         const lockedCard = document.createElement("div");
-        lockedCard.className = "battle-locked-card playing-card card-back-face mystery-card draggable-card" + (isPausedNow ? " is-paused" : "");
+        lockedCard.className = "battle-locked-card playing-card card-back-face mystery-card draggable-card" + (isAudioPausedNow ? " is-paused" : "");
         lockedCard.dataset.slotIndex = String(slotIdx);
         lockedCard.setAttribute("role", "button");
         lockedCard.setAttribute("tabindex", "0");
@@ -1749,53 +1802,7 @@
         lockedCard.innerHTML = `
           <div class="card-back-inner battle-locked-inner mystery-card-inner">
             <div class="battle-locked-time-pill">${svgIcon("icon-lock", 13)}<span>${escapeHtml(formatSecondsDe(lockedBattleElapsedMs))}</span></div>
-            <svg class="tl-mystery-svg${isPausedNow ? " is-paused" : ""}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
-              <defs>
-                <linearGradient id="tl-mf-grad-lock" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-                  <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
-                  <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
-                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-                </linearGradient>
-                <mask id="tl-mf-mask-lock" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
-                  <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-lock)" />
-                </mask>
-              </defs>
-              <g mask="url(#tl-mf-mask-lock)" fill="none" stroke-linecap="round">
-                <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
-                <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
-                <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
-              </g>
-              <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
-              <g fill="none" stroke-linecap="round">
-                <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
-                <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
-              </g>
-              <g>
-                <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
-                <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-                <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
-                <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-              </g>
-              <g>
-                <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
-                <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
-                  <path d="M 106 110 A 34 34 0 0 1 140 76" />
-                  <path d="M 101 110 A 39 39 0 0 1 140 71" />
-                  <path d="M 96 110 A 44 44 0 0 1 140 66" />
-                  <path d="M 174 110 A 34 34 0 0 1 140 144" />
-                  <path d="M 179 110 A 39 39 0 0 1 140 149" />
-                  <path d="M 184 110 A 44 44 0 0 1 140 154" />
-                </g>
-              </g>
-              <g>
-                <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
-                <g class="q-mark">
-                  <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
-                  <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
-                </g>
-              </g>
-            </svg>
+            ${renderMysteryCardSvg("lock", isAudioPausedNow)}
             <div class="battle-locked-move-hint">↔ Verschieben</div>
           </div>
         `;
@@ -1842,9 +1849,11 @@
       slot.dataset.slotIndex = String(slotIdx);
       slot.setAttribute("aria-hidden", "true");
       slot.innerHTML = `
-        <div class="spec-mini-card">
-          <div class="spec-mini-medallion">?</div>
-          <div class="spec-mini-label">${escapeHtml(activePlayerName || "Spieler")} hält hier</div>
+        <div class="spec-mini-card playing-card card-back-face mystery-card${isAudioPausedNow ? " is-paused" : ""}">
+          <div class="card-back-inner mystery-card-inner">
+            ${renderMysteryCardSvg(`spec-${slotIdx}`, isAudioPausedNow)}
+            <div class="card-back-caption mystery-card-caption spec-mini-label">${escapeHtml(activePlayerName || "Spieler")} hält hier</div>
+          </div>
         </div>
       `;
       container.appendChild(slot);

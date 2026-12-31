@@ -1089,6 +1089,11 @@ test("In-Game UI uses unified TuneLine SVG sprite icons, clean cards, bonus pill
   assert.equal(css.includes(".tl-sr-checkbox"), true);
   assert.equal(css.includes(".timeline-scroll::-webkit-scrollbar"), true);
   assert.equal(css.includes("80ms"), true);
+
+  // Spectator live-hover mystery card must use the unified TuneLine mystery-card SVG (never legacy medallion)
+  assert.equal(appJs.includes("spec-mini-card playing-card card-back-face mystery-card"), true);
+  assert.equal(appJs.includes("spec-mini-medallion"), false);
+  assert.equal(css.includes(".spec-mini-medallion"), false);
 });
 
 
