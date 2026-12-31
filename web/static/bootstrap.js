@@ -13,6 +13,7 @@
     "./static/webrtc.js",
     "./static/mode-selection.js",
     "./static/host-wizard.js",
+    "./static/tutorial.js",
     "./static/host-ui.js"
   ];
 

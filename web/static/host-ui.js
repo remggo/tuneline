@@ -995,6 +995,35 @@
       onclick: () => openNetworkSheet()
     }, [netChipIcon, netChipLabel, netChipGear]);
 
+    const tutApi = root.TuneLineTutorial;
+    const helpBtn = el("button", {
+      id: "tlLauncherHelpBtn",
+      type: "button",
+      className: "tl-help-circle-btn",
+      "aria-label": "Tutorial und Spielhilfe öffnen",
+      title: "Tutorial & Spielhilfe",
+      onclick: () => {
+        if (root.TuneLineTutorial && typeof root.TuneLineTutorial.open === "function") {
+          root.TuneLineTutorial.open({
+            context: "launcher",
+            returnFocusTo: helpBtn,
+            onSeenChange: () => {
+              const dot = helpBtn.querySelector(".tl-help-unseen-dot");
+              if (dot) dot.remove();
+            }
+          });
+        }
+      }
+    });
+    helpBtn.innerHTML = (tutApi && tutApi.SVG_HELP_ICON)
+      ? tutApi.SVG_HELP_ICON
+      : `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M7.8 7.8a2.3 2.3 0 0 1 4.4.8c0 1.4-2.2 1.7-2.2 3.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14.5" r="1.15" fill="#F8245B"/></svg>`;
+    if (!tutApi || typeof tutApi.hasSeenTutorial !== "function" || !tutApi.hasSeenTutorial()) {
+      helpBtn.appendChild(el("span", { className: "tl-help-unseen-dot", "aria-hidden": "true" }));
+    }
+
+    const headerActions = el("div", { className: "tl-launcher-header-actions" }, [helpBtn, netChip]);
+
     const hostIconBox = el("div", { className: "tl-role-icon-box host", "aria-hidden": "true" });
     hostIconBox.innerHTML = SVG_LAUNCHER_HOST;
 
@@ -1028,7 +1057,7 @@
             el("p", { className: "tl-launcher-sub", text: "Das Musik-Zeitachsen-Partyspiel" })
           ])
         ]),
-        netChip
+        headerActions
       ]),
       statusBox,
       el("div", { className: "tl-launcher-grid" }, [
@@ -1057,6 +1086,9 @@
   function hideLauncher() {
     closeNetworkSheet();
     closeQrScanner();
+    if (root.TuneLineTutorial && typeof root.TuneLineTutorial.close === "function") {
+      root.TuneLineTutorial.close();
+    }
     const overlay = document.getElementById("tlStaticLauncher");
     if (overlay) overlay.classList.add("hidden");
   }
@@ -2223,10 +2255,42 @@
     ];
   }
 
+  function makeMenuTutorialButton() {
+    const ctx = getRoomMenuContext(lastClientState);
+    const iconSpan = el("span", { "aria-hidden": "true" });
+    iconSpan.innerHTML = (root.TuneLineTutorial && root.TuneLineTutorial.SVG_HELP_ICON)
+      ? root.TuneLineTutorial.SVG_HELP_ICON
+      : `<svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M7.8 7.8a2.3 2.3 0 0 1 4.4.8c0 1.4-2.2 1.7-2.2 3.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="14.5" r="1.15" fill="#F8245B"/></svg>`;
+    return el("button", {
+      id: "tlMenuTutorialBtn",
+      type: "button",
+      className: "tl-menu-tutorial-btn",
+      onclick: () => {
+        closeRoomMenu();
+        if (root.TuneLineTutorial && typeof root.TuneLineTutorial.open === "function") {
+          root.TuneLineTutorial.open({
+            context: ctx,
+            returnFocusTo: document.getElementById("btnRoomMenu")
+          });
+        }
+      }
+    }, [
+      el("span", { className: "tl-menu-tutorial-btn-left" }, [
+        iconSpan,
+        el("span", { text: "Tutorial & UI-Hilfe" })
+      ]),
+      el("span", {
+        className: "tl-menu-tutorial-btn-badge",
+        text: ctx === "game" ? "Spielfeld" : "5 Schritte"
+      })
+    ]);
+  }
+
   function renderGuideSection(container, collapsible) {
     if (!collapsible) {
       container.appendChild(el("div", { className: "tl-section-card" }, [
-        el("h3", { className: "tl-section-title", text: "Spielanleitung" }),
+        el("h3", { className: "tl-section-title", text: "Spielanleitung & Hilfe" }),
+        makeMenuTutorialButton(),
         ...buildGuideBlocks()
       ]));
       return;
@@ -2252,6 +2316,7 @@
     if (isOpen) {
       accChildren.push(el("div", { className: "tl-accordion-body tl-guide-accordion-body" }, buildGuideBlocks()));
     }
+    container.appendChild(makeMenuTutorialButton());
     container.appendChild(el("div", { className: "tl-accordion-card" }, accChildren));
   }
 

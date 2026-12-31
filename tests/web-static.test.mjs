@@ -1096,5 +1096,54 @@ test("In-Game UI uses unified TuneLine SVG sprite icons, clean cards, bonus pill
   assert.equal(css.includes(".spec-mini-medallion"), false);
 });
 
+test("TuneLineTutorial provides 5 steps, interactive demo scoring, context-aware entry, and seen persistence", () => {
+  require("../web/static/tutorial.js");
+  const tut = globalThis.TuneLineTutorial;
+  assert.ok(tut, "TuneLineTutorial should be exported on globalThis");
+
+  assert.equal(tut.STEPS.length, 5);
+  assert.deepEqual(
+    tut.STEPS.map((s) => s.id),
+    ["basics", "practice", "ui", "modes", "join"]
+  );
+  assert.equal(tut.UI_CALLOUTS.length, 4);
+
+  // Mini-practice scoring: 1985 sits between 1975 (index 0) and 1999 (index 1) -> slot 1 is correct
+  assert.equal(tut.evaluateDemoSlot(0).isCorrect, false);
+  assert.equal(tut.evaluateDemoSlot(1).isCorrect, true);
+  assert.equal(tut.evaluateDemoSlot(2).isCorrect, false);
+
+  // Context-aware start step: active game opens directly on UI legend (step 2)
+  assert.equal(tut.resolveStartStep("launcher"), 0);
+  assert.equal(tut.resolveStartStep("lobby"), 0);
+  assert.equal(tut.resolveStartStep("game"), 2);
+
+  // localStorage seen flag
+  const store = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  try {
+    assert.equal(tut.hasSeenTutorial(), false);
+    tut.markTutorialSeen();
+    assert.equal(tut.hasSeenTutorial(), true);
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+
+  // Wiring checks across HTML, bootstrap, and host-ui
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const bootstrap = fs.readFileSync(path.resolve("web/static/bootstrap.js"), "utf8");
+  const hostUi = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
+  assert.equal(html.includes("./static/tutorial.css"), true);
+  assert.equal(bootstrap.includes("./static/tutorial.js"), true);
+  assert.equal(hostUi.includes("tlLauncherHelpBtn"), true);
+  assert.equal(hostUi.includes("tlMenuTutorialBtn"), true);
+});
+
 
 
