@@ -656,13 +656,17 @@
 .tl-drawer-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 14px 16px 18px;
+  padding: 14px 16px 24px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.tl-drawer-body > * {
+  flex-shrink: 0;
 }
 
 .tl-drawer-footer {
@@ -683,6 +687,7 @@
 }
 
 .tl-section-card {
+  flex-shrink: 0;
   background: #F7F8FC;
   border: 1px solid #DDE2EE;
   border-radius: 18px;
@@ -1116,10 +1121,16 @@
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 6px calc(16px + env(safe-area-inset-right)) 14px calc(16px + env(safe-area-inset-left));
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 6px calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.tl-mode-body > * {
+  flex-shrink: 0;
 }
 
 .tl-mode-grid {
@@ -1837,21 +1848,23 @@
 
 /* Collapsible Accordions (Jahrzehnte-Filter & Erweiterte Optionen) */
 .tl-accordion-card {
-  background: #F6F7FB;
+  flex-shrink: 0;
+  background: #FFFFFF;
   border: 1.5px solid #E2E6F2;
   border-radius: 16px;
   overflow: hidden;
+  box-shadow: 0 3px 10px rgba(32, 21, 71, 0.04);
 }
 
 .tl-accordion-trigger {
   width: 100%;
-  min-height: 48px;
-  padding: 10px 13px;
+  min-height: 50px;
+  padding: 10px 12px 10px 14px;
   border: none;
   background: transparent;
   color: #201547;
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1874,21 +1887,32 @@
   white-space: nowrap;
 }
 .tl-accordion-chevron {
-  font-size: 1.05rem;
-  font-weight: 900;
-  color: #5B627A;
-  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #F6F7FB;
+  color: #201547;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease;
+}
+.tl-accordion-chevron svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 .tl-accordion-chevron.is-open {
   transform: rotate(180deg);
+  background: #FFF0F4;
+  color: #F8245B;
 }
 
 .tl-accordion-body {
-  padding: 2px 13px 13px;
-  border-top: 1px solid #E6EBF5;
-  padding-top: 10px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid #EEF1F8;
+  background: #F9FAFD;
 }
 .tl-switch-stack {
   display: flex;

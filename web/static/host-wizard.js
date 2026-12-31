@@ -123,6 +123,10 @@
   <circle cx="15" cy="10" r="2.2" fill="#FFC814" />
 </svg>`;
 
+  const SVG_CHEVRON_DOWN = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+  <path d="M5.25 7.75 L10 12.5 L14.75 7.75" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+
   const DEFAULT_RULES = {
     targetCards: 12,
     turnDurationSec: 30,
@@ -778,6 +782,27 @@
     ]);
     container.appendChild(fineTuneGrid);
 
+    const makeChevronIcon = (isOpen) => {
+      const span = el("span", {
+        className: "tl-accordion-chevron" + (isOpen ? " is-open" : ""),
+        "aria-hidden": "true"
+      });
+      span.innerHTML = SVG_CHEVRON_DOWN;
+      return span;
+    };
+
+    const scrollAccordionIntoView = (selector) => {
+      if (typeof requestAnimationFrame !== "function" || typeof document === "undefined") return;
+      requestAnimationFrame(() => {
+        const target = document.querySelector(
+          `#tlHostWizardOverlay:not(.hidden) ${selector}, #tlSetupEditOverlay:not(.hidden) ${selector}, #tlHostModalBackdrop:not(.hidden) ${selector}`
+        ) || (container.isConnected ? container.querySelector(selector) : null);
+        if (target && typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+    };
+
     // 3. Collapsed-by-default Accordion: Jahrzehnte-Filter
     const selectedSet = new Set(rules.selectedDecades || []);
     const decadeSummary = formatDecadeSummary(rules.selectedDecades);
@@ -792,8 +817,10 @@
         className: "tl-accordion-trigger",
         "aria-expanded": decadesOpen ? "true" : "false",
         onclick: () => {
-          accordionState.decades = !accordionState.decades;
+          const willOpen = !accordionState.decades;
+          accordionState.decades = willOpen;
           onRerender();
+          if (willOpen) scrollAccordionIntoView('[data-accordion="decades"]');
         }
       }, [
         el("span", { className: "tl-accordion-title-wrap" }, [
@@ -803,7 +830,7 @@
             text: `Jahrzehnte-Filter: ${decadeSummary}${songsPart}`
           })
         ]),
-        el("span", { className: "tl-accordion-chevron" + (decadesOpen ? " is-open" : ""), "aria-hidden": "true", text: "⌄" })
+        makeChevronIcon(decadesOpen)
       ])
     ];
 
@@ -832,7 +859,7 @@
         ])
       );
     }
-    container.appendChild(el("div", { className: "tl-accordion-card" }, decadesAccChildren));
+    container.appendChild(el("div", { className: "tl-accordion-card", "data-accordion": "decades" }, decadesAccChildren));
 
     // 4. Collapsed-by-default Accordion: Erweiterte Optionen
     const advancedOpen = !!accordionState.advanced;
@@ -842,12 +869,14 @@
         className: "tl-accordion-trigger",
         "aria-expanded": advancedOpen ? "true" : "false",
         onclick: () => {
-          accordionState.advanced = !accordionState.advanced;
+          const willOpen = !accordionState.advanced;
+          accordionState.advanced = willOpen;
           onRerender();
+          if (willOpen) scrollAccordionIntoView('[data-accordion="advanced"]');
         }
       }, [
         el("span", { className: "tl-accordion-title", text: "Erweiterte Optionen" }),
-        el("span", { className: "tl-accordion-chevron" + (advancedOpen ? " is-open" : ""), "aria-hidden": "true", text: "⌄" })
+        makeChevronIcon(advancedOpen)
       ])
     ];
 
@@ -867,7 +896,7 @@
         ])
       );
     }
-    container.appendChild(el("div", { className: "tl-accordion-card" }, advChildren));
+    container.appendChild(el("div", { className: "tl-accordion-card", "data-accordion": "advanced" }, advChildren));
   }
 
   // =========================================================================
