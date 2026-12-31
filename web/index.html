@@ -14,6 +14,99 @@
   <link rel="stylesheet" href="./static/host-ui.css" />
 </head>
 <body>
+  <!-- Unified TuneLine In-Game SVG Icon Sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="tl-icon-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- Audio: Play -->
+      <symbol id="icon-play" viewBox="0 0 20 20">
+        <path d="M 6.5 4.5 L 15.8 10 L 6.5 15.5 Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </symbol>
+      <!-- Audio: Pause -->
+      <symbol id="icon-pause" viewBox="0 0 20 20">
+        <rect x="5.2" y="4.5" width="3.4" height="11" rx="1.4" fill="currentColor" />
+        <rect x="11.4" y="4.5" width="3.4" height="11" rx="1.4" fill="currentColor" />
+      </symbol>
+      <!-- Audio: Replay -->
+      <symbol id="icon-replay" viewBox="0 0 20 20">
+        <path d="M 5.0 12.9 A 5.8 5.8 0 1 0 5.25 6.67" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 4.8 3.6 L 5.1 6.8 L 8.3 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <!-- Audio: Skip -->
+      <symbol id="icon-skip" viewBox="0 0 20 20">
+        <path d="M 4.5 5.2 L 12 10 L 4.5 14.8 Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        <line x1="15" y1="5.2" x2="15" y2="14.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+      </symbol>
+      <!-- Rangliste / Pokal (ersetzt 🏆) -->
+      <symbol id="icon-trophy" viewBox="0 0 20 20">
+        <path d="M 6 5 H 3.8 A 1.8 1.8 0 0 0 3.8 8.6 H 6 M 14 5 H 16.2 A 1.8 1.8 0 0 1 16.2 8.6 H 14" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round" />
+        <path d="M 6 3.5 H 14 V 8.5 A 4 4 0 0 1 6 8.5 Z" fill="#FFC814" stroke="#201547" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M 10 12.5 V 15.8 M 6.8 16.2 H 13.2" fill="none" stroke="#201547" stroke-width="1.8" stroke-linecap="round" />
+      </symbol>
+      <!-- Extrapunkte / Stern (ersetzt ⭐) -->
+      <symbol id="icon-star" viewBox="0 0 20 20">
+        <path d="M 10 2.8 L 12.0 7.25 L 16.85 7.77 L 13.23 11.05 L 14.23 15.82 L 10 13.4 L 5.77 15.82 L 6.77 11.05 L 3.15 7.77 L 8.0 7.25 Z" fill="#FFC814" stroke="#201547" stroke-width="1.5" stroke-linejoin="round" />
+      </symbol>
+      <!-- Song / Musiknote (ersetzt 🎵) -->
+      <symbol id="icon-music" viewBox="0 0 20 20">
+        <path d="M 8.2 14.5 V 5.2 L 15.8 3.6 V 12.8" fill="none" stroke="#201547" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="6.2" cy="14.6" r="2.3" fill="#F8245B" stroke="#201547" stroke-width="1.5" />
+        <circle cx="13.8" cy="13.0" r="2.3" fill="#1DC2E8" stroke="#201547" stroke-width="1.5" />
+      </symbol>
+      <!-- Naechster Zug / Blitz (ersetzt ⚡) -->
+      <symbol id="icon-bolt" viewBox="0 0 20 20">
+        <path d="M 11.2 2.5 L 4.8 11.2 H 9.8 L 8.8 17.5 L 15.2 8.8 H 10.2 Z" fill="#FFC814" stroke="#201547" stroke-width="1.5" stroke-linejoin="round" />
+      </symbol>
+      <!-- Ziehen & Einordnen (ersetzt 👆 / ✋) -->
+      <symbol id="icon-drag" viewBox="0 0 20 20">
+        <path d="M 3.5 10 H 16.5 M 6.5 7 L 3.5 10 L 6.5 13 M 13.5 7 L 16.5 10 L 13.5 13" fill="none" stroke="#201547" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="10" cy="10" r="2.6" fill="#F8245B" stroke="#201547" stroke-width="1.5" />
+      </symbol>
+      <!-- Checkmark (fuer Stempel & aktive Extrapunkte-Pills) -->
+      <symbol id="icon-check" viewBox="0 0 16 16">
+        <path d="M 3.2 8.4 L 6.5 11.6 L 12.8 4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <!-- Cross (fuer DANEBEN / VERWORFEN) -->
+      <symbol id="icon-cross" viewBox="0 0 16 16">
+        <path d="M 4.2 4.2 L 11.8 11.8 M 11.8 4.2 L 4.2 11.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      </symbol>
+      <!-- Utility: Fullscreen Enter / Exit -->
+      <symbol id="icon-fullscreen" viewBox="0 0 20 20">
+        <path d="M 4 8 V 4 H 8 M 12 4 H 16 V 8 M 16 12 V 16 H 12 M 8 16 H 4 V 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="icon-fullscreen-exit" viewBox="0 0 20 20">
+        <path d="M 8 4 V 8 H 4 M 16 8 H 12 V 4 M 12 16 V 12 H 16 M 4 12 H 8 V 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <!-- Utility: Menu -->
+      <symbol id="icon-menu" viewBox="0 0 20 20">
+        <line x1="4" y1="5.5" x2="16" y2="5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <line x1="4" y1="10" x2="16" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <line x1="4" y1="14.5" x2="16" y2="14.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </symbol>
+      <!-- Utility: Sound On / Off -->
+      <symbol id="icon-sound-on" viewBox="0 0 20 20">
+        <path d="M 3.5 8 H 6.6 L 10.5 4.8 V 15.2 L 6.6 12 H 3.5 Z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+        <path d="M 13.4 7.4 A 3.8 3.8 0 0 1 13.4 12.6 M 15.5 5.4 A 6.4 6.4 0 0 1 15.5 14.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </symbol>
+      <symbol id="icon-sound-off" viewBox="0 0 20 20">
+        <path d="M 3.5 8 H 6.6 L 10.5 4.8 V 15.2 L 6.6 12 H 3.5 Z" fill="currentColor" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
+        <path d="M 13.2 7.5 L 17.2 12.5 M 17.2 7.5 L 13.2 12.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+      </symbol>
+      <!-- Lock (Battle logged-in card) -->
+      <symbol id="icon-lock" viewBox="0 0 20 20">
+        <rect x="4.5" y="9" width="11" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M 7 9 V 6.6 A 3 3 0 0 1 13 6.6 V 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </symbol>
+      <!-- Clock (Waiting / Timeout) -->
+      <symbol id="icon-clock" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8" />
+        <path d="M 10 6.2 V 10.2 L 12.8 11.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <!-- Battle (Simultaneous Mode) -->
+      <symbol id="icon-battle" viewBox="0 0 20 20">
+        <path d="M 11.5 2.5 L 5.2 10.6 H 9.8 L 8.5 17.5 L 14.8 9.4 H 10.2 Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+      </symbol>
+    </defs>
+  </svg>
   <!-- TuneLine Intro Splash (inline SVG for instant frame-0 rendering, tap to skip) -->
   <div id="tlIntroSplash" class="tl-intro-splash" role="presentation" aria-hidden="true">
     <svg class="tl-intro-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="TuneLine">
@@ -149,9 +242,15 @@
 
         <!-- Host Compact Audio Controls (In-Game only, Host only) -->
         <div id="hostAudioControls" class="topbar-audio-group hidden" role="group" aria-label="Audio-Steuerung">
-          <button id="btnHostAudioPlay" class="topbar-icon-btn" type="button" aria-label="Abspielen oder Pausieren" title="Play / Pause">▶</button>
-          <button id="btnHostAudioReplay" class="topbar-icon-btn" type="button" aria-label="Hörprobe neu starten" title="Neu starten">↺</button>
-          <button id="btnHostAudioSkip" class="topbar-icon-btn" type="button" aria-label="Anderen Song ziehen" title="Song überspringen">⏭</button>
+          <button id="btnHostAudioPlay" class="topbar-circle-btn is-audio-play" type="button" aria-label="Abspielen oder Pausieren" title="Play / Pause">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-play" /></svg>
+          </button>
+          <button id="btnHostAudioReplay" class="topbar-circle-btn" type="button" aria-label="Hörprobe neu starten" title="Neu starten">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-replay" /></svg>
+          </button>
+          <button id="btnHostAudioSkip" class="topbar-circle-btn" type="button" aria-label="Anderen Song ziehen" title="Song überspringen">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-skip" /></svg>
+          </button>
         </div>
 
         <!-- Compact Active-Turn Chip (In-Game) -->
@@ -167,29 +266,38 @@
 
       <div class="topbar-right">
         <!-- Remote Player Local Sound Toggle (Mitspieler opt-in: plays preview on own device too) -->
-        <button id="btnPlayerSound" class="topbar-icon-btn hidden" type="button" aria-label="Sound auf meinem Gerät umschalten" aria-pressed="false" title="Sound auch auf meinem Gerät abspielen">
-          <span id="playerSoundIcon">🔇</span>
+        <button id="btnPlayerSound" class="topbar-circle-btn hidden" type="button" aria-label="Sound auf meinem Gerät umschalten" aria-pressed="false" title="Sound auch auf meinem Gerät abspielen">
+          <span id="playerSoundIcon" class="tl-icon-slot" aria-hidden="true">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-sound-off" /></svg>
+          </span>
         </button>
 
         <!-- Remote Player Audio Wave / Replay Request Pill (Hidden for Host) -->
         <button id="audioWavePill" class="audio-pill-compact hidden" type="button" aria-label="Hörprobe erneut am Host abspielen" title="Tippen zum Wiederholen am Host">
           <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span id="audioStatusLabel" class="audio-status-mini">♪</span>
+          <span id="audioStatusLabel" class="audio-status-mini" aria-hidden="true">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><use href="#icon-music" /></svg>
+          </span>
         </button>
 
         <!-- Rank / Scoreboard Chip (In-Game) -->
         <button id="btnScoreboard" class="pill-btn hidden" type="button" aria-label="Rangliste öffnen">
-          🏆 <span id="miniRankText">Rangliste</span>
+          <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-trophy" /></svg>
+          <span id="miniRankText">Rangliste</span>
         </button>
 
         <!-- Compact Fullscreen Toggle Icon -->
-        <button id="btnFullscreen" class="topbar-icon-btn" type="button" aria-label="Vollbild umschalten" title="Vollbild &amp; Querformat">
-          <span id="fullscreenIcon">⛶</span>
+        <button id="btnFullscreen" class="topbar-circle-btn topbar-utility-btn" type="button" aria-label="Vollbild umschalten" title="Vollbild &amp; Querformat">
+          <span id="fullscreenIcon" class="tl-icon-slot" aria-hidden="true">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-fullscreen" /></svg>
+          </span>
         </button>
 
         <!-- Central Unified Room Menu Button (☰) with subtle connection status dot -->
-        <button id="btnRoomMenu" class="topbar-menu-btn hidden" type="button" aria-label="Menü öffnen" title="Raum-Menü öffnen">
-          <span class="menu-glyph" aria-hidden="true">☰</span>
+        <button id="btnRoomMenu" class="topbar-circle-btn topbar-menu-btn hidden" type="button" aria-label="Menü öffnen" title="Raum-Menü öffnen">
+          <span class="menu-glyph tl-icon-slot" aria-hidden="true">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-menu" /></svg>
+          </span>
           <span id="connDot" class="conn-dot" title="Verbindungsstatus"></span>
         </button>
       </div>
@@ -398,7 +506,10 @@
               </div>
             </div>
           </div>
-          <div class="drag-tip">✋ Halten &amp; in deine Karten ziehen</div>
+          <div id="dragTipHint" class="drag-tip">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-drag" /></svg>
+            <span>Halten &amp; in deine Karten ziehen</span>
+          </div>
         </aside>
 
         <!-- Card Row Board (Active Player Live View OR Personal Cards) -->
@@ -406,25 +517,33 @@
           <div class="board-header">
             <div class="board-header-left">
               <h2 id="boardTitle" class="board-title">Deine Karten vor dir</h2>
-              <span id="myStatsLine" class="board-sub">1 / 10 Karten · ⭐ 0 Extra</span>
+              <div id="myStatsLine" class="board-sub">
+                <span>1 / 10 Karten</span>
+                <span class="stats-extra-pill">
+                  <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-star" /></svg>
+                  <span>0 Extra</span>
+                </span>
+              </div>
             </div>
             <div id="spectatorSwitch" class="spectator-switch hidden" role="tablist" aria-label="Karten-Ansicht wechseln">
               <button id="btnViewActive" class="spec-tab active" type="button" role="tab" aria-selected="true">Live</button>
               <button id="btnViewMine" class="spec-tab" type="button" role="tab" aria-selected="false">Deine</button>
             </div>
-            <span id="placementModeBadge" class="badge badge-pop hidden">Karte hierhin ziehen</span>
+            <span id="placementModeBadge" class="badge badge-drag-target hidden">Karte hier ablegen</span>
           </div>
 
           <!-- Battle Mode Waiting Banner (shown after player locks in their card) -->
           <div id="battleLockedBanner" class="battle-locked-banner hidden" aria-live="polite">
             <div class="battle-locked-left">
-              <span class="battle-check-icon">✓</span>
+              <span class="battle-check-icon" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><use href="#icon-check" /></svg>
+              </span>
               <span id="battleLockedText">Eingeloggt! Warte auf Mitspieler…</span>
             </div>
             <span id="battleLockedCounter" class="battle-locked-count">1 / 2</span>
           </div>
 
-          <div id="timelineScroll" class="timeline-track" role="region" aria-label="Kartenreihe"></div>
+          <div id="timelineScroll" class="timeline-track timeline-scroll" role="region" aria-label="Kartenreihe"></div>
         </div>
       </section>
 
@@ -444,6 +563,7 @@
         <!-- Left: True Two-Sided 3D Flipping Physical Card + Outcome FX -->
         <div id="revealCardStage" class="reveal-card-stage">
           <div id="cardFxLayer" class="card-fx-layer" aria-hidden="true"></div>
+          <div id="cardOutcomeStamp" class="card-outcome-stamp hidden" aria-hidden="true"></div>
 
           <div id="flipCardScene" class="flip-card-scene">
             <div id="flipCardInner" class="flip-card-inner">
@@ -507,11 +627,10 @@
                   <path class="crack-main" d="M 16 146 L 56 128 L 84 142 L 122 112 L 168 96" />
                   <path class="crack-branch" d="M 56 128 L 42 94 M 84 142 L 98 182 M 122 112 L 138 78" />
                 </svg>
-                <div id="cardOutcomeStamp" class="card-outcome-stamp hidden" aria-hidden="true">✓ RICHTIG</div>
 
                 <div class="era-front-top">
                   <span id="revealEraTag" class="era-pill">80er</span>
-                  <span id="revealCornerIcon" class="era-pill">★</span>
+                  <span id="revealCornerIcon" class="era-pill era-pill-icon" aria-hidden="true"></span>
                 </div>
                 <div id="revealYear" class="reveal-year">1984</div>
                 <div class="era-front-bottom">
@@ -527,7 +646,9 @@
 
           <!-- Empty Discarded Slot Left Behind After Wrong Card Breaks Away -->
           <div id="discardedGhostCard" class="discarded-ghost-card hidden">
-            <div class="discarded-icon">✕</div>
+            <div class="discarded-icon" aria-hidden="true">
+              <svg class="tl-svg-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><use href="#icon-cross" /></svg>
+            </div>
             <div class="discarded-label">KARTE VERWORFEN</div>
             <div id="discardedYear" class="discarded-year">1984</div>
             <div id="discardedTitle" class="discarded-title">Purple Rain</div>
@@ -539,37 +660,55 @@
         <div class="reveal-details">
           <div id="revealResultBadge" class="reveal-badge ok">RICHTIG EINGEREIHT!</div>
           <h2 id="revealStatusTitle" class="reveal-headline">Max behält die Karte!</h2>
-          <div id="revealSongSummary" class="reveal-song-summary">🎵 Purple Rain — Prince (1984)</div>
+          <div id="revealSongSummary" class="reveal-song-summary">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-music" /></svg>
+            <span id="revealSongSummaryText">Purple Rain — Prince (1984)</span>
+          </div>
 
           <div id="classicBonusBox" class="bonus-box">
             <div class="bonus-box-header">
-              <span>⭐ Extrapunkte bestätigen</span>
+              <span class="bonus-box-title">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-star" /></svg>
+                <span>Extrapunkte bestätigen</span>
+              </span>
               <strong id="revealBonusTotal">+0 Punkte</strong>
             </div>
             <p id="bonusHintText" class="bonus-hint">Wurden Titel und/oder Interpret richtig erraten?</p>
             <div class="bonus-toggle-row">
-              <button id="btnBonusTitle" class="bonus-toggle" type="button">
-                <span class="check-box" id="chkTitle"></span>
+              <label id="btnBonusTitle" class="bonus-toggle-pill" for="chkBonusTitleInput">
+                <input id="chkBonusTitleInput" class="tl-sr-checkbox" type="checkbox" />
+                <span class="bonus-pill-circle" id="chkTitle" aria-hidden="true">
+                  <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
+                </span>
                 <span>Titel (+1)</span>
-              </button>
-              <button id="btnBonusArtist" class="bonus-toggle" type="button">
-                <span class="check-box" id="chkArtist"></span>
+              </label>
+              <label id="btnBonusArtist" class="bonus-toggle-pill" for="chkBonusArtistInput">
+                <input id="chkBonusArtistInput" class="tl-sr-checkbox" type="checkbox" />
+                <span class="bonus-pill-circle" id="chkArtist" aria-hidden="true">
+                  <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
+                </span>
                 <span>Interpret (+1)</span>
-              </button>
+              </label>
             </div>
-            <div id="perfectComboNote" class="combo-note hidden">✨ Perfekt-Bonus: Beides richtig = +3 Extrapunkte!</div>
+            <div id="perfectComboNote" class="combo-note hidden">
+              <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-star" /></svg>
+              <span>Perfekt-Bonus: Beides richtig = +3 Extrapunkte!</span>
+            </div>
           </div>
 
           <!-- Battle Mode Round Outcomes & Speed Bonus Breakdown -->
           <div id="battleOutcomesBox" class="battle-outcomes-box hidden">
             <div class="bonus-box-header">
-              <span>⚔️ Runden-Ergebnis &amp; Speed-Bonus</span>
+              <span class="bonus-box-title">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-battle" /></svg>
+                <span>Runden-Ergebnis &amp; Speed-Bonus</span>
+              </span>
               <strong id="battleCorrectSummary">0/0 richtig</strong>
             </div>
             <div id="battleOutcomesList" class="battle-outcomes-list"></div>
           </div>
 
-          <div id="revealNextUpBanner" class="next-up-banner hidden" aria-live="polite"></div>
+          <div id="revealNextUpBanner" class="next-up-status hidden" aria-live="polite"></div>
 
           <button id="btnNextTurn" class="btn-primary btn-full" type="button">Nächster Zug →</button>
           <div id="waitHostNextNote" class="muted center-text hidden">Warte auf den Host für den nächsten Zug…</div>
@@ -580,7 +719,9 @@
     <!-- View 4: Game Over / Victory Podium + Complete Chronological Timeline Review -->
     <main id="viewGameOver" class="screen hidden">
       <div class="victory-card">
-        <div class="trophy-burst" aria-hidden="true">🏆</div>
+        <div class="trophy-burst" aria-hidden="true">
+          <svg class="tl-svg-icon" viewBox="0 0 20 20" width="52" height="52" aria-hidden="true"><use href="#icon-trophy" /></svg>
+        </div>
         <span class="badge badge-gold">SPIEL BEENDET</span>
         <h1 id="winnerHeadline" class="victory-title">Herzlichen Glückwunsch!</h1>
         <p id="winnerSubtitle" class="muted">Endstand nach Karten &amp; Extrapunkten</p>
@@ -599,14 +740,14 @@
               <span class="legend-chip"><i class="legend-dot missed"></i> Verfehlt</span>
             </div>
           </div>
-          <div id="finalTimelineScroll" class="timeline-track view-only final-review-track" role="region" aria-label="Deine komplette Zeitachse am Spielende"></div>
+          <div id="finalTimelineScroll" class="timeline-track timeline-scroll view-only final-review-track" role="region" aria-label="Deine komplette Zeitachse am Spielende"></div>
         </section>
 
         <div id="gameOverModeSwitchWrap" class="mode-switch-bar mode-switch-gameover">
           <span class="mode-switch-label">Modus für nächste Partie</span>
           <div class="mode-seg" role="group" aria-label="Modus für nächste Partie wählen">
-            <button type="button" class="mode-seg-btn active" data-mode-switch="CLASSIC">🎲 Klassisch</button>
-            <button type="button" class="mode-seg-btn" data-mode-switch="BATTLE">⚔️ Battle</button>
+            <button type="button" class="mode-seg-btn active" data-mode-switch="CLASSIC">Klassisch</button>
+            <button type="button" class="mode-seg-btn" data-mode-switch="BATTLE">Battle</button>
           </div>
         </div>
 
@@ -621,8 +762,13 @@
     <div id="scoreboardModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Rangliste">
       <div class="modal-sheet">
         <div class="modal-header">
-          <h2>🏆 Live-Rangliste</h2>
-          <button id="btnCloseScoreboard" class="icon-close" type="button" aria-label="Schließen">✕</button>
+          <h2 class="modal-title-with-icon">
+            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><use href="#icon-trophy" /></svg>
+            <span>Live-Rangliste</span>
+          </h2>
+          <button id="btnCloseScoreboard" class="icon-close" type="button" aria-label="Schließen">
+            <svg class="tl-svg-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><use href="#icon-cross" /></svg>
+          </button>
         </div>
         <div id="liveLeaderboardList" class="leaderboard-list"></div>
       </div>

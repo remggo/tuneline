@@ -76,8 +76,17 @@
   let dragHasEnteredBoard = false;
   let dragArmedLeftEdge = false;
   let dragArmedRightEdge = false;
+  let hasPlacedFirstCardInSession = false;
 
   const $ = (id) => document.getElementById(id);
+
+  function svgIcon(id, size = 16, extraClass = "") {
+    const vb = (id === "icon-check" || id === "icon-cross") ? "0 0 16 16" : "0 0 20 20";
+    const cls = extraClass ? `tl-svg-icon ${extraClass}` : "tl-svg-icon";
+    return `<svg class="${cls}" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true"><use href="#${id}" /></svg>`;
+  }
+
+  window.TuneLineIcons = { svg: svgIcon };
 
   function isHostEmbeddedWebView() {
     return !!(window.TuneLineHost && typeof window.TuneLineHost.toggleFullscreen === "function");
@@ -347,11 +356,12 @@
     const btn = $("btnFullscreen");
     if (btn) {
       btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
       btn.title = active
         ? "Vollbild beenden (Bildschirm bleibt aktiv)"
         : "Vollbild & Querformat (Bildschirm bleibt aktiv)";
       const iconEl = $("fullscreenIcon");
-      if (iconEl) iconEl.textContent = active ? "⤢" : "⛶";
+      if (iconEl) iconEl.innerHTML = svgIcon(active ? "icon-fullscreen-exit" : "icon-fullscreen", 17);
     }
     if (window.TuneLineStaticApp && typeof window.TuneLineStaticApp.onFullscreenChanged === "function") {
       window.TuneLineStaticApp.onFullscreenChanged(active);
@@ -471,7 +481,7 @@
     btn.classList.toggle("alert", localAudioEnabled && localAudioAutoplayBlocked);
     btn.setAttribute("aria-pressed", localAudioEnabled ? "true" : "false");
     if (icon) {
-      icon.textContent = localAudioEnabled ? "🔊" : "🔇";
+      icon.innerHTML = svgIcon(localAudioEnabled ? "icon-sound-on" : "icon-sound-off", 17);
     }
     btn.title = localAudioEnabled
       ? (localAudioAutoplayBlocked
@@ -643,10 +653,10 @@
     if (localAudioEnabled) {
       unlockLocalAudioFromGesture();
       if (currentState) syncLocalPlayerAudio(currentState, false);
-      if (!silent) showToast("🔊 Sound auf deinem Gerät aktiviert");
+      if (!silent) showToast("Sound auf deinem Gerät aktiviert");
     } else {
       stopLocalPlayerAudio(false);
-      if (!silent) showToast("🔇 Sound auf deinem Gerät deaktiviert");
+      if (!silent) showToast("Sound auf deinem Gerät deaktiviert");
     }
     updatePlayerSoundButtonUI();
     notifyStaticMenuOfLocalAudioChange();
@@ -657,7 +667,7 @@
     if (localAudioEnabled && localAudioAutoplayBlocked) {
       unlockLocalAudioFromGesture();
       if (currentState) syncLocalPlayerAudio(currentState, false);
-      showToast("🔊 Sound auf deinem Gerät gestartet");
+      showToast("Sound auf deinem Gerät gestartet");
       return;
     }
     setLocalAudioEnabled(!localAudioEnabled, false);
@@ -760,6 +770,8 @@
     if (board) board.classList.remove("dragging-active");
     const ghost = $("dragGhost");
     if (ghost) ghost.classList.add("hidden", "over-slot");
+    const badge = $("placementModeBadge");
+    if (badge) badge.classList.add("hidden");
     clearDragHoverStyles();
   }
 
@@ -784,6 +796,8 @@
       dragArmedLeftEdge = dragOriginSlot !== null;
       dragArmedRightEdge = dragOriginSlot !== null;
       $("confirmBar").classList.add("hidden");
+      const badge = $("placementModeBadge");
+      if (badge) badge.classList.remove("hidden");
       try { cardEl.setPointerCapture(e.pointerId); } catch (_) {}
 
       const board = $("timelineScroll");
@@ -832,6 +846,8 @@
 
       const board = $("timelineScroll");
       if (board) board.classList.remove("dragging-active");
+      const badge = $("placementModeBadge");
+      if (badge) badge.classList.add("hidden");
 
       cardEl.classList.remove("is-dragging", "drag-over-origin");
       ghost.classList.add("hidden");
@@ -848,6 +864,9 @@
         $("confirmBar").classList.add("hidden");
         try {
           await apiPost("/api/place", { playerId, slotIndex: dropSlot });
+          hasPlacedFirstCardInSession = true;
+          const tip = $("dragTipHint");
+          if (tip) tip.classList.add("hidden");
         } catch (err) {
           showToast(err.message);
           if (currentState) applyState(currentState);
@@ -1340,7 +1359,7 @@
   }
 
   function formatSecondsDe(ms) {
-    if (typeof ms !== "number" || !isFinite(ms)) return "⏱ Zeit um";
+    if (typeof ms !== "number" || !isFinite(ms)) return "Zeit um";
     return `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
   }
 
@@ -1371,7 +1390,7 @@
     if (timerSecEl && timerLastLabel !== "waiting") {
       timerLastLabel = "waiting";
       timerLastSecs = null;
-      timerSecEl.textContent = "⏳";
+      timerSecEl.textContent = "…";
     }
     if (timerLastPhase !== "waiting") {
       timerLastPhase = "waiting";
@@ -1445,7 +1464,7 @@
     }
     const modeChipIcon = $("lobbyModeChipIcon");
     if (modeChipIcon) {
-      modeChipIcon.innerHTML = modeInfo ? modeInfo.miniIcon : (isBattle ? "⚔️" : "🎲");
+      modeChipIcon.innerHTML = modeInfo ? modeInfo.miniIcon : (isBattle ? svgIcon("icon-battle", 18) : svgIcon("icon-music", 18));
     }
     const modeChipVal = $("lobbyModeChipValue");
     if (modeChipVal) {
@@ -1580,8 +1599,8 @@
     const av = $("turnAvatar");
     const battlePill = $("battleProgressPill");
     if (isBattle) {
-      av.style.background = "linear-gradient(135deg, #FF4D6D, #8B5CF6)";
-      av.textContent = "⚔️";
+      av.style.background = "#6E1B8E";
+      av.innerHTML = svgIcon("icon-battle", 14);
       $("turnChipText").textContent = battle.mySubmitted ? "Eingeloggt" : "Battle";
       $("turnRoundPill").textContent = `R${state.roundNumber}`;
       battlePill.classList.toggle("hidden", state.phase !== "TURN_ACTIVE");
@@ -1596,18 +1615,19 @@
       $("finalRoundBadge").classList.toggle("hidden", !state.isFinalRound);
     }
 
-    // Compact Audio Replay Pill in Topbar
+    // Compact Audio Replay Pill in Topbar (Remote Players)
     const audioPill = $("audioWavePill");
     const audioStatus = state.audio ? state.audio.status : "IDLE";
     audioPill.classList.toggle("playing", audioStatus === "PLAYING");
     audioPill.classList.toggle("loading", audioStatus === "LOADING");
     audioPill.classList.toggle("error", audioStatus === "ERROR");
-    $("audioStatusLabel").textContent =
-      audioStatus === "PLAYING" ? "♪"
-      : audioStatus === "LOADING" ? "⏳"
-      : audioStatus === "FINISHED" ? "↻"
-      : audioStatus === "ERROR" ? "⚠"
-      : "▶";
+    const statusIconId =
+      audioStatus === "PLAYING" ? "icon-music"
+      : audioStatus === "LOADING" ? "icon-clock"
+      : audioStatus === "FINISHED" ? "icon-replay"
+      : audioStatus === "ERROR" ? "icon-cross"
+      : "icon-play";
+    $("audioStatusLabel").innerHTML = svgIcon(statusIconId, 14);
 
     const isAudioPaused = audioStatus === "PAUSED" || audioStatus === "FINISHED" || audioStatus === "ERROR";
     if (isAudioPaused !== lastAudioPausedState) {
@@ -1619,7 +1639,13 @@
 
     // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
     $("mysteryDeckZone").classList.toggle("hidden", !isMyTurn || dragActive);
-    $("placementModeBadge").classList.toggle("hidden", !isMyTurn);
+    // Single drag hint: idle hint under mystery card auto-hides after first successful placement;
+    // board target badge appears ONLY while actively dragging (never duplicated in idle state!)
+    const dragTip = $("dragTipHint");
+    if (dragTip) {
+      dragTip.classList.toggle("hidden", hasPlacedFirstCardInSession);
+    }
+    $("placementModeBadge").classList.toggle("hidden", !(isMyTurn && dragActive));
 
     // Battle Locked Waiting Banner (shown after player submits in Battle mode until reveal)
     const showBattleLocked = isBattle && state.phase === "TURN_ACTIVE" && !!battle.mySubmitted;
@@ -1651,7 +1677,10 @@
     $("boardTitle").textContent = isSpectatingActive
       ? `Live: ${activePlayer.name}s Karten`
       : "Deine Karten vor dir";
-    $("myStatsLine").textContent = `${viewedPlayer.cardCount} / ${state.settings.targetCards} Karten · ⭐ ${viewedPlayer.bonusPoints} Extra`;
+    $("myStatsLine").innerHTML = `
+      <span>${viewedPlayer.cardCount} / ${state.settings.targetCards} Karten</span>
+      <span class="stats-extra-pill">${svgIcon("icon-star", 14)}<span>${viewedPlayer.bonusPoints} Extra</span></span>
+    `;
 
     // Rebuild timeline ONLY when cards, mode, locked Battle position/time, or viewed player actually change!
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
@@ -1719,7 +1748,7 @@
         lockedCard.setAttribute("aria-label", `Eingeloggte verdeckte Karte bei ${describeSlot(cards, slotIdx)} – zum Verschieben ziehen`);
         lockedCard.innerHTML = `
           <div class="card-back-inner battle-locked-inner mystery-card-inner">
-            <div class="battle-locked-time-pill">🔒 ${escapeHtml(formatSecondsDe(lockedBattleElapsedMs))}</div>
+            <div class="battle-locked-time-pill">${svgIcon("icon-lock", 13)}<span>${escapeHtml(formatSecondsDe(lockedBattleElapsedMs))}</span></div>
             <svg class="tl-mystery-svg${isPausedNow ? " is-paused" : ""}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
               <defs>
                 <linearGradient id="tl-mf-grad-lock" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -1836,7 +1865,7 @@
         <div class="era-card-year">${card.year}</div>
         <div class="era-card-info">
           <div class="era-card-title">${escapeHtml(card.title)}</div>
-          <div class="era-card-artist">♪ ${escapeHtml(card.artist)}</div>
+          <div class="era-card-artist">${escapeHtml(card.artist)}</div>
         </div>
       `;
       container.appendChild(el);
@@ -1896,8 +1925,8 @@
     if (!fx) return;
     fx.innerHTML = "";
 
-    const glyphs = ["✦", "★", "✨", "✧", "★", "✦"];
-    const palette = ["#FDE047", "#FBBF24", "#34D399", "#FFFFFF", "#FF6B81", "#60A5FA"];
+    const glyphs = ["✦", "★", "✧", "★", "✦"];
+    const palette = ["#FFC814", "#1DC2E8", "#10B981", "#FFFFFF", "#F8245B", "#6E1B8E"];
 
     // 16 bursting sparkles & stars radiating from the card
     for (let i = 0; i < 16; i++) {
@@ -1953,12 +1982,12 @@
     const innerMarkup = `
       <div class="era-front-top">
         <span class="era-pill">${escapeHtml(rev.song.eraLabel)}</span>
-        <span class="era-pill">✕</span>
+        <span class="era-pill era-pill-icon">${svgIcon("icon-cross", 11)}</span>
       </div>
       <div class="reveal-year">${rev.song.year}</div>
       <div class="era-front-bottom">
         <div class="reveal-song-title">${escapeHtml(rev.song.title)}</div>
-        <div class="reveal-song-artist">♪ ${escapeHtml(rev.song.artist)}</div>
+        <div class="reveal-song-artist">${escapeHtml(rev.song.artist)}</div>
       </div>
     `;
 
@@ -1970,6 +1999,8 @@
     // Hide intact card, animate two jagged halves splitting & falling away
     flipScene.classList.add("hidden");
     shatterBox.classList.remove("hidden");
+    const stampEl = $("cardOutcomeStamp");
+    if (stampEl) stampEl.classList.add("hidden");
 
     // Burst small cardboard fragments from the fracture line
     if (fx) {
@@ -1986,7 +2017,7 @@
         shard.style.setProperty("--rot", `${Math.round(Math.random() * 420 - 210)}deg`);
         shard.style.setProperty("--w", `${8 + Math.round(Math.random() * 8)}px`);
         shard.style.setProperty("--h", `${8 + Math.round(Math.random() * 8)}px`);
-        shard.style.setProperty("--col", i % 3 === 0 ? "#FFE4E6" : rev.song.eraHex);
+        shard.style.setProperty("--col", i % 3 === 0 ? "#FFF0F4" : rev.song.eraHex);
         shard.style.setProperty("--delay", `${(Math.random() * 0.08).toFixed(2)}s`);
         fx.appendChild(shard);
       }
@@ -2043,13 +2074,13 @@
       if (isCorrect) {
         frontFace.classList.add("card-state-ok");
         flipInner.classList.add("pop-success");
-        stamp.textContent = "✓ RICHTIG!";
+        stamp.innerHTML = `${svgIcon("icon-check", 13)}<span>RICHTIG!</span>`;
         stamp.className = "card-outcome-stamp ok";
         spawnSuccessSparkles();
       } else {
         frontFace.classList.add("card-state-fail");
         flipInner.classList.add("shake-fail");
-        stamp.textContent = isTimedOut ? "⏱ ZEIT UM" : "✕ DANEBEN";
+        stamp.innerHTML = `${svgIcon("icon-cross", 13)}<span>${isTimedOut ? "ZEIT UM" : "DANEBEN"}</span>`;
         stamp.className = "card-outcome-stamp fail";
       }
     }, 920);
@@ -2099,22 +2130,23 @@
     const banner = $("revealNextUpBanner");
     if (banner) {
       if (!nextUp) {
-        banner.className = "next-up-banner hidden";
-        banner.textContent = "";
+        banner.className = "next-up-status hidden";
+        banner.innerHTML = "";
       } else if (nextUp.gameEndsNext) {
-        banner.className = "next-up-banner is-victory-next";
-        banner.textContent = "🏆 Danach: Siegerehrung!";
+        banner.className = "next-up-status";
+        banner.innerHTML = `${svgIcon("icon-trophy", 16)}<span>Danach: Siegerehrung!</span>`;
       } else if (nextUp.nextGameMode === "BATTLE") {
-        banner.className = "next-up-banner is-battle-next";
-        banner.textContent = "⚔️ Nächste Runde: Alle gleichzeitig (Battle)";
+        banner.className = "next-up-status";
+        banner.innerHTML = `${svgIcon("icon-battle", 16)}<span>Nächste Runde: Alle gleichzeitig (Battle)</span>`;
       } else if (nextUp.playerId && nextUp.playerId === me.id) {
-        banner.className = "next-up-banner is-me-next";
-        banner.textContent = "⚡ Du bist als Nächstes dran!";
+        banner.className = "next-up-status is-me-next";
+        banner.innerHTML = `${svgIcon("icon-bolt", 16)}<span>Du bist als Nächstes dran!</span>`;
       } else if (nextUp.playerName) {
-        banner.className = "next-up-banner";
-        banner.textContent = `Als Nächstes: ${nextUp.avatarEmoji || "🎧"} ${nextUp.playerName}`;
+        banner.className = "next-up-status";
+        banner.innerHTML = `${svgIcon("icon-bolt", 16)}<span>Als Nächstes: ${escapeHtml(nextUp.playerName)}</span>`;
       } else {
-        banner.className = "next-up-banner hidden";
+        banner.className = "next-up-status hidden";
+        banner.innerHTML = "";
       }
     }
 
@@ -2154,8 +2186,8 @@
       const badge = $("revealResultBadge");
       if (myCorrect) {
         badge.className = "reveal-badge ok";
-        badge.textContent = myOutcome && myOutcome.bonusPointsEarned > 0
-          ? `RICHTIG! +${myOutcome.bonusPointsEarned} ⭐ SPEED-BONUS`
+        badge.innerHTML = myOutcome && myOutcome.bonusPointsEarned > 0
+          ? `<span>RICHTIG! +${myOutcome.bonusPointsEarned}</span>${svgIcon("icon-star", 13)}<span>SPEED-BONUS</span>`
           : "RICHTIG EINGEREIHT!";
         $("revealStatusTitle").textContent = "Du behältst die Karte!";
       } else if (myTimedOut) {
@@ -2171,11 +2203,14 @@
       const frontFace = $("revealEraCard");
       frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
       $("revealEraTag").textContent = song.eraLabel;
-      $("revealCornerIcon").textContent = myCorrect ? "★" : "✕";
+      $("revealCornerIcon").innerHTML = svgIcon(myCorrect ? "icon-check" : "icon-cross", 11);
       $("revealYear").textContent = String(song.year);
       $("revealTitle").textContent = song.title;
-      $("revealArtist").textContent = `♪ ${song.artist}`;
-      $("revealSongSummary").textContent = `🎵 ${song.title} — ${song.artist} (${song.year})`;
+      $("revealArtist").textContent = song.artist;
+      const summaryTextEl = $("revealSongSummaryText");
+      if (summaryTextEl) {
+        summaryTextEl.textContent = `${song.title} — ${song.artist} (${song.year})`;
+      }
 
       $("discardedYear").textContent = String(song.year);
       $("discardedTitle").textContent = song.title;
@@ -2193,12 +2228,12 @@
         const row = document.createElement("div");
         row.className = "battle-outcome-row " + (o.correctPlacement ? "ok" : "fail") + (o.playerId === me.id ? " is-me" : "");
         const bonusHtml = o.bonusPointsEarned > 0
-          ? `<span class="battle-speed-pill">+${o.bonusPointsEarned} ⭐</span>`
+          ? `<span class="battle-speed-pill">+${o.bonusPointsEarned} ${svgIcon("icon-star", 12)}</span>`
           : "";
         row.innerHTML = `
           <div class="battle-outcome-left">
-            <span class="battle-outcome-mark">${o.correctPlacement ? "✓" : "✕"}</span>
-            <span class="battle-outcome-name">${escapeHtml(o.avatarEmoji)} ${escapeHtml(o.playerName)}${o.playerId === me.id ? " (Du)" : ""}</span>
+            <span class="battle-outcome-mark">${svgIcon(o.correctPlacement ? "icon-check" : "icon-cross", 13)}</span>
+            <span class="battle-outcome-name">${escapeHtml(o.playerName)}${o.playerId === me.id ? " (Du)" : ""}</span>
           </div>
           <div class="battle-outcome-right">
             <span class="battle-time-pill">${escapeHtml(formatSecondsDe(o.elapsedMs))}</span>
@@ -2239,11 +2274,14 @@
     frontFace.style.background = `linear-gradient(150deg, ${rev.song.eraHex}, ${shadeHex(rev.song.eraHex, -24)})`;
 
     $("revealEraTag").textContent = rev.song.eraLabel;
-    $("revealCornerIcon").textContent = rev.correctPlacement ? "★" : "✕";
+    $("revealCornerIcon").innerHTML = svgIcon(rev.correctPlacement ? "icon-check" : "icon-cross", 11);
     $("revealYear").textContent = String(rev.song.year);
     $("revealTitle").textContent = rev.song.title;
-    $("revealArtist").textContent = `♪ ${rev.song.artist}`;
-    $("revealSongSummary").textContent = `🎵 ${rev.song.title} — ${rev.song.artist} (${rev.song.year})`;
+    $("revealArtist").textContent = rev.song.artist;
+    const summaryTextEl = $("revealSongSummaryText");
+    if (summaryTextEl) {
+      summaryTextEl.textContent = `${rev.song.title} — ${rev.song.artist} (${rev.song.year})`;
+    }
 
     $("discardedYear").textContent = String(rev.song.year);
     $("discardedTitle").textContent = rev.song.title;
@@ -2261,12 +2299,24 @@
 
     const btnTitle = $("btnBonusTitle");
     const btnArtist = $("btnBonusArtist");
-    btnTitle.classList.toggle("active", !!rev.titleBonusAwarded);
-    btnArtist.classList.toggle("active", !!rev.artistBonusAwarded);
-    $("chkTitle").textContent = rev.titleBonusAwarded ? "✓" : "";
-    $("chkArtist").textContent = rev.artistBonusAwarded ? "✓" : "";
-    btnTitle.disabled = !canControl;
-    btnArtist.disabled = !canControl;
+    const inputTitle = $("chkBonusTitleInput");
+    const inputArtist = $("chkBonusArtistInput");
+    if (btnTitle) {
+      btnTitle.classList.toggle("active", !!rev.titleBonusAwarded);
+      btnTitle.classList.toggle("is-disabled", !canControl);
+    }
+    if (btnArtist) {
+      btnArtist.classList.toggle("active", !!rev.artistBonusAwarded);
+      btnArtist.classList.toggle("is-disabled", !canControl);
+    }
+    if (inputTitle) {
+      inputTitle.checked = !!rev.titleBonusAwarded;
+      inputTitle.disabled = !canControl;
+    }
+    if (inputArtist) {
+      inputArtist.checked = !!rev.artistBonusAwarded;
+      inputArtist.disabled = !canControl;
+    }
 
     $("revealBonusTotal").textContent = `+${rev.bonusPointsEarned} Punkte`;
     $("perfectComboNote").classList.toggle("hidden", !(rev.titleBonusAwarded && rev.artistBonusAwarded));
@@ -2281,21 +2331,21 @@
     syncModeSwitchers(state);
     const winners = state.players.filter((p) => (state.winnerIds || []).includes(p.id));
     if (winners.length === 1) {
-      $("winnerHeadline").textContent = `${winners[0].avatarEmoji} ${winners[0].name} gewinnt!`;
+      $("winnerHeadline").textContent = `${winners[0].name} gewinnt!`;
     } else if (winners.length > 1) {
       $("winnerHeadline").textContent = `Gleichstand: ${winners.map((w) => w.name).join(" & ")}!`;
     } else {
       $("winnerHeadline").textContent = "Spiel beendet!";
     }
-    $("winnerSubtitle").textContent = state.wonByTieBreaker
-      ? `⭐ Entscheidung über Extrapunkte! · Ziel waren ${state.settings.targetCards} Karten`
+    $("winnerSubtitle").innerHTML = state.wonByTieBreaker
+      ? `${svgIcon("icon-star", 14)} <span>Entscheidung über Extrapunkte! · Ziel waren ${state.settings.targetCards} Karten</span>`
       : `Endstand · Ziel waren ${state.settings.targetCards} Karten`;
 
     const directBtn = $("btnPlayAgainDirect");
     if (directBtn) {
       directBtn.textContent = state.gameMode === "BATTLE"
-        ? "Direkt neue Runde (⚔️ Battle)"
-        : "Direkt neue Runde (🎲 Klassisch)";
+        ? "Direkt neue Runde (Battle)"
+        : "Direkt neue Runde (Klassisch)";
     }
 
     renderLeaderboardInto($("finalLeaderboard"), state);
@@ -2331,8 +2381,8 @@
         el.style.background = `linear-gradient(155deg, ${card.eraHex}, ${shadeHex(card.eraHex, -22)})`;
       }
       const statusBadge = card.missed
-        ? `<span class="era-pill missed-pill">✕ Verfehlt</span>`
-        : `<span class="era-pill">✓ #${idx + 1}</span>`;
+        ? `<span class="era-pill missed-pill">${svgIcon("icon-cross", 10)} Verfehlt</span>`
+        : `<span class="era-pill">${svgIcon("icon-check", 10)} #${idx + 1}</span>`;
       el.innerHTML = `
         <div class="era-card-top">
           <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
@@ -2341,7 +2391,7 @@
         <div class="era-card-year">${card.year}</div>
         <div class="era-card-info">
           <div class="era-card-title">${escapeHtml(card.title)}</div>
-          <div class="era-card-artist">♪ ${escapeHtml(card.artist)}</div>
+          <div class="era-card-artist">${escapeHtml(card.artist)}</div>
         </div>
       `;
       track.appendChild(el);
@@ -2360,7 +2410,7 @@
       let statusTxt = "Zeitachse aktiv";
       if (state.phase !== "GAME_OVER") {
         if (state.gameMode === "BATTLE") {
-          statusTxt = p.battleSubmitted ? "✓ Eingeloggt" : "Sortiert ein…";
+          statusTxt = p.battleSubmitted ? "Eingeloggt" : "Sortiert ein…";
         } else if (p.isActive) {
           statusTxt = "Gerade am Zug";
         }
@@ -2378,7 +2428,7 @@
         </div>
         <div class="leader-score">
           <div class="leader-cards-pill">${p.cardCount} Karten</div>
-          <div class="leader-bonus">⭐ ${p.bonusPoints} Extra</div>
+          <div class="leader-bonus">${svgIcon("icon-star", 13)}<span>${p.bonusPoints} Extra</span></div>
         </div>
       `;
       targetEl.appendChild(row);
@@ -2406,20 +2456,17 @@
         timerSecEl.textContent = `${secs}s`;
       }
 
-      const phase = secs <= 5 ? "danger" : (secs <= 10 ? "warn" : "active");
+      const phase = secs <= 5 ? "danger" : "active";
       if (phase !== timerLastPhase) {
         timerLastPhase = phase;
         const isDanger = phase === "danger";
-        const isWarn = phase === "warn";
         if (timerFillEl) {
-          timerFillEl.classList.remove("waiting");
+          timerFillEl.classList.remove("waiting", "warn");
           timerFillEl.classList.toggle("danger", isDanger);
-          timerFillEl.classList.toggle("warn", isWarn);
         }
         if (timerSecEl) {
-          timerSecEl.classList.remove("waiting");
+          timerSecEl.classList.remove("waiting", "warn");
           timerSecEl.classList.toggle("danger", isDanger);
-          timerSecEl.classList.toggle("warn", isWarn);
         }
       }
     }
@@ -2639,33 +2686,48 @@
     if (selectedSlot === null) return;
     try {
       await apiPost("/api/place", { playerId, slotIndex: selectedSlot });
+      hasPlacedFirstCardInSession = true;
       selectedSlot = null;
     } catch (err) {
       showToast(err.message);
     }
   };
 
-  $("btnBonusTitle").onclick = async () => {
-    if (!currentState || !currentState.reveal) return;
-    try {
-      await apiPost("/api/bonus", {
-        playerId,
-        titleGuessed: !currentState.reveal.titleBonusAwarded,
-        artistGuessed: !!currentState.reveal.artistBonusAwarded
-      });
-    } catch (err) { showToast(err.message); }
-  };
+  const chkBonusTitleInput = $("chkBonusTitleInput");
+  if (chkBonusTitleInput) {
+    chkBonusTitleInput.onchange = async () => {
+      if (!currentState || !currentState.reveal) return;
+      const desired = !!chkBonusTitleInput.checked;
+      try {
+        await apiPost("/api/bonus", {
+          playerId,
+          titleGuessed: desired,
+          artistGuessed: !!currentState.reveal.artistBonusAwarded
+        });
+      } catch (err) {
+        chkBonusTitleInput.checked = !!currentState.reveal.titleBonusAwarded;
+        showToast(err.message);
+      }
+    };
+  }
 
-  $("btnBonusArtist").onclick = async () => {
-    if (!currentState || !currentState.reveal) return;
-    try {
-      await apiPost("/api/bonus", {
-        playerId,
-        titleGuessed: !!currentState.reveal.titleBonusAwarded,
-        artistGuessed: !currentState.reveal.artistBonusAwarded
-      });
-    } catch (err) { showToast(err.message); }
-  };
+  const chkBonusArtistInput = $("chkBonusArtistInput");
+  if (chkBonusArtistInput) {
+    chkBonusArtistInput.onchange = async () => {
+      if (!currentState || !currentState.reveal) return;
+      const desired = !!chkBonusArtistInput.checked;
+      try {
+        await apiPost("/api/bonus", {
+          playerId,
+          titleGuessed: !!currentState.reveal.titleBonusAwarded,
+          artistGuessed: desired
+        });
+      } catch (err) {
+        chkBonusArtistInput.checked = !!currentState.reveal.artistBonusAwarded;
+        showToast(err.message);
+      }
+    };
+  }
 
   $("btnNextTurn").onclick = async () => {
     if (performance.now() < revealUnlockAtMs) return;

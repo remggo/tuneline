@@ -1773,25 +1773,36 @@
     const skipBtn = document.getElementById("btnHostAudioSkip");
     if (!playBtn || role !== "host" || !gameEngine || !audioController) return;
 
+    const iconSvg = (id, size = 18) => {
+      if (root.TuneLineIcons && typeof root.TuneLineIcons.svg === "function") {
+        return root.TuneLineIcons.svg(id, size);
+      }
+      return `<svg class="tl-svg-icon" viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true"><use href="#${id}" /></svg>`;
+    };
+
     const st = gameEngine.state;
     const aud = audioController.state;
+    const isPlaying = !aud.autoplayBlocked && aud.status === "PLAYING";
+    playBtn.classList.toggle("is-playing", isPlaying);
+    playBtn.classList.toggle("is-loading", !aud.autoplayBlocked && aud.status === "LOADING");
+
     if (aud.autoplayBlocked) {
-      playBtn.textContent = "▶";
+      playBtn.innerHTML = iconSvg("icon-play", 18);
       playBtn.classList.add("alert");
       playBtn.title = "Ton starten (Autoplay blockiert)";
       playBtn.setAttribute("aria-label", "Ton starten");
-    } else if (aud.status === "PLAYING") {
-      playBtn.textContent = "⏸";
+    } else if (isPlaying) {
+      playBtn.innerHTML = iconSvg("icon-pause", 18);
       playBtn.classList.remove("alert");
       playBtn.title = "Hörprobe pausieren";
       playBtn.setAttribute("aria-label", "Hörprobe pausieren");
     } else if (aud.status === "LOADING") {
-      playBtn.textContent = "⏳";
+      playBtn.innerHTML = iconSvg("icon-clock", 17);
       playBtn.classList.remove("alert");
       playBtn.title = "Hörprobe lädt…";
       playBtn.setAttribute("aria-label", "Hörprobe lädt");
     } else {
-      playBtn.textContent = "▶";
+      playBtn.innerHTML = iconSvg("icon-play", 18);
       playBtn.classList.remove("alert");
       playBtn.title = "Hörprobe abspielen";
       playBtn.setAttribute("aria-label", "Hörprobe abspielen");
@@ -2339,7 +2350,7 @@
               }),
               el("div", { style: "min-width:0;" }, [
                 el("div", { style: "font-weight:800;font-size:0.88rem;color:#201547;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;", text: p.name + (isMe ? " (Du)" : "") }),
-                el("div", { style: "font-size:0.75rem;color:#5B627A;", text: `${p.cardCount} Karten · ⭐ ${p.bonusPoints}` })
+                el("div", { style: "font-size:0.75rem;color:#5B627A;", text: `${p.cardCount} Karten · ${p.bonusPoints} Extra` })
               ])
             ])
           ];

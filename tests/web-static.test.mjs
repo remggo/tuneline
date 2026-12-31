@@ -1047,5 +1047,49 @@ test("Hamburger menu switches cleanly between lobby and game contexts without re
   assert.equal(hostUiSource.includes("Bildschirm wach halten"), true);
 });
 
+test("In-Game UI uses unified TuneLine SVG sprite icons, clean cards, bonus pills, and glitch-free drop zones", () => {
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const css = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // All required unified TuneLine SVG symbols must be defined in the sprite
+  const requiredSymbols = [
+    "icon-play",
+    "icon-pause",
+    "icon-replay",
+    "icon-skip",
+    "icon-trophy",
+    "icon-star",
+    "icon-music",
+    "icon-bolt",
+    "icon-drag",
+    "icon-check",
+    "icon-cross"
+  ];
+  for (const symbolId of requiredSymbols) {
+    assert.ok(html.includes(`id="${symbolId}"`), `Missing SVG symbol #${symbolId} in web/index.html`);
+  }
+
+  // No system UI emojis left in index.html markup outside comments
+  const htmlNoComments = html.replace(/<!--[\s\S]*?-->/g, "");
+  for (const emoji of ["🏆", "🎵", "⭐", "⚡", "👆", "✋", "♪", "⏳", "🔊", "🔇", "⚔️", "🎲", "🔒", "✨", "⏱"]) {
+    assert.equal(htmlNoComments.includes(emoji), false, `Unexpected system emoji ${emoji} in web/index.html`);
+  }
+
+  // Correct German grammar in Reveal next-up line and zero leading "♪ " before artist names
+  assert.equal(appJs.includes("Du bist als Nächstes dran!"), true);
+  assert.equal(appJs.includes("als Nächsten"), false);
+  assert.equal(appJs.includes("♪ "), false);
+
+  // Bonus toggle pills wrap accessible native checkboxes and drop-zone fade-in uses 80ms delay
+  assert.equal(html.includes('id="chkBonusTitleInput"'), true);
+  assert.equal(html.includes('id="chkBonusArtistInput"'), true);
+  assert.equal(html.includes('class="bonus-toggle-pill"'), true);
+  assert.equal(css.includes(".bonus-toggle-pill"), true);
+  assert.equal(css.includes(".tl-sr-checkbox"), true);
+  assert.equal(css.includes(".timeline-scroll::-webkit-scrollbar"), true);
+  assert.equal(css.includes("80ms"), true);
+});
+
 
 
