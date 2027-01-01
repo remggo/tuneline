@@ -1615,5 +1615,55 @@ test("Content-type selector cards embed exact 180x124 animated SVGs and pause in
   assert.match(hostCss, /\.tl-mode-cards-mount\s*\{[^}]*margin:\s*auto\s+0;/);
 
   const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
-  assert.match(mainCss, /\.overlay\s*\{[^}]*align-items:\s*flex-start;/);
+  assert.match(mainCss, /\.overlay\s*\{[^}]*align-items:\s*center;[^}]*padding:\s*8px\s+12px;/);
+  assert.match(mainCss, /\.reveal-sheet\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*16px\);[^}]*overflow-y:\s*auto;/);
 });
+
+test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Press front, readable drag & drop badges, exact shatter clone, and month-only card labels", () => {
+  const indexHtml = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // 1. Landscape Reveal Modal vertical fit without top clipping
+  assert.match(mainCss, /\.overlay\s*\{[^}]*align-items:\s*center;[^}]*padding:\s*8px\s+12px;/);
+  assert.match(mainCss, /\.modal-sheet\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*16px\);[^}]*overflow-y:\s*auto;/);
+  assert.match(mainCss, /\.reveal-sheet\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*16px\);[^}]*overflow-y:\s*auto;/);
+  assert.match(mainCss, /@media\s*\(max-height:\s*460px\)[\s\S]*\.reveal-sheet\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*16px\);/);
+  assert.match(mainCss, /@media\s*\(max-height:\s*460px\)[\s\S]*\.era-front-face\.is-headline-era-card\s+\.reveal-year/);
+
+  // 2. Portrait layout (no whitespace void) + narrow top-bar single icon + neutral menu button
+  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.tabletop-stage\s*\{[^}]*gap:\s*14px;[^}]*justify-content:\s*flex-start;/);
+  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.timeline-track\s*\{[^}]*flex:\s*0\s+0\s+auto;/);
+  assert.match(mainCss, /@media\s*\(max-width:\s*560px\)[\s\S]*#headlineSourceWikiIcon,\s*\.topbar-headline-pill\s+\.headline-source-label\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(mainCss, /\.topbar-menu-btn\s*\{[^}]*background:\s*#F1F3F9;[^}]*color:\s*#201547;/);
+
+  // 3. Standalone Headline Mystery Card Front (no dark Press back behind text, clean caption)
+  assert.match(indexHtml, /<use href="#icon-drag"\s*\/>\s*<\/svg>\s*<span>Ziehen oder Lücke tippen<\/span>/);
+  assert.match(mainCss, /\.deck-dock\.is-headline-dock\s+\.deck-shadow-card,\s*\.deck-dock\.is-headline-dock\s+\.drag-tip\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.ok(appJs.includes('mysteryCardEl.classList.toggle("card-back-face", !isHeadline)'));
+
+  // 4. Readable Headline while dragging + high-contrast top-pinned drop-zone badge
+  assert.ok(indexHtml.includes('id="dragGhostHeadlineBody"'));
+  assert.ok(indexHtml.includes('id="dragGhostHeadlineText"'));
+  assert.ok(appJs.includes("function syncHeadlineDragReminder("));
+  assert.match(mainCss, /\.headline-spectator-banner\.is-drag-reminder\s*\{/);
+  assert.match(mainCss, /\.slot-btn\.drag-over\s+\.slot-inner,[\s\S]*?transition:\s*opacity\s+0\.16s\s+ease\s+80ms/);
+  assert.match(mainCss, /\.slot-caption\s*\{[\s\S]*?background:\s*#201547;/);
+
+  // 5. Exact DOM clone shatter animation + post-shatter discarded ghost fade-in
+  assert.ok(appJs.includes("function cloneRevealCardForShatter("));
+  assert.ok(appJs.includes("frontFaceEl.cloneNode(true)"));
+  assert.ok(appJs.includes('const frontFace = $("revealEraCard")'));
+  assert.ok(appJs.includes('ghostCard.classList.remove("hidden")'));
+  assert.ok(appJs.includes("}, 880);"));
+
+  // 6. Month-only uppercase labels (no duplicate year) + dynamic headline scaling
+  assert.ok(appJs.includes("function cardHeadlineSizeClass("));
+  assert.ok(appJs.includes("function applyCardHeadlineSizeClasses("));
+  assert.doesNotMatch(appJs, /era-card-month">\$\{escapeHtml\(mLabel\)\}\s+\$\{card\.year\}/);
+  assert.doesNotMatch(appJs, /monthLineEl\.textContent\s*=\s*mFull\s*\?\s*`\$\{mFull\}\s+\$\{song\.year\}`/);
+  assert.match(mainCss, /\.era-card-title\.is-headline-title\.is-long-text\s*\{/);
+  assert.match(mainCss, /\.era-card-title\.is-headline-title\.is-xl-text\s*\{/);
+  assert.match(mainCss, /\.reveal-song-title\.is-xl-text/);
+});
+

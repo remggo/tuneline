@@ -118,18 +118,26 @@
     return "";
   }
 
-  function syncDeckAndGhostCardBacks(isHl, isAudioPaused) {
+  function syncDeckAndGhostCardBacks(isHl, isAudioPaused, activeHeadlineText) {
     const deckSlot = $("deckCardBackSlot");
-    if (deckSlot && !isHl) {
-      const deckKey = "MUSIC";
-      if (deckKey !== lastDeckCardBackKey || !deckSlot.firstChild) {
-        lastDeckCardBackKey = deckKey;
-        deckSlot.innerHTML = renderCardBackSvgForMode(false, "svg-card-back-music-deck", "deck", isAudioPaused);
+    if (deckSlot) {
+      if (isHl) {
+        if (deckSlot.firstChild) deckSlot.innerHTML = "";
+        lastDeckCardBackKey = "";
+      } else {
+        const deckKey = "MUSIC";
+        if (deckKey !== lastDeckCardBackKey || !deckSlot.firstChild) {
+          lastDeckCardBackKey = deckKey;
+          deckSlot.innerHTML = renderCardBackSvgForMode(false, "svg-card-back-music-deck", "deck", isAudioPaused);
+        }
       }
     }
 
     const ghostSlot = $("dragGhostBackSlot");
     const ghostCard = $("dragGhostCard");
+    const ghostBackBody = $("dragGhostBackBody");
+    const ghostHlBody = $("dragGhostHeadlineBody");
+    const ghostHlText = $("dragGhostHeadlineText");
     if (ghostSlot) {
       const ghostKey = isHl ? "HEADLINES" : "MUSIC";
       if (ghostKey !== lastDragGhostBackKey || !ghostSlot.firstChild) {
@@ -142,8 +150,20 @@
         );
       }
     }
+    const useHeadlineGhost = Boolean(isHl && activeHeadlineText);
+    if (ghostBackBody) ghostBackBody.classList.toggle("hidden", useHeadlineGhost);
+    if (ghostHlBody) {
+      ghostHlBody.classList.toggle("hidden", !useHeadlineGhost);
+      ghostHlBody.setAttribute("aria-hidden", useHeadlineGhost ? "false" : "true");
+    }
+    if (ghostHlText && useHeadlineGhost) {
+      ghostHlText.textContent = activeHeadlineText;
+    }
     if (ghostCard) {
-      ghostCard.classList.toggle("is-press-back", !!isHl);
+      ghostCard.classList.toggle("is-headline-ghost", useHeadlineGhost);
+      ghostCard.classList.toggle("card-back-face", !useHeadlineGhost);
+      ghostCard.classList.toggle("has-animated-back", !useHeadlineGhost);
+      ghostCard.classList.toggle("is-press-back", !!isHl && !useHeadlineGhost);
       ghostCard.classList.toggle("is-paused", !isHl && !!isAudioPaused);
     }
   }
@@ -171,6 +191,59 @@
     if (len > 115) return "is-long";
     if (len > 74) return "is-medium";
     return "";
+  }
+
+  function cardHeadlineSizeClass(text) {
+    const len = String(text || "").trim().length;
+    if (len > 86) return "is-xl-text";
+    if (len > 55) return "is-long-text";
+    return "";
+  }
+
+  function applyCardHeadlineSizeClasses(el, text, isHl) {
+    if (!el) return;
+    const cls = isHl ? cardHeadlineSizeClass(text) : "";
+    el.classList.toggle("is-long-text", cls === "is-long-text");
+    el.classList.toggle("is-xl-text", cls === "is-xl-text");
+  }
+
+  function getActiveHeadlineText(state) {
+    if (!isHeadlineState(state)) return "";
+    return (state.mysteryCard && (state.mysteryCard.headline || state.mysteryCard.title)) || "";
+  }
+
+  function syncHeadlineDragReminder(active) {
+    const banner = $("headlineSpectatorBanner");
+    if (!banner) return;
+    const isHl = isHeadlineState(currentState);
+    const hlText = getActiveHeadlineText(currentState);
+    if (active && isHl && hlText) {
+      const specHlHeader = $("headlineSpectatorHeaderSlot");
+      if (specHlHeader && !specHlHeader.firstChild) {
+        const icons = pressIcons();
+        if (icons && typeof icons.renderPressHeaderSvg === "function") {
+          specHlHeader.innerHTML = icons.renderPressHeaderSvg("svg-press-header-spec");
+        }
+      }
+      const specHlText = $("headlineSpectatorText");
+      if (specHlText) specHlText.textContent = hlText;
+      banner.classList.add("is-drag-reminder");
+      banner.classList.remove("hidden");
+    } else {
+      banner.classList.remove("is-drag-reminder");
+      if (currentState) {
+        const isBattle = currentState.gameMode === "BATTLE";
+        const battle = currentState.battle || {};
+        const isActiveMe = isBattle ? true : currentState.activePlayerId === playerId;
+        const isMyTurn = isBattle
+          ? (currentState.phase === "TURN_ACTIVE" && !battle.mySubmitted)
+          : (isActiveMe && currentState.phase === "TURN_ACTIVE");
+        const shouldStayVisible = isHl && currentState.phase === "TURN_ACTIVE" && !isMyTurn;
+        banner.classList.toggle("hidden", !shouldStayVisible);
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
   }
 
   function renderHeadlineCardBodyHtml(headlineText, headerIdAttr, captionText, extraClass = "") {
@@ -228,12 +301,13 @@
       const icons = pressIcons();
       const catMeta = icons && typeof icons.getCategoryMeta === "function" ? icons.getCategoryMeta(card.category) : null;
       const catSvg = icons && typeof icons.getTopicSvg === "function" ? icons.getTopicSvg(card.category) : "";
-      const mShort = shortMonthLabel(card.month);
-      const yearSub = mShort ? `<div class="era-card-month">${escapeHtml(mShort)} ${card.year}</div>` : "";
+      const mLabel = fullMonthLabel(card.month, card.monthLabel);
+      const yearSub = mLabel ? `<div class="era-card-month">${escapeHtml(mLabel)}</div>` : "";
       const catBadge = catMeta
         ? `<div class="era-card-cat-badge" title="${escapeHtml(catMeta.label)}"><span class="era-card-cat-icon">${catSvg}</span><span class="era-card-cat-label">${escapeHtml(catMeta.label.split(" ")[0])}</span></div>`
         : "";
       const hlTitle = card.headline || card.title || "";
+      const sizeCls = cardHeadlineSizeClass(hlTitle);
       return `
         <div class="era-card-top">
           <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
@@ -245,7 +319,7 @@
         </div>
         ${catBadge}
         <div class="era-card-info is-headline-info">
-          <div class="era-card-title is-headline-title">${escapeHtml(hlTitle)}</div>
+          <div class="era-card-title is-headline-title${sizeCls ? ` ${sizeCls}` : ""}">${escapeHtml(hlTitle)}</div>
         </div>
       `;
     }
@@ -277,7 +351,7 @@
     if (isHl) {
       const mFull = fullMonthLabel(song.month, song.monthLabel);
       if (monthLineEl) {
-        monthLineEl.textContent = mFull ? `${mFull} ${song.year}` : "";
+        monthLineEl.textContent = mFull || "";
         monthLineEl.classList.toggle("hidden", !mFull);
       }
       const catMeta = icons && typeof icons.getCategoryMeta === "function" ? icons.getCategoryMeta(song.category) : null;
@@ -1025,6 +1099,7 @@
     if (ghost) ghost.classList.add("hidden", "over-slot");
     const badge = $("placementModeBadge");
     if (badge) badge.classList.add("hidden");
+    syncHeadlineDragReminder(false);
     clearDragHoverStyles();
   }
 
@@ -1059,9 +1134,22 @@
         board.querySelectorAll(".slot-btn.selected").forEach((el) => el.classList.remove("selected"));
       }
 
+      const isHlNow = isHeadlineState(currentState);
+      const activeHl = getActiveHeadlineText(currentState);
+      syncDeckAndGhostCardBacks(isHlNow, false, activeHl);
+      if (isHlNow) {
+        syncHeadlineDragReminder(true);
+      }
+
       const rect = cardEl.getBoundingClientRect();
-      dragOffsetX = e.clientX - rect.left;
-      dragOffsetY = e.clientY - rect.top;
+      if (isHlNow && activeHl) {
+        // Anchor compact headline ghost centered horizontally & slightly below finger so drop-zone year badge stays 100% clear
+        dragOffsetX = 78;
+        dragOffsetY = 20;
+      } else {
+        dragOffsetX = e.clientX - rect.left;
+        dragOffsetY = e.clientY - rect.top;
+      }
 
       cardEl.classList.add("is-dragging");
       ghost.classList.remove("hidden", "over-slot");
@@ -1105,6 +1193,7 @@
       cardEl.classList.remove("is-dragging", "drag-over-origin");
       ghost.classList.add("hidden");
       ghost.classList.remove("over-slot");
+      syncHeadlineDragReminder(false);
       clearDragHoverStyles();
       hoveredSlotIdx = null;
 
@@ -1952,8 +2041,12 @@
       : "icon-play";
     $("audioStatusLabel").innerHTML = svgIcon(statusIconId, 14);
 
+    const activeHlText = isHeadline
+      ? ((state.mysteryCard && (state.mysteryCard.headline || state.mysteryCard.title)) || "Schlagzeile wird geladen…")
+      : "";
+
     const isAudioPaused = !isHeadline && (audioStatus === "PAUSED" || audioStatus === "FINISHED" || audioStatus === "ERROR");
-    syncDeckAndGhostCardBacks(isHeadline, isAudioPaused);
+    syncDeckAndGhostCardBacks(isHeadline, isAudioPaused, isHeadline ? activeHlText : "");
     syncRevealCardBack(isHeadline, isAudioPaused);
 
     if (isAudioPaused !== lastAudioPausedState) {
@@ -1961,16 +2054,13 @@
     }
     // Always keep animated music card-backs synchronously paused with audio state
     document.querySelectorAll(".mystery-card, .tl-card-back-music").forEach((el) => {
-      const shouldPause = isAudioPaused && !el.classList.contains("is-headline-card") && !el.classList.contains("is-press-back");
+      const shouldPause = isAudioPaused && !el.classList.contains("is-headline-card") && !el.classList.contains("is-press-back") && !el.classList.contains("is-headline-ghost");
       el.classList.toggle("is-paused", shouldPause);
     });
 
-    // Update Draggable Mystery Card content (Animated Music Card Back vs. Readable TuneLine Press Headline Card)
+    // Update Draggable Mystery Card content (Animated Music Card Back vs. Standalone TuneLine Press Headline Front)
     const deckZoneEl = $("mysteryDeckZone");
     if (deckZoneEl) deckZoneEl.classList.toggle("is-headline-dock", isHeadline);
-    const activeHlText = isHeadline
-      ? ((state.mysteryCard && (state.mysteryCard.headline || state.mysteryCard.title)) || "Schlagzeile wird geladen…")
-      : "";
     const mysteryCardEl = $("draggableMysteryCard");
     if (mysteryCardEl) {
       const musicBody = $("musicMysteryCardBody");
@@ -1978,6 +2068,7 @@
       const hlHeaderSlot = $("headlinePressHeaderSlot");
       const hlTextEl = $("headlineMysteryText");
       mysteryCardEl.classList.toggle("is-headline-card", isHeadline);
+      mysteryCardEl.classList.toggle("card-back-face", !isHeadline);
       mysteryCardEl.classList.toggle("has-animated-back", !isHeadline);
       if (isHeadline) {
         if (musicBody) musicBody.classList.add("hidden");
@@ -2008,10 +2099,12 @@
       }
     }
 
-    // Read-only Headline Banner for Classic spectators & locked-in Battle players
+    // Read-only Headline Banner for Classic spectators, locked-in Battle players, AND active drag reminder!
     const specHlBanner = $("headlineSpectatorBanner");
     if (specHlBanner) {
-      const showSpecHlBanner = isHeadline && state.phase === "TURN_ACTIVE" && !isMyTurn;
+      const showDragReminder = isHeadline && state.phase === "TURN_ACTIVE" && dragActive;
+      const showSpecHlBanner = isHeadline && state.phase === "TURN_ACTIVE" && (!isMyTurn || dragActive);
+      specHlBanner.classList.toggle("is-drag-reminder", showDragReminder);
       specHlBanner.classList.toggle("hidden", !showSpecHlBanner);
       if (showSpecHlBanner) {
         const specHlHeader = $("headlineSpectatorHeaderSlot");
@@ -2028,11 +2121,10 @@
 
     // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
     $("mysteryDeckZone").classList.toggle("hidden", !isMyTurn || dragActive);
-    // Single drag hint: idle hint under mystery card auto-hides after first successful placement;
-    // board target badge appears ONLY while actively dragging (never duplicated in idle state!)
+    // Single drag hint: hidden in Headline mode (action pill sits inside card) and auto-hides after first placement in Music mode
     const dragTip = $("dragTipHint");
     if (dragTip) {
-      dragTip.classList.toggle("hidden", hasPlacedFirstCardInSession);
+      dragTip.classList.toggle("hidden", isHeadline || hasPlacedFirstCardInSession);
     }
     $("placementModeBadge").classList.toggle("hidden", !(isMyTurn && dragActive));
 
@@ -2326,33 +2418,29 @@
     });
   }
 
+  function cloneRevealCardForShatter(frontFaceEl, halfClass) {
+    const clone = frontFaceEl.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    clone.querySelectorAll(".card-glitter-sweep, .card-crack-svg").forEach((n) => n.remove());
+    clone.classList.remove("flip-face", "flip-face-front", "card-state-ok", "card-state-cracked");
+    clone.classList.add("shatter-half", halfClass);
+    return clone;
+  }
+
   function triggerCardShatter(rev) {
     const flipScene = $("flipCardScene");
+    const frontFace = $("revealEraCard");
     const shatterBox = $("shatterContainer");
     const ghostCard = $("discardedGhostCard");
     const fx = $("cardFxLayer");
-    if (!flipScene || !shatterBox || !ghostCard) return;
+    if (!flipScene || !frontFace || !shatterBox || !ghostCard) return;
 
-    const songIsHl = rev.song && String(rev.song.contentType || "").toUpperCase() === "HEADLINES";
-    const shatterTitle = songIsHl ? (rev.song.headline || rev.song.title || "") : (rev.song.title || "");
-    const shatterSub = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : (rev.song.artist || "");
-    const bg = `linear-gradient(150deg, ${rev.song.eraHex}, ${shadeHex(rev.song.eraHex, -24)})`;
-    const innerMarkup = `
-      <div class="era-front-top">
-        <span class="era-pill">${escapeHtml(rev.song.eraLabel)}</span>
-        <span class="era-pill era-pill-icon">${svgIcon("icon-cross", 11)}</span>
-      </div>
-      <div class="reveal-year">${rev.song.year}</div>
-      <div class="era-front-bottom">
-        <div class="reveal-song-title">${escapeHtml(shatterTitle)}</div>
-        ${shatterSub ? `<div class="reveal-song-artist">${escapeHtml(shatterSub)}</div>` : ""}
-      </div>
-    `;
-
-    shatterBox.innerHTML = `
-      <div class="shatter-half shatter-half-top" style="background:${bg}">${innerMarkup}</div>
-      <div class="shatter-half shatter-half-bottom" style="background:${bg}">${innerMarkup}</div>
-    `;
+    // Clone the EXACT rendered card front (including decade badge, year, month, category pill & headline)
+    // into two clip-path halves so there is zero layout jump during the tear animation!
+    shatterBox.innerHTML = "";
+    shatterBox.appendChild(cloneRevealCardForShatter(frontFace, "shatter-half-top"));
+    shatterBox.appendChild(cloneRevealCardForShatter(frontFace, "shatter-half-bottom"));
 
     // Hide intact card, animate two jagged halves splitting & falling away
     flipScene.classList.add("hidden");
@@ -2381,15 +2469,12 @@
       }
     }
 
-    // Reveal the clean discarded slot placeholder underneath as pieces fall away
-    scheduleRevealAnim(() => {
-      ghostCard.classList.remove("hidden");
-    }, 320);
-
+    // Fade in the discarded card box ONLY after the two torn halves have finished sliding apart & fading out
     scheduleRevealAnim(() => {
       shatterBox.classList.add("hidden");
       shatterBox.innerHTML = "";
-    }, 1050);
+      ghostCard.classList.remove("hidden");
+    }, 880);
   }
 
   function triggerRevealFlipAnimation(song, isCorrect, isTimedOut, revSig, markWonForMe) {
@@ -2565,15 +2650,19 @@
       frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
       $("revealEraTag").textContent = song.eraLabel;
       $("revealCornerIcon").innerHTML = svgIcon(myCorrect ? "icon-check" : "icon-cross", 11);
+      const revealText = songIsHl ? (song.headline || song.title) : song.title;
       $("revealYear").textContent = String(song.year);
-      $("revealTitle").textContent = songIsHl ? (song.headline || song.title) : song.title;
+      $("revealTitle").textContent = revealText;
+      applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
       $("revealArtist").textContent = songIsHl ? "" : song.artist;
       $("revealArtist").classList.toggle("hidden", !!songIsHl);
       updateRevealWikiAndMeta(song, !!songIsHl);
 
       $("discardedYear").textContent = String(song.year);
-      $("discardedTitle").textContent = songIsHl ? (song.headline || song.title) : song.title;
+      $("discardedTitle").textContent = revealText;
+      applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
       $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
+      $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
       triggerRevealFlipAnimation(song, myCorrect, myTimedOut, `BATTLE_${state.roundNumber}_${song.id}`, true);
 
@@ -2639,15 +2728,19 @@
 
     $("revealEraTag").textContent = rev.song.eraLabel;
     $("revealCornerIcon").innerHTML = svgIcon(rev.correctPlacement ? "icon-check" : "icon-cross", 11);
+    const revealText = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
     $("revealYear").textContent = String(rev.song.year);
-    $("revealTitle").textContent = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
+    $("revealTitle").textContent = revealText;
+    applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
     $("revealArtist").textContent = songIsHl ? "" : rev.song.artist;
     $("revealArtist").classList.toggle("hidden", !!songIsHl);
     updateRevealWikiAndMeta(rev.song, !!songIsHl);
 
     $("discardedYear").textContent = String(rev.song.year);
-    $("discardedTitle").textContent = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
+    $("discardedTitle").textContent = revealText;
+    applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
     $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : rev.song.artist;
+    $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
     triggerRevealFlipAnimation(
       rev.song,

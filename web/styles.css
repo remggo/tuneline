@@ -273,16 +273,25 @@ html, body {
 }
 
 /* Utility Buttons (Fullscreen & Menu): Strictly Neutral — No Competing Pink Border */
+.topbar-utility-btn,
+.topbar-menu-btn {
+  border: none !important;
+  background: #F1F3F9;
+  color: #201547;
+  box-shadow: none;
+  outline: none;
+}
 .topbar-utility-btn.active {
   background: #E5E8F2;
   color: #201547;
 }
+.topbar-utility-btn:focus-visible,
+.topbar-menu-btn:focus-visible {
+  box-shadow: 0 0 0 2px rgba(32, 21, 71, 0.24);
+}
 
 .topbar-menu-btn {
   position: relative;
-  border: none;
-  background: #F1F3F9;
-  color: #201547;
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -293,7 +302,6 @@ html, body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: none;
 }
 .topbar-menu-btn:hover { background: #E5E8F2; }
 .topbar-menu-btn:active { transform: scale(0.94); }
@@ -1343,6 +1351,64 @@ html, body {
   box-shadow: 0 18px 34px rgba(29, 194, 232, 0.38), 0 0 0 2px #1DC2E8 inset;
 }
 
+/* Compact Readable Headline Drag Ghost (keeps headline visible without obscuring drop-zone top badge) */
+.drag-ghost .playing-card.is-headline-ghost {
+  width: 156px;
+  height: auto;
+  min-height: 76px;
+  max-height: 118px;
+  background: #FFFFFF;
+  border: 2px solid #201547;
+  border-radius: 14px;
+  color: #201547;
+  box-shadow: 0 14px 28px rgba(32, 21, 71, 0.24), 0 0 0 2px rgba(29, 194, 232, 0.35);
+  transform: scale(1.02) rotate(-1.5deg);
+}
+.drag-ghost .playing-card.is-headline-ghost::before,
+.drag-ghost .playing-card.is-headline-ghost::after {
+  content: none;
+  animation: none;
+}
+.drag-ghost.over-slot .playing-card.is-headline-ghost {
+  border-color: #1DC2E8;
+  transform: scale(1.01) rotate(0.5deg);
+  box-shadow: 0 14px 28px rgba(29, 194, 232, 0.32), 0 0 0 2px rgba(29, 194, 232, 0.45);
+}
+.drag-ghost-headline {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px 7px;
+  text-align: center;
+}
+.drag-ghost-press-bar {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6E1B8E 0%, #1DC2E8 55%, #FFC814 100%);
+  flex-shrink: 0;
+}
+.drag-ghost-headline-text {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.24;
+  color: #201547;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+.drag-ghost-headline-foot {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6E1B8E;
+}
+
 /* Personal Tabletop Board */
 .personal-board {
   background: radial-gradient(circle at center, #FFFFFF 0%, var(--table-felt) 100%);
@@ -1670,37 +1736,48 @@ html, body {
 
 /* Separate width expansion from text fade-in (80ms delay on open, 0ms on close -> zero clipped year labels!) */
 .slot-inner {
+  position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 6px;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 6px 10px;
   opacity: 0;
-  transform: scale(0.92);
+  transform: translateY(-4px) scale(0.92);
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.08s ease 0s, transform 0.14s ease 0s;
 }
 
 .slot-hint-icon {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: rgba(29, 194, 232, 0.16);
+  background: rgba(29, 194, 232, 0.18);
   color: #201547;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   display: grid;
   place-items: center;
+  margin-top: 2px;
 }
 
 .slot-caption {
-  font-size: 11.5px;
-  font-weight: 800;
+  position: relative;
+  z-index: 6;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
   text-align: center;
-  line-height: 1.2;
-  color: #201547;
+  line-height: 1.15;
+  color: #FFFFFF;
+  background: #201547;
+  padding: 4px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(32, 21, 71, 0.24);
   white-space: nowrap;
 }
 
@@ -1714,6 +1791,7 @@ html, body {
   background: rgba(29, 194, 232, 0.08);
   color: #201547;
   border-radius: 16px;
+  overflow: visible;
 }
 
 .slot-btn.drag-over {
@@ -1729,8 +1807,8 @@ html, body {
 .slot-btn.drag-over .slot-inner,
 .slot-btn.selected .slot-inner {
   opacity: 1;
-  transform: scale(1);
-  transition: opacity 0.18s ease 80ms, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) 80ms;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.16s ease 80ms, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) 80ms;
 }
 
 /* Confirm Bar (Tap fallback) */
@@ -1765,9 +1843,9 @@ html, body {
   bottom: 0;
   background: rgba(15, 20, 36, 0.78);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: 8px 12px;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -1777,6 +1855,9 @@ html, body {
 .reveal-sheet {
   width: 100%;
   max-width: 440px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   height: auto;
   flex-shrink: 0;
   margin: auto;
@@ -1794,6 +1875,9 @@ html, body {
 .modal-sheet {
   width: 100%;
   max-width: 460px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   height: auto;
   flex-shrink: 0;
   margin: auto;
@@ -1812,6 +1896,7 @@ html, body {
   flex-shrink: 0;
   width: 176px;
   height: 244px;
+  margin-top: 8px;
 }
 
 .card-fx-layer {
@@ -2125,23 +2210,29 @@ html, body {
   height: 100%;
   border-radius: 18px;
   border: 5px solid #FFE4E6;
-  padding: 14px;
+  padding: 12px;
   color: #fff;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   box-shadow: 0 12px 24px rgba(15, 23, 42, 0.28);
   overflow: hidden;
+  transform: none;
+}
+
+.shatter-half > * {
+  position: relative;
+  z-index: 3;
 }
 
 .shatter-half-top {
   clip-path: polygon(0% 0%, 100% 0%, 100% 38%, 68% 45%, 47% 57%, 31% 51%, 0% 59%);
-  animation: splitTopFall 0.92s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
+  animation: splitTopFall 0.86s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
 }
 
 .shatter-half-bottom {
   clip-path: polygon(0% 59%, 31% 51%, 47% 57%, 68% 45%, 100% 38%, 100% 100%, 0% 100%);
-  animation: splitBottomFall 0.92s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
+  animation: splitBottomFall 0.86s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
 }
 
 @keyframes splitTopFall {
@@ -2164,15 +2255,15 @@ html, body {
   border: 2px dashed rgba(248, 36, 91, 0.55);
   background: linear-gradient(155deg, #FFFFFF, #FFF0F4);
   color: #201547;
-  padding: 14px 12px;
+  padding: 12px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 5px;
+  gap: 4px;
   z-index: 4;
-  animation: ghostFadeIn 0.4s ease-out forwards;
+  animation: ghostFadeIn 0.36s ease-out forwards;
 }
 
 @keyframes ghostFadeIn {
@@ -2181,49 +2272,69 @@ html, body {
 }
 
 .discarded-icon {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: #FFF0F4;
   border: 1.5px solid rgba(248, 36, 91, 0.28);
   color: #F8245B;
   display: grid;
   place-items: center;
-  margin-bottom: 2px;
+  margin-bottom: 1px;
+  flex-shrink: 0;
 }
 
 .discarded-label {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #F8245B;
 }
 
 .discarded-year {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 900;
-  line-height: 1.05;
+  line-height: 1.02;
   color: #201547;
 }
 
 .discarded-title {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 800;
+  line-height: 1.24;
   color: #201547;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: break-word;
+}
+.discarded-title.is-long-text {
+  font-size: 10.5px;
+  line-height: 1.22;
+  -webkit-line-clamp: 5;
+}
+.discarded-title.is-xl-text {
+  font-size: 9.8px;
+  line-height: 1.18;
+  -webkit-line-clamp: 5;
 }
 
 .discarded-artist {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #5B627A;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.discarded-artist.is-month-only {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6E1B8E;
 }
 
 /* Celebratory highlight for a newly kept card on the tabletop row */
@@ -2552,17 +2663,6 @@ body.is-lobby-view .toast {
     padding: 10px;
   }
 
-  .deck-dock.is-headline-dock {
-    width: 214px;
-  }
-
-  .deck-dock.is-headline-dock .deck-stack-wrapper,
-  .deck-dock.is-headline-dock .playing-card.mystery-card.is-headline-card {
-    width: 188px;
-    min-height: 176px;
-    height: auto;
-  }
-
   .personal-board {
     flex: 1;
     padding: 10px 12px;
@@ -2578,15 +2678,18 @@ body.is-lobby-view .toast {
   /* Wide 2-Column Reveal Sheet (Guaranteed crisp full height in landscape!) */
   .reveal-sheet {
     max-width: 680px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
     flex-direction: row;
     align-items: center;
-    padding: 16px 20px;
-    gap: 20px;
+    padding: 16px 18px 14px;
+    gap: 18px;
   }
 
   .reveal-card-stage {
-    width: 176px;
-    height: 234px;
+    width: 172px;
+    height: 228px;
+    margin-top: 6px;
   }
 
   .reveal-details {
@@ -2595,12 +2698,157 @@ body.is-lobby-view .toast {
   }
 }
 
-@media (max-width: 440px) and (orientation: portrait) {
-  .hide-xs { display: none; }
+/* Compact Landscape Reveal Fitting (Phones in Landscape: Kicker, Card, Bonus-Pills & CTA fit with zero top clip or scroll) */
+@media (max-height: 460px) {
+  .overlay {
+    align-items: center;
+    padding: 8px 12px;
+  }
+
+  .reveal-sheet {
+    max-width: 690px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    padding: 12px 15px 10px;
+    gap: 14px;
+    border-radius: 18px;
+  }
+
+  .reveal-card-stage {
+    width: 158px;
+    height: 206px;
+    margin-top: 6px;
+  }
+
+  .card-outcome-stamp {
+    top: -10px;
+    padding: 3px 10px;
+    font-size: 10px;
+  }
+
+  .reveal-details {
+    gap: 5px;
+  }
+
+  .reveal-badge {
+    padding: 3px 10px;
+    font-size: 10px;
+  }
+
+  .reveal-headline {
+    font-size: 16px;
+    line-height: 1.16;
+  }
+
+  .reveal-song-summary {
+    padding: 5px 9px;
+    font-size: 11.5px;
+    line-height: 1.24;
+    border-radius: 10px;
+  }
+
+  .bonus-box {
+    padding: 7px 10px;
+    border-radius: 12px;
+  }
+
+  .bonus-box-header {
+    font-size: 11.5px;
+    margin-bottom: 2px;
+  }
+
+  .bonus-hint {
+    margin: 0 0 6px;
+    font-size: 10.5px;
+    line-height: 1.22;
+  }
+
+  .bonus-toggle-row {
+    gap: 6px;
+  }
+
+  .bonus-toggle-pill {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+
+  .combo-note {
+    margin-top: 5px;
+    font-size: 10.5px;
+  }
+
+  .next-up-status {
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+
+  #btnNextTurn {
+    min-height: 38px;
+    padding: 8px 14px;
+    font-size: 13.5px;
+    border-radius: 13px;
+  }
+}
+
+/* Portrait Tabletop Layout — Zero Artificial Whitespace Void & Harmonious Spacing */
+@media (orientation: portrait) {
+  .tabletop-stage {
+    gap: 14px;
+    justify-content: flex-start;
+  }
+
+  .personal-board {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px 12px 14px;
+  }
+
+  .personal-board .board-header {
+    margin-bottom: 0;
+  }
+
+  .personal-board .timeline-track {
+    flex: 0 0 auto;
+    min-height: 204px;
+    padding: 12px 8px 12px;
+  }
+}
+
+/* Compact Top-Bar in Narrow / Portrait Displays: Single Topic Icon & Zero Overlap */
+@media (max-width: 560px) {
   .topbar {
     gap: 4px;
     padding: 4px 6px 8px;
   }
+  .topbar-left { gap: 5px; }
+  .topbar-right { gap: 4px; }
+  .header-turn-chip {
+    padding: 2px 7px 2px 4px;
+    min-height: 34px;
+    gap: 4px;
+  }
+  .turn-chip-text {
+    font-size: 11.5px;
+  }
+  .pill-btn {
+    padding: 0 9px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 760px) {
+  .topbar-headline-pill .headline-source-label {
+    max-width: 96px;
+  }
+}
+
+@media (max-width: 440px) and (orientation: portrait) {
+  .hide-xs { display: none; }
   .topbar-left { gap: 4px; }
   .topbar-right { gap: 4px; }
   .topbar-audio-group {
@@ -2613,21 +2861,9 @@ body.is-lobby-view .toast {
     min-width: 34px;
     height: 34px;
   }
-  .header-turn-chip {
-    padding: 2px 7px 2px 4px;
-    min-height: 34px;
-    gap: 4px;
-  }
   .header-turn-chip .avatar-chip-sm {
     width: 20px;
     height: 20px;
-    font-size: 11px;
-  }
-  .turn-chip-text { font-size: 11.5px; }
-  .pill-btn {
-    padding: 0 9px;
-    height: 34px;
-    min-height: 34px;
     font-size: 11px;
   }
   .lobby-invite-card {
@@ -3229,21 +3465,31 @@ body.ios-focus-mode .board-header {
   margin-bottom: 0;
 }
 
-/* Editorial Paper Mystery Card (Active Draw Deck, Locked Battle Card, Spectator Preview) */
+/* Standalone TuneLine Press Headline Front Card (Active Draw Deck — ZERO card-back SVG behind text) */
+.deck-dock.is-headline-dock .deck-shadow-card,
+.deck-dock.is-headline-dock .drag-tip {
+  display: none !important;
+}
+
 .deck-dock.is-headline-dock .deck-stack-wrapper {
-  width: min(304px, 100%);
+  width: min(340px, 100%);
   height: auto;
-  min-height: 138px;
+  min-height: 126px;
 }
 
 .playing-card.mystery-card.is-headline-card {
   width: 100%;
-  min-height: 138px;
+  min-height: 126px;
   height: auto;
-  background: linear-gradient(165deg, #FFFFFF 0%, #F7F8FC 100%);
-  border: 2.5px solid #201547;
+  background: #FFFFFF;
+  border: 2px solid #201547;
   color: #201547;
-  box-shadow: 0 12px 26px rgba(32, 21, 71, 0.16), 0 0 0 1px rgba(110, 27, 142, 0.08);
+  box-shadow: 0 10px 24px rgba(32, 21, 71, 0.13);
+}
+
+.playing-card.mystery-card.is-headline-card:active {
+  transform: scale(1.015);
+  box-shadow: 0 14px 28px rgba(32, 21, 71, 0.18), 0 0 0 2px rgba(29, 194, 232, 0.45);
 }
 
 .playing-card.mystery-card.is-headline-card::before,
@@ -3271,13 +3517,13 @@ body.ios-focus-mode .board-header {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 132px;
+  min-height: 122px;
   height: 100%;
-  padding: 11px 13px 10px;
+  padding: 10px 13px 10px;
   box-sizing: border-box;
   text-align: center;
   color: #201547;
-  background: transparent;
+  background: #FFFFFF;
 }
 
 .headline-mystery-body.is-compact {
@@ -3296,9 +3542,9 @@ body.ios-focus-mode .board-header {
 
 .headline-mystery-rule {
   width: 100%;
-  height: 2px;
+  height: 2.5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(110, 27, 142, 0.25), rgba(29, 194, 232, 0.55), rgba(248, 36, 91, 0.35));
+  background: linear-gradient(90deg, #6E1B8E 0%, #1DC2E8 52%, #FFC814 100%);
   flex-shrink: 0;
 }
 
@@ -3307,7 +3553,7 @@ body.ios-focus-mode .board-header {
   width: 100%;
   margin: auto 0;
   padding: 2px 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   line-height: 1.32;
   letter-spacing: -0.012em;
@@ -3320,12 +3566,12 @@ body.ios-focus-mode .board-header {
 }
 
 .headline-card-text.is-medium {
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.28;
 }
 
 .headline-card-text.is-long {
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.24;
 }
 
@@ -3335,17 +3581,27 @@ body.ios-focus-mode .board-header {
 }
 
 .headline-card-caption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: #6E1B8E;
-  background: rgba(110, 27, 142, 0.09);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: #201547;
+  background: #F1F3F9;
+  border: 1px solid #DDE2EE;
   padding: 4px 10px;
   border-radius: 999px;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.headline-card-caption .tl-svg-icon {
+  color: #6E1B8E;
   flex-shrink: 0;
 }
 
@@ -3358,11 +3614,37 @@ body.ios-focus-mode .board-header {
   margin: 2px 0 8px;
   padding: 9px 14px 10px;
   border-radius: 14px;
-  background: linear-gradient(165deg, #FFFFFF 0%, #F7F8FC 100%);
+  background: #FFFFFF;
   border: 2px solid #201547;
   box-shadow: 0 6px 16px rgba(32, 21, 71, 0.1);
   box-sizing: border-box;
   text-align: center;
+}
+
+/* Slim 1–2 line active drag reminder bar directly above timeline while dragging a Headline */
+.headline-spectator-banner.is-drag-reminder {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 6px 12px;
+  border-color: #1DC2E8;
+  background: linear-gradient(90deg, rgba(110, 27, 142, 0.05), #FFFFFF 22%, #FFFFFF 78%, rgba(29, 194, 232, 0.08));
+  box-shadow: 0 4px 14px rgba(29, 194, 232, 0.16);
+}
+
+.headline-spectator-banner.is-drag-reminder .headline-spectator-header {
+  display: none;
+}
+
+.headline-spectator-banner.is-drag-reminder .headline-spectator-text {
+  font-size: 12px;
+  line-height: 1.24;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .headline-spectator-header {
@@ -3382,7 +3664,12 @@ body.ios-focus-mode .board-header {
   hyphens: auto;
 }
 
-/* Timeline & Game Over Headline Cards */
+/* Timeline & Game Over Headline Cards (Month-Only Label + Dynamic Headline Scaling) */
+.era-card.is-headline-era-card {
+  padding: 7px 8px;
+  gap: 3px;
+}
+
 .era-card.is-headline-era-card .era-card-year-wrap {
   display: flex;
   flex-direction: column;
@@ -3391,13 +3678,14 @@ body.ios-focus-mode .board-header {
 }
 
 .era-card.is-headline-era-card .era-card-year {
-  line-height: 1;
+  font-size: 26px;
+  line-height: 0.98;
 }
 
 .era-card-month {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.92);
 }
@@ -3418,14 +3706,14 @@ body.ios-focus-mode .board-header {
 
 .era-card-cat-icon {
   display: inline-flex;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
 .era-card-cat-icon svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   display: block;
 }
 
@@ -3434,38 +3722,84 @@ body.ios-focus-mode .board-header {
 }
 
 .era-card-info.is-headline-info {
-  padding-top: 4px;
+  padding: 5px 6px;
 }
 
 .era-card-title.is-headline-title {
   font-size: 10.5px;
   line-height: 1.24;
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: normal;
+  overflow-wrap: break-word;
 }
 
-/* Reveal Card & Wikipedia Source Link */
-.era-front-face.is-headline-era-card .reveal-song-title {
-  font-size: 12.5px;
-  line-height: 1.26;
+.era-card-title.is-headline-title.is-long-text {
+  font-size: 9.6px;
+  line-height: 1.22;
+  -webkit-line-clamp: 5;
+}
+
+.era-card-title.is-headline-title.is-xl-text {
+  font-size: 8.9px;
+  line-height: 1.18;
+  -webkit-line-clamp: 5;
+}
+
+/* Reveal Card & Exact Shatter Clone Styling for Headline Cards */
+.era-front-face.is-headline-era-card,
+.shatter-half.is-headline-era-card {
+  padding: 10px 10px;
+  gap: 3px;
+}
+
+.era-front-face.is-headline-era-card .reveal-year,
+.shatter-half.is-headline-era-card .reveal-year {
+  font-size: 38px;
+  line-height: 0.98;
+}
+
+.era-front-face.is-headline-era-card .era-front-bottom,
+.shatter-half.is-headline-era-card .era-front-bottom {
+  padding: 6px 8px;
+}
+
+.era-front-face.is-headline-era-card .reveal-song-title,
+.shatter-half.is-headline-era-card .reveal-song-title {
+  font-size: 12.2px;
+  line-height: 1.25;
   display: -webkit-box;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.era-front-face.is-headline-era-card .reveal-song-title.is-long-text,
+.shatter-half.is-headline-era-card .reveal-song-title.is-long-text {
+  font-size: 11px;
+  line-height: 1.22;
+  -webkit-line-clamp: 5;
+}
+
+.era-front-face.is-headline-era-card .reveal-song-title.is-xl-text,
+.shatter-half.is-headline-era-card .reveal-song-title.is-xl-text {
+  font-size: 10px;
+  line-height: 1.19;
+  -webkit-line-clamp: 6;
 }
 
 .reveal-month-line {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.95);
   text-align: center;
-  margin-top: -6px;
+  margin-top: -2px;
 }
 
 .reveal-category-badge {
@@ -3473,14 +3807,14 @@ body.ios-focus-mode .board-header {
   align-items: center;
   gap: 5px;
   align-self: center;
-  padding: 3px 9px 3px 5px;
+  padding: 2.5px 9px 2.5px 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.95);
   color: #201547;
   font-size: 10.5px;
   font-weight: 800;
   box-shadow: 0 3px 10px rgba(32, 21, 71, 0.18);
-  max-width: 92%;
+  max-width: 94%;
 }
 
 .reveal-cat-icon {
@@ -3817,6 +4151,106 @@ body.ios-focus-mode .board-header {
 @keyframes tlCpShimmer {
   0%, 64% { transform: translateX(-340px); }
   100%    { transform: translateX(340px); }
+}
+
+/* ==========================================================================
+   Headline Mode Responsive Overrides (placed after base Headline styles!)
+   ========================================================================== */
+@media (orientation: landscape) {
+  .deck-dock.is-headline-dock {
+    width: 214px;
+  }
+
+  .deck-dock.is-headline-dock .deck-stack-wrapper,
+  .deck-dock.is-headline-dock .playing-card.mystery-card.is-headline-card {
+    width: 188px;
+    min-height: 176px;
+    height: auto;
+  }
+}
+
+@media (max-height: 460px) {
+  .era-front-face.is-headline-era-card,
+  .shatter-half.is-headline-era-card {
+    padding: 8px 9px;
+  }
+
+  .era-front-face.is-headline-era-card .reveal-year,
+  .shatter-half.is-headline-era-card .reveal-year {
+    font-size: 32px;
+  }
+
+  .era-front-face.is-headline-era-card .reveal-month-line,
+  .shatter-half.is-headline-era-card .reveal-month-line {
+    font-size: 10px;
+  }
+
+  .era-front-face.is-headline-era-card .reveal-category-badge,
+  .shatter-half.is-headline-era-card .reveal-category-badge {
+    padding: 2px 7px 2px 4px;
+    font-size: 9.5px;
+  }
+
+  .era-front-face.is-headline-era-card .reveal-cat-icon,
+  .era-front-face.is-headline-era-card .reveal-cat-icon svg,
+  .shatter-half.is-headline-era-card .reveal-cat-icon,
+  .shatter-half.is-headline-era-card .reveal-cat-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .reveal-wiki-row {
+    margin: 0;
+  }
+
+  .reveal-wiki-link {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    border-radius: 10px;
+  }
+
+  .next-up-status {
+    margin: 2px 0 0;
+    padding: 2px 4px;
+    font-size: 11.5px;
+  }
+}
+
+@media (orientation: portrait) {
+  .deck-dock.is-headline-dock {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .deck-dock.is-headline-dock .deck-stack-wrapper {
+    width: 100%;
+    max-width: 460px;
+    min-height: 0;
+    margin-bottom: 0;
+  }
+
+  .deck-dock.is-headline-dock .playing-card.mystery-card.is-headline-card {
+    min-height: 0;
+    max-height: 186px;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar-headline-pill {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  #headlineSourceWikiIcon,
+  .topbar-headline-pill .headline-source-label {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

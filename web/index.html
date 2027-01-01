@@ -474,7 +474,10 @@
                 <div id="headlinePressHeaderSlot" class="headline-press-header-slot"></div>
                 <div class="headline-mystery-rule" aria-hidden="true"></div>
                 <div id="headlineMysteryText" class="headline-card-text"></div>
-                <div class="headline-card-caption">Welches Jahr? Ziehen &amp; einordnen</div>
+                <div class="headline-card-caption">
+                  <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-drag" /></svg>
+                  <span>Ziehen oder Lücke tippen</span>
+                </div>
               </div>
             </div>
           </div>
@@ -722,9 +725,14 @@
     <!-- Floating Drag Ghost Card Container -->
     <div id="dragGhost" class="drag-ghost hidden" aria-hidden="true">
       <div id="dragGhostCard" class="playing-card card-back-face mystery-card has-animated-back is-dragging">
-        <div class="card-back-inner card-back-full">
+        <div id="dragGhostBackBody" class="card-back-inner card-back-full">
           <div id="dragGhostBackSlot" class="card-back-svg-mount"></div>
           <div class="card-back-overlay-caption">Ablegen…</div>
+        </div>
+        <div id="dragGhostHeadlineBody" class="drag-ghost-headline hidden" aria-hidden="true">
+          <div class="drag-ghost-press-bar" aria-hidden="true"></div>
+          <div id="dragGhostHeadlineText" class="drag-ghost-headline-text"></div>
+          <div class="drag-ghost-headline-foot">Ablegen…</div>
         </div>
       </div>
     </div>
