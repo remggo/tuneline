@@ -1107,6 +1107,138 @@
     return SVG_REACT_CLOSE;
   }
 
+  /**
+   * TuneLine Reveal Sparks Overlay SVG (viewBox="0 0 320 420")
+   * Mathematically matched to 240x340 card with exact 40-unit outer border:
+   *  - 0% text overlap (all rays, stars, dots strictly outside x:40-280, y:40-380)
+   *  - Clear top stamp zone (x:110-210 left empty for RICHTIG!)
+   *  - Single clean burst (~1.1s), fades out cleanly to opacity: 0
+   *  - Standard hit: #10B981 halo | .is-epic: double #FFC814 halo
+   */
+  function renderRevealSparksSvg(isEpic, mountKey) {
+    const cls = isEpic ? "reveal-sparks is-epic" : "reveal-sparks";
+    const keyAttr = mountKey ? ` data-spark-key="${String(mountKey).replace(/"/g, "")}"` : "";
+    return `<svg id="svg-reveal-sparks" class="${cls}"${keyAttr} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420" aria-hidden="true">
+  <style>
+    #svg-reveal-sparks .sp-halo {
+      fill: none;
+      stroke: #10B981;
+      stroke-width: 3.5;
+      transform-origin: 160px 210px;
+      animation: tlSpHalo 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    #svg-reveal-sparks .sp-halo-epic {
+      fill: none;
+      stroke: #FFC814;
+      stroke-width: 2.5;
+      opacity: 0;
+      transform-origin: 160px 210px;
+    }
+    #svg-reveal-sparks.is-epic .sp-halo {
+      stroke: #FFC814;
+      stroke-width: 4;
+    }
+    #svg-reveal-sparks.is-epic .sp-halo-epic {
+      animation: tlSpHaloEpic 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+    }
+    #svg-reveal-sparks .sp-ray {
+      fill: none;
+      stroke-width: 3.4;
+      stroke-linecap: round;
+      stroke-dasharray: 42 100;
+      stroke-dashoffset: 42;
+      animation: tlSpRay 0.85s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+    }
+    #svg-reveal-sparks .sp-star {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlSpStar 1.05s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0.05s) both;
+    }
+    #svg-reveal-sparks.is-epic .sp-star {
+      animation-name: tlSpStarEpic;
+    }
+    #svg-reveal-sparks .sp-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlSpDrift 1.0s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0.08s) both;
+    }
+    @keyframes tlSpHalo {
+      0%   { transform: scale(0.98); opacity: 0.85; }
+      100% { transform: scale(1.09); opacity: 0; }
+    }
+    @keyframes tlSpHaloEpic {
+      0%   { transform: scale(0.99); opacity: 0.85; }
+      100% { transform: scale(1.14); opacity: 0; }
+    }
+    @keyframes tlSpRay {
+      0%   { stroke-dashoffset: 42; opacity: 0; }
+      20%  { opacity: 1; }
+      75%  { stroke-dashoffset: -100; opacity: 0.9; }
+      100% { stroke-dashoffset: -100; opacity: 0; }
+    }
+    @keyframes tlSpStar {
+      0%   { transform: translate(0, 0) scale(0) rotate(-35deg); opacity: 0; }
+      32%  { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1.15) rotate(8deg); opacity: 1; }
+      70%  { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.92) rotate(22deg); opacity: 0.9; }
+      100% { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.2) rotate(40deg); opacity: 0; }
+    }
+    @keyframes tlSpStarEpic {
+      0%   { transform: translate(0, 0) scale(0) rotate(-45deg); opacity: 0; }
+      30%  { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1.38) rotate(12deg); opacity: 1; }
+      72%  { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1.0) rotate(28deg); opacity: 0.95; }
+      100% { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.25) rotate(50deg); opacity: 0; }
+    }
+    @keyframes tlSpDrift {
+      0%   { transform: translate(0, 0) scale(0.2); opacity: 0; }
+      25%  { opacity: 1; }
+      100% { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.75); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-reveal-sparks * { animation: none !important; opacity: 0 !important; }
+    }
+  </style>
+  <rect class="sp-halo" x="40" y="40" width="240" height="340" rx="18" />
+  <rect class="sp-halo-epic" x="40" y="40" width="240" height="340" rx="18" />
+  <g>
+    <path class="sp-ray" pathLength="100" stroke="#FFC814" style="--d: 0.00s" d="M 36 36 L 16 16" />
+    <path class="sp-ray" pathLength="100" stroke="#10B981" style="--d: 0.06s" d="M 78 32 L 72 14" />
+    <path class="sp-ray" pathLength="100" stroke="#FFC814" style="--d: 0.08s" d="M 242 32 L 248 14" />
+    <path class="sp-ray" pathLength="100" stroke="#1DC2E8" style="--d: 0.02s" d="M 284 36 L 304 16" />
+    <path class="sp-ray" pathLength="100" stroke="#1DC2E8" style="--d: 0.05s" d="M 33 136 L 14 130" />
+    <path class="sp-ray" pathLength="100" stroke="#F8245B" style="--d: 0.07s" d="M 287 128 L 306 122" />
+    <path class="sp-ray" pathLength="100" stroke="#FFC814" style="--d: 0.09s" d="M 33 308 L 14 314" />
+    <path class="sp-ray" pathLength="100" stroke="#10B981" style="--d: 0.04s" d="M 287 300 L 306 306" />
+    <path class="sp-ray" pathLength="100" stroke="#F8245B" style="--d: 0.03s" d="M 36 384 L 16 404" />
+    <path class="sp-ray" pathLength="100" stroke="#1DC2E8" style="--d: 0.08s" d="M 160 387 L 160 407" />
+    <path class="sp-ray" pathLength="100" stroke="#6E1B8E" style="--d: 0.05s" d="M 284 384 L 304 404" />
+  </g>
+  <g>
+    <path class="sp-star" fill="#FFC814" style="--d: 0.04s; --dx: -6px; --dy: -4px"
+          d="M 20 64 Q 21.5 72.5 30 74 Q 21.5 75.5 20 84 Q 18.5 75.5 10 74 Q 18.5 72.5 20 64 Z" />
+    <path class="sp-star" fill="#F8245B" style="--d: 0.07s; --dx: 6px; --dy: -4px"
+          d="M 300 59 Q 301.6 68.4 311 70 Q 301.6 71.6 300 81 Q 298.4 71.6 289 70 Q 298.4 68.4 300 59 Z" />
+    <path class="sp-star" fill="#10B981" style="--d: 0.11s; --dx: -7px; --dy: 0px"
+          d="M 18 213 Q 19.3 220.7 27 222 Q 19.3 223.3 18 231 Q 16.7 223.3 9 222 Q 16.7 220.7 18 213 Z" />
+    <path class="sp-star" fill="#FFC814" style="--d: 0.09s; --dx: 7px; --dy: 0px"
+          d="M 302 204 Q 303.5 212.5 312 214 Q 303.5 215.5 302 224 Q 300.5 215.5 292 214 Q 300.5 212.5 302 204 Z" />
+    <path class="sp-star" fill="#1DC2E8" style="--d: 0.12s; --dx: -6px; --dy: 5px"
+          d="M 22 345 Q 23.3 352.7 31 354 Q 23.3 355.3 22 363 Q 20.7 355.3 13 354 Q 20.7 352.7 22 345 Z" />
+    <path class="sp-star" fill="#F8245B" style="--d: 0.06s; --dx: 6px; --dy: 5px"
+          d="M 298 342 Q 299.5 350.5 308 352 Q 299.5 353.5 298 362 Q 296.5 353.5 288 352 Q 296.5 350.5 298 342 Z" />
+  </g>
+  <g>
+    <circle class="sp-dot" cx="56" cy="20" r="4" fill="#1DC2E8" style="--d: 0.05s; --dx: -4px; --dy: -7px" />
+    <circle class="sp-dot" cx="266" cy="20" r="4.4" fill="none" stroke="#10B981" stroke-width="2.2" style="--d: 0.08s; --dx: 4px; --dy: -7px" />
+    <circle class="sp-dot" cx="22" cy="174" r="3.8" fill="#F8245B" style="--d: 0.10s; --dx: -8px; --dy: -2px" />
+    <circle class="sp-dot" cx="298" cy="168" r="4.2" fill="none" stroke="#6E1B8E" stroke-width="2.2" style="--d: 0.09s; --dx: 8px; --dy: -2px" />
+    <circle class="sp-dot" cx="23" cy="268" r="4" fill="none" stroke="#6E1B8E" stroke-width="2.2" style="--d: 0.13s; --dx: -8px; --dy: 3px" />
+    <circle class="sp-dot" cx="297" cy="262" r="3.8" fill="#1DC2E8" style="--d: 0.11s; --dx: 8px; --dy: 3px" />
+    <circle class="sp-dot" cx="92" cy="400" r="4.2" fill="none" stroke="#FFC814" stroke-width="2.2" style="--d: 0.10s; --dx: -4px; --dy: 7px" />
+    <circle class="sp-dot" cx="228" cy="400" r="3.8" fill="#10B981" style="--d: 0.07s; --dx: 4px; --dy: 7px" />
+  </g>
+</svg>`;
+  }
+
   const exported = {
     MONTH_LABELS_DE,
     CATEGORY_META,
@@ -1146,6 +1278,7 @@
     SVG_REACT_TIMEOUT,
     REACTION_SVG_MAP,
     getReactionSvg,
+    renderRevealSparksSvg,
     renderWikiRefreshSvg,
     renderPressHeaderSvg,
     renderMusicCardBackSvg,

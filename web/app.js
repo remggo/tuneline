@@ -1219,6 +1219,8 @@
       dragSourceEl.classList.remove("is-dragging", "drag-over-origin");
       dragSourceEl = null;
     }
+    const deckZone = $("mysteryDeckZone");
+    if (deckZone) deckZone.classList.remove("is-drag-source");
     const board = $("timelineScroll");
     if (board) board.classList.remove("dragging-active");
     const ghost = $("dragGhost");
@@ -1266,14 +1268,18 @@
 
       const rect = cardEl.getBoundingClientRect();
       if (isHlNow && activeHl) {
-        // Anchor compact 2-line headline ghost centered horizontally & slightly below finger so drop-zone year badge & neighbor years stay 100% visible
-        dragOffsetX = 72;
-        dragOffsetY = -10;
+        // Anchor compact headline ghost centered horizontally & cleanly below finger so drop-zone year badge & neighbor years stay 100% visible
+        dragOffsetX = 82;
+        dragOffsetY = -14;
       } else {
         dragOffsetX = Math.min(48, Math.max(24, e.clientX - rect.left));
-        dragOffsetY = Math.min(28, Math.max(-8, e.clientY - rect.top));
+        dragOffsetY = Math.min(28, Math.max(-10, e.clientY - rect.top));
       }
 
+      if (dragOriginSlot === null) {
+        const deckZone = $("mysteryDeckZone");
+        if (deckZone) deckZone.classList.add("is-drag-source");
+      }
       cardEl.classList.add("is-dragging");
       ghost.classList.remove("hidden", "over-slot");
       positionGhost(e.clientX, e.clientY);
@@ -1307,6 +1313,9 @@
       dragHasEnteredBoard = false;
       dragArmedLeftEdge = false;
       dragArmedRightEdge = false;
+
+      const deckZone = $("mysteryDeckZone");
+      if (deckZone) deckZone.classList.remove("is-drag-source");
 
       const board = $("timelineScroll");
       if (board) board.classList.remove("dragging-active");
@@ -2302,8 +2311,12 @@
       }
     }
 
-    // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
-    $("mysteryDeckZone").classList.toggle("hidden", !isMyTurn || dragActive);
+    // Draggable Mystery Card Dock (stays firmly anchored during drag — shows dashed placeholder instead of collapsing!)
+    const deckDockEl = $("mysteryDeckZone");
+    if (deckDockEl) {
+      deckDockEl.classList.toggle("hidden", !isMyTurn);
+      deckDockEl.classList.toggle("is-drag-source", isMyTurn && dragActive && dragOriginSlot === null);
+    }
     const hlPortraitHint = $("headlinePortraitHint");
     if (hlPortraitHint) {
       hlPortraitHint.classList.toggle("hidden", !isHeadline);
@@ -2713,6 +2726,7 @@
   function clearRevealAnimTimers() {
     revealAnimTimers.forEach((id) => clearTimeout(id));
     revealAnimTimers = [];
+    unmountRevealSparks();
   }
 
   function scheduleRevealAnim(fn, delayMs) {
@@ -2721,55 +2735,61 @@
     return id;
   }
 
-  function spawnSuccessSparkles() {
-    const fx = $("cardFxLayer");
-    if (!fx) return;
-    fx.innerHTML = "";
+  function unmountRevealSparks() {
+    const existing = $("svg-reveal-sparks");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  }
 
-    const glyphs = ["✦", "★", "✧", "★", "✦"];
-    const palette = ["#FFC814", "#1DC2E8", "#10B981", "#FFFFFF", "#F8245B", "#6E1B8E"];
+  function isEpicRevealOutcome(reaction, record, opts) {
+    const rType = reaction && reaction.type ? String(reaction.type).toUpperCase() : "";
+    if (
+      rType === "NEEDLE_HIT" ||
+      rType === "SURE_WIN" ||
+      rType === "HOT_STREAK" ||
+      rType === "OBJECTION_STEAL"
+    ) {
+      return true;
+    }
+    if (opts && opts.wasStolen) return true;
+    if (record) {
+      if (record.needleBonusAwarded || record.sureBonusAwarded) return true;
+      const pc = record.placementContext || null;
+      if (
+        pc &&
+        pc.isCorrect &&
+        pc.leftNeighborYear != null &&
+        pc.rightNeighborYear != null &&
+        pc.leftNeighborYear === pc.rightNeighborYear
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
 
-    // 16 bursting sparkles & stars radiating from the card
-    for (let i = 0; i < 16; i++) {
-      const angle = (Math.PI * 2 * i) / 16 + (Math.random() * 0.28 - 0.14);
-      const dist = 82 + Math.random() * 54;
-      const tx = Math.round(Math.cos(angle) * dist);
-      const ty = Math.round(Math.sin(angle) * dist);
-      const rot = Math.round(Math.random() * 260 - 130);
+  function mountRevealSparks(isEpic, mountKey) {
+    const stage = $("revealCardStage");
+    if (!stage) return;
+    unmountRevealSparks();
+    const icons = pressIcons();
+    if (!icons || typeof icons.renderRevealSparksSvg !== "function") return;
 
-      const sp = document.createElement("span");
-      sp.className = "fx-sparkle";
-      sp.textContent = glyphs[i % glyphs.length];
-      sp.style.setProperty("--tx", `${tx}px`);
-      sp.style.setProperty("--ty", `${ty}px`);
-      sp.style.setProperty("--rot", `${rot}deg`);
-      sp.style.setProperty("--sz", `${14 + Math.round(Math.random() * 11)}px`);
-      sp.style.setProperty("--col", palette[i % palette.length]);
-      sp.style.setProperty("--delay", `${(Math.random() * 0.18).toFixed(2)}s`);
-      sp.style.setProperty("--dur", `${(0.95 + Math.random() * 0.45).toFixed(2)}s`);
-      fx.appendChild(sp);
+    const temp = document.createElement("div");
+    temp.innerHTML = icons.renderRevealSparksSvg(!!isEpic, mountKey);
+    const svg = temp.firstElementChild;
+    if (!svg) return;
+
+    // On narrow portrait horizontal mini-cards, fit the halo tightly around the card border
+    if (window.matchMedia && window.matchMedia("(max-width: 600px) and (orientation: portrait)").matches) {
+      svg.setAttribute("preserveAspectRatio", "none");
     }
 
-    // 6 persistent twinkling stars hovering around the won card
-    const twinkleSpots = [
-      { x: "8%", y: "14%", sz: 18, d: 0.0, col: "#FDE047" },
-      { x: "90%", y: "12%", sz: 15, d: 0.45, col: "#34D399" },
-      { x: "4%", y: "74%", sz: 14, d: 0.9, col: "#FFFFFF" },
-      { x: "94%", y: "66%", sz: 19, d: 0.25, col: "#FBBF24" },
-      { x: "52%", y: "3%", sz: 16, d: 0.7, col: "#FDE047" },
-      { x: "48%", y: "95%", sz: 14, d: 1.15, col: "#34D399" }
-    ];
-    twinkleSpots.forEach((spot) => {
-      const st = document.createElement("span");
-      st.className = "fx-twinkle";
-      st.textContent = "✦";
-      st.style.setProperty("--x", spot.x);
-      st.style.setProperty("--y", spot.y);
-      st.style.setProperty("--sz", `${spot.sz}px`);
-      st.style.setProperty("--col", spot.col);
-      st.style.setProperty("--delay", `${spot.d}s`);
-      fx.appendChild(st);
-    });
+    const flipScene = $("flipCardScene");
+    if (flipScene && flipScene.parentNode === stage) {
+      stage.insertBefore(svg, flipScene);
+    } else {
+      stage.appendChild(svg);
+    }
   }
 
   function cloneRevealCardForShatter(frontFaceEl, halfClass) {
@@ -2787,7 +2807,6 @@
     const frontFace = $("revealEraCard");
     const shatterBox = $("shatterContainer");
     const ghostCard = $("discardedGhostCard");
-    const fx = $("cardFxLayer");
     if (!flipScene || !frontFace || !shatterBox || !ghostCard) return;
 
     // Clone the EXACT rendered card front (including decade badge, year, month, category pill & headline)
@@ -2796,49 +2815,27 @@
     shatterBox.appendChild(cloneRevealCardForShatter(frontFace, "shatter-half-top"));
     shatterBox.appendChild(cloneRevealCardForShatter(frontFace, "shatter-half-bottom"));
 
-    // Hide intact card, animate two jagged halves splitting & falling away
+    // Hide intact card, animate two jagged halves splitting cleanly within card column
     flipScene.classList.add("hidden");
     shatterBox.classList.remove("hidden");
     const stampEl = $("cardOutcomeStamp");
     if (stampEl) stampEl.classList.add("hidden");
 
-    // Burst small cardboard fragments from the fracture line
-    if (fx) {
-      fx.innerHTML = "";
-      for (let i = 0; i < 12; i++) {
-        const angle = (Math.PI * 2 * i) / 12 + (Math.random() * 0.4 - 0.2);
-        const dist = 54 + Math.random() * 58;
-        const tx = Math.round(Math.cos(angle) * dist);
-        const ty = Math.round(Math.sin(angle) * dist + 28);
-        const shard = document.createElement("span");
-        shard.className = "fx-shard";
-        shard.style.setProperty("--tx", `${tx}px`);
-        shard.style.setProperty("--ty", `${ty}px`);
-        shard.style.setProperty("--rot", `${Math.round(Math.random() * 420 - 210)}deg`);
-        shard.style.setProperty("--w", `${8 + Math.round(Math.random() * 8)}px`);
-        shard.style.setProperty("--h", `${8 + Math.round(Math.random() * 8)}px`);
-        shard.style.setProperty("--col", i % 3 === 0 ? "#FFF0F4" : rev.song.eraHex);
-        shard.style.setProperty("--delay", `${(Math.random() * 0.08).toFixed(2)}s`);
-        fx.appendChild(shard);
-      }
-    }
-
-    // Fade in the discarded card box ONLY after the two torn halves have finished sliding apart & fading out
+    // Fade in the discarded card box cleanly once the bounded torn halves fade out
     scheduleRevealAnim(() => {
       shatterBox.classList.add("hidden");
       shatterBox.innerHTML = "";
       ghostCard.classList.remove("hidden");
-    }, 880);
+    }, 800);
   }
 
-  function triggerRevealFlipAnimation(song, isCorrect, isTimedOut, revSig, markWonForMe) {
+  function triggerRevealFlipAnimation(song, isCorrect, isTimedOut, revSig, markWonForMe, isEpic) {
     const flipScene = $("flipCardScene");
     const flipInner = $("flipCardInner");
     const frontFace = $("revealEraCard");
     const stamp = $("cardOutcomeStamp");
     const shatterBox = $("shatterContainer");
     const ghostCard = $("discardedGhostCard");
-    const fx = $("cardFxLayer");
 
     if (revSig === lastRevealSignature) return;
     lastRevealSignature = revSig;
@@ -2849,12 +2846,12 @@
       lastWonSongId = isCorrect ? song.id : "";
     }
 
-    // Reset card stage cleanly before flip
+    // Reset card stage cleanly before flip (unmount previous sparks SVG)
+    unmountRevealSparks();
     flipScene.classList.remove("hidden");
     shatterBox.classList.add("hidden");
     shatterBox.innerHTML = "";
     ghostCard.classList.add("hidden");
-    fx.innerHTML = "";
     stamp.classList.add("hidden");
     stamp.className = "card-outcome-stamp hidden";
     frontFace.classList.remove("card-state-ok", "card-state-fail", "card-state-cracked");
@@ -2866,14 +2863,14 @@
       flipInner.classList.add("flipped");
     }, 130);
 
-    // Step 2: Play outcome animation directly ON the card
+    // Step 2: Play outcome animation directly ON the card + single #svg-reveal-sparks burst on hit
     scheduleRevealAnim(() => {
       if (isCorrect) {
         frontFace.classList.add("card-state-ok");
         flipInner.classList.add("pop-success");
         stamp.innerHTML = `${svgIcon("icon-check", 13)}<span>RICHTIG!</span>`;
         stamp.className = "card-outcome-stamp ok";
-        spawnSuccessSparkles();
+        mountRevealSparks(!!isEpic, revSig);
       } else {
         frontFace.classList.add("card-state-fail");
         flipInner.classList.add("shake-fail");
@@ -3178,7 +3175,8 @@
       $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
       $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
-      triggerRevealFlipAnimation(song, myCorrect, myTimedOut, battleRevSig, true);
+      const battleIsEpic = myCorrect && isEpicRevealOutcome(br.reaction || null, myOutcome, {});
+      triggerRevealFlipAnimation(song, myCorrect, myTimedOut, battleRevSig, true, battleIsEpic);
 
       $("classicBonusBox").classList.add("hidden");
       $("battleOutcomesBox").classList.remove("hidden");
@@ -3313,12 +3311,14 @@
     $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
     const cardPositiveForMe = !!rev.correctPlacement || rev.stolenByPlayerId === me.id;
+    const classicIsEpic = cardPositiveForMe && isEpicRevealOutcome(rev.reaction || null, rev, { wasStolen });
     triggerRevealFlipAnimation(
       rev.song,
       cardPositiveForMe,
       !!rev.timedOut && !wasStolen,
       classicRevSig,
-      rev.playerId === me.id || rev.stolenByPlayerId === me.id
+      rev.playerId === me.id || rev.stolenByPlayerId === me.id,
+      classicIsEpic
     );
 
     const canControl = !!state.settings.allowActivePlayerBonusCheck && me.id === rev.playerId;

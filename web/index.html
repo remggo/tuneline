@@ -508,6 +508,9 @@
         <aside id="mysteryDeckZone" class="deck-dock hidden">
           <div class="deck-dock-label">GEZOGENE KARTE</div>
           <div class="deck-stack-wrapper">
+            <div id="deckDragPlaceholder" class="deck-drag-placeholder" aria-hidden="true">
+              <span>Karte loslassen zum Einordnen</span>
+            </div>
             <div class="deck-shadow-card" aria-hidden="true"></div>
             <div id="draggableMysteryCard" class="playing-card card-back-face mystery-card draggable-card" role="button" tabindex="0" aria-label="Verdeckte Musikkarte ziehen und ablegen">
               <div id="musicMysteryCardBody" class="card-back-inner card-back-full">
@@ -648,8 +651,8 @@
       <div class="reveal-sheet">
         <div class="reveal-body">
           <!-- Left (Landscape) / Compact Top Card (Portrait): True Two-Sided 3D Flipping Physical Card + Outcome FX -->
-          <div id="revealCardStage" class="reveal-card-stage">
-            <div id="cardFxLayer" class="card-fx-layer" aria-hidden="true"></div>
+          <div class="reveal-card-column">
+            <div id="revealCardStage" class="reveal-card-stage">
             <div id="cardOutcomeStamp" class="card-outcome-stamp hidden" aria-hidden="true"></div>
 
             <div id="flipCardScene" class="flip-card-scene">
@@ -695,6 +698,7 @@
               <div id="discardedYear" class="discarded-year">1984</div>
               <div id="discardedTitle" class="discarded-title">Purple Rain</div>
               <div id="discardedArtist" class="discarded-artist">Prince</div>
+            </div>
             </div>
           </div>
 

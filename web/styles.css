@@ -81,7 +81,8 @@ html, body {
   justify-content: space-between;
   gap: 6px;
   min-height: 48px;
-  padding: 5px 8px 7px;
+  padding: 5px 12px 7px;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   margin-bottom: 8px;
   background: var(--surface);
   border: 1.5px solid var(--outline);
@@ -99,6 +100,7 @@ html, body {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  overflow: hidden;
   flex: 1 1 auto;
 }
 
@@ -272,45 +274,49 @@ html, body {
   animation: timerDangerPulse 0.85s ease-in-out infinite;
 }
 
-/* Utility Buttons (Fullscreen & Menu): Strictly Neutral — Unified TuneLine Surface & Hairline Border */
+/* Utility Buttons (Fullscreen & Menu): Strictly Neutral 36x36 — Unified TuneLine Surface & Hairline Border */
 .topbar-utility-btn,
 .topbar-menu-btn {
-  border: 1px solid rgba(32, 21, 71, 0.08) !important;
-  background: #F1F3F9;
-  color: #201547;
-  box-shadow: none;
-  outline: none;
-}
-.topbar-utility-btn.active {
-  background: #E5E8F2;
-  color: #201547;
-}
-.topbar-utility-btn:focus-visible,
-.topbar-menu-btn:focus-visible {
-  box-shadow: 0 0 0 2px rgba(32, 21, 71, 0.24);
-}
-
-.topbar-menu-btn {
-  position: relative;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 0;
   border-radius: 999px;
-  cursor: pointer;
+  border: 1px solid rgba(32, 21, 71, 0.1) !important;
+  background: #F1F3F9 !important;
+  color: #201547 !important;
+  box-shadow: none !important;
+  outline: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
-.topbar-menu-btn:hover { background: #E5E8F2; }
+.topbar-utility-btn:hover,
+.topbar-menu-btn:hover {
+  background: #E5E8F2 !important;
+}
+.topbar-utility-btn.active {
+  background: #E5E8F2 !important;
+  color: #201547 !important;
+}
+.topbar-utility-btn:focus-visible,
+.topbar-menu-btn:focus-visible {
+  box-shadow: 0 0 0 2px rgba(32, 21, 71, 0.24) !important;
+}
+
+.topbar-menu-btn {
+  position: relative;
+  cursor: pointer;
+}
 .topbar-menu-btn:active { transform: scale(0.94); }
 .topbar-menu-btn .menu-glyph { line-height: 1; }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -342,19 +348,19 @@ html, body {
 }
 
 .conn-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #FFC814;
-  box-shadow: 0 0 0 2px #FFFFFF;
+  background: #94A3B8;
+  box-shadow: 0 0 0 1.5px #F1F3F9;
 }
 .topbar-menu-btn .conn-dot {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 4px;
+  right: 4px;
 }
 .conn-dot.online { background: var(--success); }
-.conn-dot.offline { background: var(--primary); }
+.conn-dot.offline { background: #94A3B8; }
 
 @media (orientation: portrait) {
   .hide-game-portrait {
@@ -1028,6 +1034,40 @@ html, body {
   margin-bottom: 4px;
 }
 
+.deck-drag-placeholder {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 2px dashed rgba(32, 21, 71, 0.22);
+  background: rgba(246, 247, 251, 0.9);
+  color: #5B627A;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.14s ease;
+}
+
+.deck-dock.is-drag-source .deck-drag-placeholder {
+  opacity: 1;
+}
+
+.deck-dock.is-drag-source .draggable-card {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-dock.is-drag-source .deck-shadow-card {
+  opacity: 0.18;
+}
+
 .deck-shadow-card {
   position: absolute;
   inset: 4px -4px -4px 4px;
@@ -1304,20 +1344,20 @@ html, body {
 .draggable-card {
   touch-action: none;
   cursor: grab;
-  animation: cardFloat 3.6s ease-in-out infinite;
+  animation: none;
 }
 
 .draggable-card:active {
   cursor: grabbing;
   animation: none;
-  transform: scale(1.05) rotate(-2.5deg);
-  box-shadow: 0 18px 34px rgba(248, 36, 91, 0.35), 0 0 0 2px #1DC2E8 inset;
+  transform: scale(1.03) rotate(-1.5deg);
+  box-shadow: 0 14px 28px rgba(248, 36, 91, 0.28), 0 0 0 2px #1DC2E8 inset;
 }
 
 .draggable-card.is-dragging {
-  opacity: 0.25;
+  opacity: 0;
   animation: none;
-  transform: scale(0.95);
+  transform: none;
 }
 
 .drag-tip {
@@ -1343,14 +1383,14 @@ html, body {
   flex: 0 0 18px;
 }
 
-/* Floating Drag Ghost — Compact, Semi-Translucent & Non-Obstructing */
+/* Floating Drag Ghost — Compact, Semi-Translucent & Below Active Drop-Zone Year Badge */
 .drag-ghost {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 999;
+  z-index: 25;
   pointer-events: none;
-  opacity: 0.92;
+  opacity: 0.94;
   will-change: transform;
 }
 
@@ -1369,9 +1409,11 @@ html, body {
   box-shadow: 0 14px 28px rgba(29, 194, 232, 0.34), 0 0 0 2px #1DC2E8 inset;
 }
 
-/* Compact Sleek Headline Drag Ghost (2-line pill below finger so neighbor years & drop-zone badge stay 100% clear) */
+/* Compact Sleek Headline Drag Ghost (max 190px wide, 2-line pill below finger so neighbor years & drop-zone badge stay 100% clear) */
 .drag-ghost .playing-card.is-headline-ghost {
-  width: 144px;
+  width: auto;
+  min-width: 142px;
+  max-width: 190px;
   height: auto;
   min-height: 0;
   max-height: 76px;
@@ -1398,7 +1440,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px 9px 7px;
+  padding: 6px 10px;
   text-align: center;
 }
 .drag-ghost-press-bar {
@@ -1409,7 +1451,7 @@ html, body {
   flex-shrink: 0;
 }
 .drag-ghost-headline-text {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.22;
   color: #201547;
@@ -1422,6 +1464,7 @@ html, body {
 
 /* Personal Tabletop Board */
 .personal-board {
+  position: relative;
   background: radial-gradient(circle at center, #FFFFFF 0%, var(--table-felt) 100%);
   border: 1.5px solid var(--outline);
   border-radius: 20px;
@@ -1507,7 +1550,7 @@ html, body {
   align-items: center;
   gap: 0;
   overflow-x: auto;
-  padding: 10px 10px 12px;
+  padding: 20px 10px 12px;
   -webkit-overflow-scrolling: touch;
   flex: 1;
   min-height: 196px;
@@ -1797,7 +1840,7 @@ html, body {
 .slot-btn.drag-over,
 .slot-btn.selected {
   position: relative;
-  z-index: 25;
+  z-index: 28;
   width: 148px;
   min-width: 148px;
   margin: 0 8px;
@@ -1894,7 +1937,7 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 12px 2px 2px;
+  padding: 8px 10px 10px;
 }
 
 .reveal-footer {
@@ -1923,23 +1966,40 @@ html, body {
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.42);
 }
 
-/* True Two-Sided 3D Flip Card + Outcome Stage */
+/* Overflow-visible wrapper around 3D flip card (prevents halo, ray, stamp & shatter clipping!) */
+.reveal-card-column {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: visible;
+  padding: 20px 18px;
+  margin: auto 0;
+}
+
+/* True Two-Sided 3D Flip Card + Outcome Stage (Exact 240/340 Aspect Ratio for Both Faces) */
 .reveal-card-stage {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 176px;
-  height: 244px;
-  margin-top: 8px;
+  width: 158px;
+  aspect-ratio: 240 / 340;
+  height: auto;
+  margin: 0;
+  overflow: visible;
 }
 
-.card-fx-layer {
+/* TuneLine SVG Sparks Overlay (viewBox 320x420 matched to 240x340 card with exact 40-unit outer border) */
+.reveal-sparks {
   position: absolute;
-  inset: -42px;
+  z-index: 1;
   pointer-events: none;
-  z-index: 20;
+  left: -16.6667%;
+  top: -11.7647%;
+  width: 133.3333%;
+  height: 123.5294%;
   overflow: visible;
 }
 
@@ -1948,7 +2008,8 @@ html, body {
   height: 100%;
   perspective: 1100px;
   position: relative;
-  z-index: 5;
+  z-index: 2;
+  overflow: visible;
 }
 
 .flip-card-inner {
@@ -1956,23 +2017,23 @@ html, body {
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  transition: transform 0.82s cubic-bezier(0.22, 1.12, 0.36, 1);
+  transition: transform 0.78s cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
 .flip-card-inner.flipped {
   transform: rotateY(180deg);
 }
 
-/* Celebratory victory bounce on the card itself */
+/* Celebratory victory bounce on the card itself — returns to exact 1:1 scale(1) with zero post-flip jump */
 .flip-card-inner.pop-success {
-  animation: cardSuccessPop 0.65s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  animation: cardSuccessPop 0.58s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
 }
 
 @keyframes cardSuccessPop {
-  0%   { transform: rotateY(180deg) scale(1) rotate(0deg); }
-  35%  { transform: rotateY(180deg) scale(1.09) translateY(-6px) rotate(-2.5deg); }
-  65%  { transform: rotateY(180deg) scale(1.04) translateY(-2px) rotate(1.8deg); }
-  100% { transform: rotateY(180deg) scale(1.02) translateY(0) rotate(0deg); }
+  0%   { transform: rotateY(180deg) scale(1) translateY(0) rotate(0deg); }
+  36%  { transform: rotateY(180deg) scale(1.04) translateY(-3px) rotate(-1.5deg); }
+  70%  { transform: rotateY(180deg) scale(1.01) translateY(0) rotate(0.8deg); }
+  100% { transform: rotateY(180deg) scale(1) translateY(0) rotate(0deg); }
 }
 
 /* Tense failure shake on the card itself */
@@ -1982,35 +2043,46 @@ html, body {
 
 @keyframes cardShake {
   0%, 100% { transform: rotateY(180deg) translateX(0) rotate(0deg); }
-  18% { transform: rotateY(180deg) translateX(-8px) rotate(-3deg); }
-  36% { transform: rotateY(180deg) translateX(8px) rotate(3deg); }
-  54% { transform: rotateY(180deg) translateX(-6px) rotate(-2deg); }
-  74% { transform: rotateY(180deg) translateX(5px) rotate(1.5deg); }
+  18% { transform: rotateY(180deg) translateX(-7px) rotate(-2.5deg); }
+  36% { transform: rotateY(180deg) translateX(7px) rotate(2.5deg); }
+  54% { transform: rotateY(180deg) translateX(-5px) rotate(-1.8deg); }
+  74% { transform: rotateY(180deg) translateX(4px) rotate(1.2deg); }
 }
 
 .flip-face {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  border-radius: 18px;
+  border-width: 4px;
+  box-sizing: border-box;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
 .flip-face-back {
   transform: rotateY(0deg) translateZ(1px);
+  border: 4px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 10px 22px rgba(32, 21, 71, 0.24);
   opacity: 1;
-  transition: opacity 0s linear 0.36s;
+  visibility: visible;
+  transition: opacity 0s linear 0.36s, visibility 0s linear 0.36s, box-shadow 0s linear 0.36s;
 }
 
 .flip-card-inner.flipped .flip-face-back {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  box-shadow: none !important;
 }
 
 .flip-face-front {
   transform: rotateY(180deg) translateZ(1px);
-  padding: 12px;
+  border: 4px solid #FFFFFF;
+  padding: 16px 11px 11px;
+  box-shadow: 0 10px 22px rgba(32, 21, 71, 0.22);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -2023,13 +2095,12 @@ html, body {
   z-index: 3;
 }
 
-/* Success emerald/yellow radiant glow on the card */
+/* Success emerald radiant glow on the card */
 .flip-face-front.card-state-ok {
   border-color: #FFFFFF;
   box-shadow:
     0 0 0 3px #10B981,
-    0 0 26px rgba(16, 185, 129, 0.42),
-    0 14px 30px rgba(32, 21, 71, 0.22);
+    0 10px 22px rgba(16, 185, 129, 0.28);
 }
 
 /* Failure TuneLine Pink border right before shattering */
@@ -2037,8 +2108,7 @@ html, body {
   border-color: #FFF0F4;
   box-shadow:
     0 0 0 3px #F8245B,
-    0 0 22px rgba(248, 36, 91, 0.45),
-    0 12px 24px rgba(32, 21, 71, 0.24);
+    0 10px 22px rgba(248, 36, 91, 0.28);
 }
 
 .flip-face-front.card-state-cracked {
@@ -2123,14 +2193,14 @@ html, body {
 /* Physical Outcome Stamp Centered Above Top Edge (Decade Badge Top-Left Stays 100% Unobstructed!) */
 .card-outcome-stamp {
   position: absolute;
-  top: -12px;
+  top: -15px;
   left: 50%;
-  transform: translateX(-50%) rotate(-2.5deg) scale(1);
-  z-index: 15;
+  transform: translateX(-50%) rotate(-2deg) scale(1);
+  z-index: 10;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
+  padding: 4px 12px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 900;
@@ -2138,7 +2208,7 @@ html, body {
   text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 8px 18px rgba(32, 21, 71, 0.24);
+  box-shadow: 0 6px 16px rgba(32, 21, 71, 0.22);
   animation: stampSlam 0.36s cubic-bezier(0.18, 1.35, 0.36, 1) forwards;
 }
 
@@ -2155,87 +2225,17 @@ html, body {
 }
 
 @keyframes stampSlam {
-  0%   { opacity: 0; transform: translateX(-50%) rotate(-10deg) scale(1.7); }
-  65%  { opacity: 1; transform: translateX(-50%) rotate(-1.5deg) scale(0.95); }
-  100% { opacity: 1; transform: translateX(-50%) rotate(-2.5deg) scale(1); }
+  0%   { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1.55); }
+  65%  { opacity: 1; transform: translateX(-50%) rotate(-1.2deg) scale(0.96); }
+  100% { opacity: 1; transform: translateX(-50%) rotate(-2deg) scale(1); }
 }
 
-/* Sparkle, Star & Glitter Burst Particles */
-.fx-sparkle {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  font-size: var(--sz, 18px);
-  color: var(--col, #FBBF24);
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(0, 0, 0, 0.25);
-  opacity: 0;
-  animation: sparkleBurst var(--dur, 1.15s) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s) forwards;
-}
-
-@keyframes sparkleBurst {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
-  }
-  18% {
-    opacity: 1;
-    transform: translate(calc(-50% + var(--tx) * 0.45), calc(-50% + var(--ty) * 0.45)) scale(1.25) rotate(calc(var(--rot) * 0.5));
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.35) rotate(var(--rot));
-  }
-}
-
-/* Ongoing Twinkling Stars Around Won Card */
-.fx-twinkle {
-  position: absolute;
-  left: var(--x, 50%);
-  top: var(--y, 50%);
-  font-size: var(--sz, 16px);
-  color: var(--col, #FDE047);
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.95);
-  animation: starTwinkle 1.6s ease-in-out var(--delay, 0s) infinite;
-}
-
-@keyframes starTwinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.65) rotate(0deg); }
-  50%      { opacity: 1; transform: scale(1.2) rotate(22deg); }
-}
-
-/* Cardboard Shatter Shards Burst on Failure */
-.fx-shard {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--w, 12px);
-  height: var(--h, 12px);
-  background: var(--col, #FF4D6D);
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  clip-path: polygon(15% 0%, 100% 25%, 80% 100%, 0% 75%);
-  opacity: 0;
-  animation: shardFly 0.85s cubic-bezier(0.2, 0.8, 0.3, 1) var(--delay, 0s) forwards;
-}
-
-@keyframes shardFly {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(0.8) rotate(0deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.45) rotate(var(--rot));
-  }
-}
-
-/* Two-Half Card Shatter Container */
+/* Two-Half Card Shatter Container (Bounded Split Within Card Column — Zero Modal Edge Clipping!) */
 .shatter-container {
   position: absolute;
   inset: 0;
-  z-index: 9;
+  z-index: 3;
+  overflow: visible;
   pointer-events: none;
 }
 
@@ -2245,13 +2245,14 @@ html, body {
   width: 100%;
   height: 100%;
   border-radius: 18px;
-  border: 5px solid #FFE4E6;
-  padding: 12px;
+  border: 4px solid #FFE4E6;
+  padding: 16px 11px 11px;
+  box-sizing: border-box;
   color: #fff;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.24);
   overflow: hidden;
   transform: none;
 }
@@ -2263,30 +2264,35 @@ html, body {
 
 .shatter-half-top {
   clip-path: polygon(0% 0%, 100% 0%, 100% 38%, 68% 45%, 47% 57%, 31% 51%, 0% 59%);
-  animation: splitTopFall 0.86s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
+  animation: splitTopFall 0.78s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
 
 .shatter-half-bottom {
   clip-path: polygon(0% 59%, 31% 51%, 47% 57%, 68% 45%, 100% 38%, 100% 100%, 0% 100%);
-  animation: splitBottomFall 0.86s cubic-bezier(0.32, 0, 0.67, 0.15) forwards;
+  animation: splitBottomFall 0.78s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
 }
 
 @keyframes splitTopFall {
   0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-  22%  { transform: translate(-12px, -10px) rotate(-7deg); opacity: 1; }
-  100% { transform: translate(-48px, 110px) rotate(-28deg) scale(0.82); opacity: 0; }
+  30%  { transform: translate(-8px, -6px) rotate(-4deg); opacity: 1; }
+  60%  { transform: translate(-12px, -9px) rotate(-6deg); opacity: 0.9; }
+  100% { transform: translate(-14px, -10px) rotate(-7deg) scale(0.95); opacity: 0; }
 }
 
 @keyframes splitBottomFall {
   0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
-  22%  { transform: translate(12px, 10px) rotate(7deg); opacity: 1; }
-  100% { transform: translate(52px, 128px) rotate(32deg) scale(0.82); opacity: 0; }
+  30%  { transform: translate(8px, 6px) rotate(4deg); opacity: 1; }
+  60%  { transform: translate(12px, 9px) rotate(6deg); opacity: 0.9; }
+  100% { transform: translate(14px, 10px) rotate(7deg) scale(0.95); opacity: 0; }
 }
 
-/* Tasteful Empty Slot Left After Card Breaks Away (TuneLine Pink + Dark Indigo) */
+/* Tasteful Empty Slot Left After Card Breaks Away (Exact Same Geometry & Centering as Revealed Card) */
 .discarded-ghost-card {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   border-radius: 18px;
   border: 2px dashed rgba(248, 36, 91, 0.55);
   background: linear-gradient(155deg, #FFFFFF, #FFF0F4);
@@ -2299,7 +2305,7 @@ html, body {
   text-align: center;
   gap: 4px;
   z-index: 4;
-  animation: ghostFadeIn 0.36s ease-out forwards;
+  animation: ghostFadeIn 0.34s ease-out forwards;
 }
 
 @keyframes ghostFadeIn {
@@ -2663,7 +2669,8 @@ body.is-lobby-view .toast {
 
   .topbar {
     min-height: 44px;
-    padding: 4px 8px 6px;
+    padding: 4px 12px 6px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
     margin-bottom: 6px;
   }
 
@@ -2727,7 +2734,7 @@ body.is-lobby-view .toast {
   body.is-game-view .personal-board .timeline-track {
     flex: 1;
     min-height: 0;
-    padding: 6px 8px 8px;
+    padding: 20px 8px 8px;
   }
 
   .confirm-bar {
@@ -2749,15 +2756,21 @@ body.is-lobby-view .toast {
   .reveal-body {
     flex-direction: row;
     align-items: flex-start;
-    gap: 16px;
-    padding-top: 12px;
+    gap: 14px;
+    padding: 8px 10px 10px;
+  }
+
+  .reveal-card-column {
+    align-self: center;
+    margin: auto 0;
+    padding: 20px 18px;
   }
 
   .reveal-card-stage {
-    width: 166px;
-    height: 220px;
-    margin-top: 2px;
-    align-self: center;
+    width: 158px;
+    aspect-ratio: 240 / 340;
+    height: auto;
+    margin: 0;
   }
 
   .reveal-details {
@@ -2771,7 +2784,8 @@ body.is-lobby-view .toast {
 @media (orientation: landscape) and (max-height: 440px) {
   body.is-game-view .topbar {
     min-height: 40px;
-    padding: 3px 8px 5px;
+    padding: 3px 12px 5px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
     margin-bottom: 4px;
   }
 
@@ -2830,17 +2844,22 @@ body.is-lobby-view .toast {
 
   .reveal-body {
     gap: 12px;
-    padding: 11px 2px 2px;
+    padding: 6px 10px 8px;
+  }
+
+  .reveal-card-column {
+    padding: 20px 18px;
   }
 
   .reveal-card-stage {
-    width: 150px;
-    height: 194px;
-    margin-top: 0;
+    width: 144px;
+    aspect-ratio: 240 / 340;
+    height: auto;
+    margin: 0;
   }
 
   .card-outcome-stamp {
-    top: -10px;
+    top: -15px;
     padding: 3px 10px;
     font-size: 10px;
   }
@@ -2943,18 +2962,32 @@ body.is-lobby-view .toast {
 
   .reveal-body {
     gap: 8px;
-    padding: 12px 2px 2px;
+    padding: 6px 4px 8px;
+  }
+
+  .reveal-card-column {
+    width: 100%;
+    padding: 20px 18px 14px;
+    margin: 0;
   }
 
   .reveal-card-stage {
     width: 100%;
     max-width: 348px;
     height: 128px;
-    margin-top: 0;
+    aspect-ratio: auto;
+    margin: 0;
+  }
+
+  .reveal-card-stage .reveal-sparks {
+    left: -5%;
+    top: -14%;
+    width: 110%;
+    height: 128%;
   }
 
   .card-outcome-stamp {
-    top: -11px;
+    top: -14px;
     padding: 3px 11px;
     font-size: 10px;
   }
@@ -2967,7 +3000,7 @@ body.is-lobby-view .toast {
     column-gap: 10px;
     row-gap: 2px;
     align-items: center;
-    padding: 9px 10px;
+    padding: 14px 10px 9px;
   }
 
   .reveal-card-stage .era-front-top {
@@ -3106,7 +3139,7 @@ body.is-lobby-view .toast {
     display: flex;
     align-items: center;
     min-height: 238px;
-    padding: 14px 10px 16px;
+    padding: 20px 10px 16px;
   }
 
   .personal-board .era-card {
@@ -3161,10 +3194,11 @@ body.is-lobby-view .toast {
 @media (max-width: 560px) {
   .topbar {
     gap: 4px;
-    padding: 4px 6px 8px;
+    padding: 4px 12px 8px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
   .topbar-left { gap: 5px; }
-  .topbar-right { gap: 4px; }
+  .topbar-right { gap: 5px; }
   .header-turn-chip {
     padding: 2px 7px 2px 5px;
     min-height: 34px;
@@ -3194,12 +3228,13 @@ body.is-lobby-view .toast {
 
 @media (max-width: 400px) {
   .topbar {
-    padding: 4px 5px 7px;
+    padding: 4px 10px 7px;
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
     gap: 3px;
   }
   .topbar-left,
   .topbar-right {
-    gap: 3px;
+    gap: 4px;
   }
   .header-turn-chip {
     padding: 2px 6px 2px 5px;
@@ -3222,13 +3257,19 @@ body.is-lobby-view .toast {
     gap: 4px;
   }
   .topbar-circle-btn,
-  .topbar-menu-btn,
   .topbar-icon-btn,
   .topbar-headline-pill {
     width: 32px;
     min-width: 32px;
     height: 32px;
     min-height: 32px;
+  }
+  .topbar-utility-btn,
+  .topbar-menu-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
   }
 }
 
@@ -4092,17 +4133,26 @@ body.ios-focus-mode .board-header {
   text-align: center;
 }
 
-/* Slim 1–2 line active drag reminder bar directly above timeline while dragging a Headline */
+/* Floating Overlay Drag Reminder Bar Over Board Header (Zero Vertical Layout Shift on Drag Start!) */
 .headline-spectator-banner.is-drag-reminder {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  width: auto;
+  z-index: 40;
+  pointer-events: none;
   flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin: 0 0 4px;
+  margin: 0;
   padding: 6px 12px;
   border-color: #1DC2E8;
-  background: linear-gradient(90deg, rgba(110, 27, 142, 0.05), #FFFFFF 22%, #FFFFFF 78%, rgba(29, 194, 232, 0.08));
-  box-shadow: 0 4px 14px rgba(29, 194, 232, 0.16);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.98) 50%, rgba(239, 251, 255, 0.96));
+  box-shadow: 0 6px 18px rgba(32, 21, 71, 0.14);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .headline-spectator-banner.is-drag-reminder .headline-spectator-header {
@@ -4222,7 +4272,7 @@ body.ios-focus-mode .board-header {
 /* Reveal Card & Exact Shatter Clone Styling for Headline Cards */
 .era-front-face.is-headline-era-card,
 .shatter-half.is-headline-era-card {
-  padding: 10px 10px;
+  padding: 16px 10px 10px;
   gap: 3px;
 }
 
@@ -4656,7 +4706,7 @@ body.ios-focus-mode .board-header {
 @media (max-height: 460px) {
   .era-front-face.is-headline-era-card,
   .shatter-half.is-headline-era-card {
-    padding: 8px 9px;
+    padding: 16px 9px 8px;
   }
 
   .era-front-face.is-headline-era-card .reveal-year,

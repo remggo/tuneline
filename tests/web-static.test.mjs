@@ -1640,7 +1640,7 @@ test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Pre
   assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.tabletop-stage\s*\{[^}]*gap:\s*12px;[^}]*justify-content:\s*flex-start;/);
   assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.timeline-track\s*\{[^}]*flex:\s*1\s+1\s+auto;/);
   assert.match(mainCss, /#headlineSourceWikiIcon\s*\{\s*display:\s*none\s*!important;\s*\}/);
-  assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*background:\s*#F1F3F9;[^}]*color:\s*#201547;/);
+  assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*background:\s*#F1F3F9(?:\s*!important)?;[^}]*color:\s*#201547(?:\s*!important)?;/);
 
   // 3. Standalone Headline Mystery Card Front (no dark Press back behind text, clean caption)
   assert.match(indexHtml, /<use href="#icon-drag"\s*\/>\s*<\/svg>\s*<span>Ziehen oder Lücke tippen<\/span>/);
@@ -1660,7 +1660,7 @@ test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Pre
   assert.ok(appJs.includes("frontFaceEl.cloneNode(true)"));
   assert.ok(appJs.includes('const frontFace = $("revealEraCard")'));
   assert.ok(appJs.includes('ghostCard.classList.remove("hidden")'));
-  assert.ok(appJs.includes("}, 880);"));
+  assert.ok(appJs.includes("}, 800);"));
 
   // 6. Month-only uppercase labels (no duplicate year) + dynamic headline scaling
   assert.ok(appJs.includes("function cardHeadlineSizeClass("));
@@ -2184,7 +2184,7 @@ test("Responsive Portrait & Landscape optimization: 3-zone fixed-footer Reveal, 
   assert.ok(appJs.includes('turn-label-wide') && appJs.includes('turn-label-compact') && appJs.includes('✓ Fix'));
   assert.match(mainCss, /\.header-turn-chip\.is-battle-locked\s*\{[^}]*background:\s*#ECFDF5;[^}]*color:\s*#065F46;/);
   assert.match(mainCss, /\.header-turn-chip\.is-battle-locked\s+\.avatar-chip-sm\s*\{\s*display:\s*none;\s*\}/);
-  assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*border:\s*1px\s+solid\s+rgba\(32,\s*21,\s*71,\s*0\.08\)\s*!important;/);
+  assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*border:\s*1px\s+solid\s+rgba\(32,\s*21,\s*71,\s*0\.1\)\s*!important;/);
 
   // 4. Portrait balanced board + fused action bar + removed placementModeBadge + sleek drag ghost & elevated drop badges
   assert.ok(indexHtml.includes('id="deckActionBar"'));
@@ -2192,7 +2192,7 @@ test("Responsive Portrait & Landscape optimization: 3-zone fixed-footer Reveal, 
   assert.equal(indexHtml.includes('id="placementModeBadge"'), false, "Redundant #placementModeBadge should be removed");
   assert.equal(indexHtml.includes("drag-ghost-headline-foot"), false, "Redundant drag ghost footer should be removed");
   assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.era-card\s*\{[^}]*width:\s*168px;[^}]*height:\s*212px;/);
-  assert.match(mainCss, /\.drag-ghost\s*\{[^}]*opacity:\s*0\.92;/);
+  assert.match(mainCss, /\.drag-ghost\s*\{[^}]*opacity:\s*0\.94;/);
   assert.match(mainCss, /\.slot-caption\s*\{[\s\S]*?z-index:\s*30;/);
 });
 
@@ -2411,6 +2411,60 @@ test("7 animated 56x56 Reaction SVGs, Reveal Web-Audio-Synth SFX module, and Rev
   assert.match(mainCss, /\.reveal-placement-strip\s*\{[^}]*min-height:\s*38px;[^}]*font-variant-numeric:\s*tabular-nums;/);
   assert.match(mainCss, /@media\s*\(max-height:\s*440px\)[\s\S]*?\.reveal-reaction-icon[\s\S]*?width:\s*44px;/);
 });
+
+test("Motion stability & visual artifact fixes: identical-geometry Reveal flip, behind-card FX, bounded shatter, calm zero-jump drag & neutral 36px topbar buttons", () => {
+  const indexHtml = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // 1. Reveal card stage: overflow-visible column wrapper, fixed 240/340 aspect ratio, hidden flipped back face without shadow
+  assert.ok(indexHtml.includes('class="reveal-card-column"'));
+  assert.match(mainCss, /\.reveal-card-column\s*\{[^}]*overflow:\s*visible;[^}]*padding:\s*20px\s+18px;/);
+  assert.match(mainCss, /\.reveal-card-stage\s*\{[^}]*width:\s*158px;[^}]*aspect-ratio:\s*240\s*\/\s*340;/);
+  assert.match(mainCss, /\.flip-card-inner\.flipped\s+\.flip-face-back\s*\{[^}]*visibility:\s*hidden;[^}]*box-shadow:\s*none\s*!important;/);
+  assert.match(mainCss, /@keyframes\s+cardSuccessPop[\s\S]*?100%\s*\{\s*transform:\s*rotateY\(180deg\)\s+scale\(1\)\s+translateY\(0\)\s+rotate\(0deg\);/);
+
+  // 2. Stamp clearance, TuneLine #svg-reveal-sparks behind-card overlay (no old confetti DOM particles), and bounded shatter keyframes
+  assert.equal(indexHtml.includes('id="cardFxLayer"'), false, "Old confetti #cardFxLayer must be removed");
+  assert.equal(appJs.includes("fx-sparkle"), false, "Old .fx-sparkle confetti must be removed");
+  assert.equal(appJs.includes("fx-twinkle"), false, "Old .fx-twinkle confetti must be removed");
+  assert.equal(appJs.includes("fx-shard"), false, "Old .fx-shard DOM burst must be removed");
+  assert.match(mainCss, /\.reveal-sparks\s*\{[^}]*z-index:\s*1;[^}]*pointer-events:\s*none;[^}]*left:\s*-16\.6667%;[^}]*top:\s*-11\.7647%;[^}]*width:\s*133\.3333%;[^}]*height:\s*123\.5294%;[^}]*overflow:\s*visible;/);
+  assert.match(mainCss, /\.flip-card-scene\s*\{[^}]*z-index:\s*2;/);
+  assert.match(mainCss, /\.card-outcome-stamp\s*\{[^}]*top:\s*-15px;[^}]*rotate\(-2deg\)/);
+  assert.match(mainCss, /\.flip-face-front\s*\{[^}]*padding:\s*16px\s+11px\s+11px;/);
+  assert.match(mainCss, /@keyframes\s+splitTopFall[\s\S]*?translate\(-14px,\s*-10px\)\s+rotate\(-7deg\)/);
+  assert.match(mainCss, /@keyframes\s+splitBottomFall[\s\S]*?translate\(14px,\s*10px\)\s+rotate\(7deg\)/);
+
+  const pressIcons = require("../web/static/press-icons.js");
+  assert.equal(typeof pressIcons.renderRevealSparksSvg, "function");
+  const normalSparks = pressIcons.renderRevealSparksSvg(false, "TURN_1");
+  const epicSparks = pressIcons.renderRevealSparksSvg(true, "TURN_2");
+  assert.ok(normalSparks.includes('id="svg-reveal-sparks"'));
+  assert.ok(normalSparks.includes('viewBox="0 0 320 420"'));
+  assert.ok(normalSparks.includes('data-spark-key="TURN_1"'));
+  assert.ok(normalSparks.includes('class="reveal-sparks"'));
+  assert.ok(epicSparks.includes('class="reveal-sparks is-epic"'));
+  assert.ok(epicSparks.includes('data-spark-key="TURN_2"'));
+  assert.ok(appJs.includes("isEpicRevealOutcome("));
+  assert.ok(appJs.includes("NEEDLE_HIT") && appJs.includes("SURE_WIN") && appJs.includes("HOT_STREAK") && appJs.includes("OBJECTION_STEAL"));
+
+  // 3. Calm idle mystery card (no cardFloat), zero-jump anchored deck placeholder, floating overlay drag reminder, timeline headroom & layered drag ghost
+  assert.match(mainCss, /\.draggable-card\s*\{[^}]*animation:\s*none;/);
+  assert.equal(/\.draggable-card\s*\{[^}]*cardFloat/.test(mainCss), false, "Idle mystery card must not bob vertically with cardFloat");
+  assert.ok(indexHtml.includes('id="deckDragPlaceholder"'));
+  assert.ok(appJs.includes('deckDockEl.classList.toggle("hidden", !isMyTurn)'));
+  assert.equal(appJs.includes('toggle("hidden", !isMyTurn || dragActive)'), false, "Left deck column must not collapse during active drag");
+  assert.match(mainCss, /\.headline-spectator-banner\.is-drag-reminder\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
+  assert.match(mainCss, /\.timeline-track\s*\{[^}]*padding:\s*20px\s+10px\s+12px;/);
+  assert.match(mainCss, /\.drag-ghost\s*\{[^}]*z-index:\s*25;/);
+  assert.match(mainCss, /\.drag-ghost\s+\.playing-card\.is-headline-ghost\s*\{[^}]*max-width:\s*190px;/);
+
+  // 4. Right Top-Bar neutral 36px utility/menu buttons & safe-area horizontal padding
+  assert.match(mainCss, /\.topbar\s*\{[^}]*padding-inline:\s*max\(12px,\s*env\(safe-area-inset-left\)\)\s+max\(12px,\s*env\(safe-area-inset-right\)\);/);
+  assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/);
+});
+
 
 
 
