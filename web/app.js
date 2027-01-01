@@ -14,11 +14,13 @@
   let lastViewedPlayerId = "";
   let lastSpecHoveredSlot = null;
   let lastRevealSignature = "";
+  let lastReactionSvgKey = "";
+  let lastSfxRevealKey = "";
   let lastWonSongId = "";
   let lastStatusBanner = "";
   let spectatorMode = "active"; // "active" = live active player's cards, "mine" = my own cards
   let revealAnimTimers = [];
-  const REVEAL_DISMISS_GUARD_MS = 1000;
+  const REVEAL_DISMISS_GUARD_MS = 0;
   let revealUnlockAtMs = 0;
   let revealGuardTimer = null;
   let timerAnchorLocalMs = 0;
@@ -77,6 +79,12 @@
   let dragArmedLeftEdge = false;
   let dragArmedRightEdge = false;
   let hasPlacedFirstCardInSession = false;
+
+  // Live countdown anchor for TURN_OBJECTION
+  let objectionDeadlineLocalMs = 0;
+  let objectionTotalMs = 5000;
+  let objectionLastSecs = null;
+  let objectionLastKey = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -238,7 +246,8 @@
         const isMyTurn = isBattle
           ? (currentState.phase === "TURN_ACTIVE" && !battle.mySubmitted)
           : (isActiveMe && currentState.phase === "TURN_ACTIVE");
-        const shouldStayVisible = isHl && currentState.phase === "TURN_ACTIVE" && !isMyTurn;
+        const showBattleLocked = isBattle && currentState.phase === "TURN_ACTIVE" && !!battle.mySubmitted;
+        const shouldStayVisible = isHl && currentState.phase === "TURN_ACTIVE" && !isMyTurn && !showBattleLocked;
         banner.classList.toggle("hidden", !shouldStayVisible);
       } else {
         banner.classList.add("hidden");
@@ -358,6 +367,7 @@
     const summaryRowEl = $("revealSummaryRow");
     const contextIconEl = $("revealContextIcon");
     const contextTextEl = $("revealContextText");
+    const contextFooterEl = $("revealContextFooter");
     const contextMoreEl = $("revealContextMore");
     const wikiRowEl = $("revealWikiRow");
     const wikiLinkEl = $("revealWikiLink");
@@ -379,7 +389,9 @@
       const catSvg = icons && typeof icons.getTopicSvg === "function" ? icons.getTopicSvg(song.category) : "";
       if (catBadgeEl) {
         if (catMeta) {
-          catBadgeEl.innerHTML = `<span class="reveal-cat-icon" aria-hidden="true">${catSvg}</span><span>${escapeHtml(catMeta.label)}</span>`;
+          const shortCatLabel = String(catMeta.label || "").split(" ")[0] || catMeta.label;
+          catBadgeEl.setAttribute("title", catMeta.label);
+          catBadgeEl.innerHTML = `<span class="reveal-cat-icon" aria-hidden="true">${catSvg}</span><span class="reveal-cat-label">${escapeHtml(shortCatLabel)}</span>`;
           catBadgeEl.classList.remove("hidden");
         } else {
           catBadgeEl.classList.add("hidden");
@@ -414,6 +426,7 @@
 
     // Compact collapsible summary (Musik & Headlines — hidden cleanly when absent!)
     const songKey = song ? `${song.id || ""}|${cleanSummary}` : "";
+    let showMoreToggle = false;
     if (summaryRowEl && contextTextEl) {
       if (cleanSummary) {
         if (lastRevealSummarySongId !== songKey) {
@@ -426,10 +439,12 @@
         }
         contextTextEl.textContent = cleanSummary;
         summaryRowEl.classList.remove("hidden");
-        const isLong = cleanSummary.length > 86;
+        showMoreToggle = cleanSummary.length > 82;
+        const expandedNow = summaryRowEl.classList.contains("is-expanded");
         if (contextMoreEl) {
-          contextMoreEl.classList.toggle("hidden", !isLong);
-          contextMoreEl.textContent = summaryRowEl.classList.contains("is-expanded") ? "Weniger" : "Mehr";
+          contextMoreEl.classList.toggle("hidden", !showMoreToggle);
+          contextMoreEl.setAttribute("aria-expanded", expandedNow ? "true" : "false");
+          contextMoreEl.textContent = expandedNow ? "Weniger ⌃" : "Mehr ⌄";
         }
       } else {
         lastRevealSummarySongId = null;
@@ -437,11 +452,14 @@
         summaryRowEl.classList.remove("is-expanded");
         summaryRowEl.setAttribute("aria-expanded", "false");
         contextTextEl.textContent = "";
-        if (contextMoreEl) contextMoreEl.classList.add("hidden");
+        if (contextMoreEl) {
+          contextMoreEl.classList.add("hidden");
+          contextMoreEl.setAttribute("aria-expanded", "false");
+        }
       }
     }
 
-    // Subtle Wikipedia source link (Headlines only, strictly https://de.wikipedia.org/...)
+    // Compact inline Wikipedia source link (Headlines only, strictly https://de.wikipedia.org/...)
     if (wikiRowEl && wikiLinkEl) {
       if (validUrl) {
         wikiLinkEl.href = validUrl;
@@ -449,15 +467,19 @@
           wikiLinkIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
         }
         if (wikiLinkLabelEl) {
-          wikiLinkLabelEl.textContent = "Mehr auf Wikipedia";
+          wikiLinkLabelEl.textContent = "Wikipedia";
         }
         if (wikiExtIconEl) {
-          wikiExtIconEl.innerHTML = (icons && icons.SVG_EXT_LINK) ? icons.SVG_EXT_LINK : svgIcon("icon-external-link", 14);
+          wikiExtIconEl.innerHTML = (icons && icons.SVG_EXT_LINK) ? icons.SVG_EXT_LINK : svgIcon("icon-external-link", 13);
         }
         wikiRowEl.classList.remove("hidden");
       } else {
         wikiRowEl.classList.add("hidden");
       }
+    }
+
+    if (contextFooterEl) {
+      contextFooterEl.classList.toggle("hidden", !(showMoreToggle || validUrl));
     }
 
     if (contextBoxEl) {
@@ -468,7 +490,7 @@
     }
   }
 
-  function renderAutoBonusBar(record) {
+  function renderAutoBonusBar(record, viewerId = playerId) {
     const bar = $("revealAutoBonusBar");
     if (!bar) return;
     if (!record) {
@@ -479,14 +501,36 @@
     const icons = pressIcons();
     const needleSvg = (icons && icons.SVG_NEEDLE) ? icons.SVG_NEEDLE : svgIcon("icon-needle", 16);
     const sureSvg = (icons && icons.SVG_SURE_CHIP) ? icons.SVG_SURE_CHIP : svgIcon("icon-sure-chip", 16);
+    const objSvg = (icons && icons.SVG_OBJECTION) ? icons.SVG_OBJECTION : svgIcon("icon-objection", 16);
+    const betSvg = (icons && icons.SVG_BET) ? icons.SVG_BET : svgIcon("icon-bet", 16);
     const badges = [];
     if (record.needleBonusAwarded) {
       badges.push(`<span class="auto-bonus-pill is-needle"><span class="auto-bonus-ic" aria-hidden="true">${needleSvg}</span><span>Nadelöhr +1</span></span>`);
     }
     if (record.sureBonusAwarded) {
-      badges.push(`<span class="auto-bonus-pill is-sure-ok"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher! +1</span></span>`);
-    } else if (record.sureChipConsumed) {
-      badges.push(`<span class="auto-bonus-pill is-sure-lost"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher!-Chip verbraucht</span></span>`);
+      badges.push(`<span class="auto-bonus-pill is-sure-ok"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher! +1 Extra</span></span>`);
+    } else if (record.surePenaltyApplied) {
+      badges.push(`<span class="auto-bonus-pill is-sure-lost"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher! −1 Extra</span></span>`);
+    }
+    if (record.objectionOutcome && Array.isArray(record.objectionOutcome.challengers)) {
+      const failed = record.objectionOutcome.challengers.filter((c) => !c.stoleCard);
+      if (failed.length > 0) {
+        const viewerFailed = failed.some((c) => c.playerId === viewerId);
+        const label = viewerFailed
+          ? "Einspruch daneben (−1 Extra)"
+          : (failed.length === 1
+            ? `${escapeHtml(failed[0].playerName)}: Einspruch daneben (−1 Extra)`
+            : `${failed.length}× Einspruch daneben (−1 Extra)`);
+        badges.push(`<span class="auto-bonus-pill is-objection-lost"><span class="auto-bonus-ic" aria-hidden="true">${objSvg}</span><span>${label}</span></span>`);
+      }
+    }
+    if (Array.isArray(record.spectatorBetOutcomes) && viewerId) {
+      const myBet = record.spectatorBetOutcomes.find((b) => b.playerId === viewerId);
+      if (myBet && myBet.won) {
+        badges.push(`<span class="auto-bonus-pill is-bet-ok"><span class="auto-bonus-ic" aria-hidden="true">${betSvg}</span><span>Wette richtig +1 Extra</span></span>`);
+      } else if (myBet && myBet.voidedByObjection) {
+        badges.push(`<span class="auto-bonus-pill is-objection-lost"><span class="auto-bonus-ic" aria-hidden="true">${betSvg}</span><span>Tipp aufgehoben (Einspruch!)</span></span>`);
+      }
     }
     if (badges.length === 0) {
       bar.innerHTML = "";
@@ -909,7 +953,7 @@
       const shouldPlayNow = !!(
         localAudioEnabled &&
         currentState &&
-        (currentState.phase === "TURN_ACTIVE" || currentState.phase === "TURN_REVEALED") &&
+        (currentState.phase === "TURN_ACTIVE" || currentState.phase === "TURN_OBJECTION" || currentState.phase === "TURN_REVEALED") &&
         a && a.status === "PLAYING" && a.previewUrl
       );
       if (shouldPlayNow) {
@@ -986,7 +1030,7 @@
       return;
     }
 
-    const activePhase = state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED";
+    const activePhase = state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED";
     const a = state.audio || null;
     if (!activePhase || !a || !a.previewUrl || a.status === "IDLE" || a.status === "LOADING" || a.status === "ERROR") {
       if (localAudioEl && !localAudioEl.paused) {
@@ -1179,8 +1223,6 @@
     if (board) board.classList.remove("dragging-active");
     const ghost = $("dragGhost");
     if (ghost) ghost.classList.add("hidden", "over-slot");
-    const badge = $("placementModeBadge");
-    if (badge) badge.classList.add("hidden");
     syncHeadlineDragReminder(false);
     clearDragHoverStyles();
   }
@@ -1194,6 +1236,7 @@
 
     cardEl.addEventListener("pointerdown", (e) => {
       if (!canCurrentUserPlace(currentState)) return;
+      if (e.target && e.target.closest("button, .sure-chip-btn")) return;
       e.preventDefault();
       dragActive = true;
       dragPointerId = e.pointerId;
@@ -1206,8 +1249,6 @@
       dragArmedLeftEdge = dragOriginSlot !== null;
       dragArmedRightEdge = dragOriginSlot !== null;
       $("confirmBar").classList.add("hidden");
-      const badge = $("placementModeBadge");
-      if (badge) badge.classList.remove("hidden");
       try { cardEl.setPointerCapture(e.pointerId); } catch (_) {}
 
       const board = $("timelineScroll");
@@ -1225,12 +1266,12 @@
 
       const rect = cardEl.getBoundingClientRect();
       if (isHlNow && activeHl) {
-        // Anchor compact headline ghost centered horizontally & slightly below finger so drop-zone year badge stays 100% clear
-        dragOffsetX = 78;
-        dragOffsetY = 20;
+        // Anchor compact 2-line headline ghost centered horizontally & slightly below finger so drop-zone year badge & neighbor years stay 100% visible
+        dragOffsetX = 72;
+        dragOffsetY = -10;
       } else {
-        dragOffsetX = e.clientX - rect.left;
-        dragOffsetY = e.clientY - rect.top;
+        dragOffsetX = Math.min(48, Math.max(24, e.clientX - rect.left));
+        dragOffsetY = Math.min(28, Math.max(-8, e.clientY - rect.top));
       }
 
       cardEl.classList.add("is-dragging");
@@ -1269,8 +1310,6 @@
 
       const board = $("timelineScroll");
       if (board) board.classList.remove("dragging-active");
-      const badge = $("placementModeBadge");
-      if (badge) badge.classList.add("hidden");
 
       cardEl.classList.remove("is-dragging", "drag-over-origin");
       ghost.classList.add("hidden");
@@ -1497,6 +1536,8 @@
       lastRenderedBoardKey = "";
       lastActiveTurnKey = "";
       lastRevealSignature = "";
+      lastReactionSvgKey = "";
+      lastSfxRevealKey = "";
       lastStatusBanner = "";
       forceEditProfile = false;
       autoJoinInFlight = false;
@@ -1515,6 +1556,8 @@
       lastRenderedBoardKey = "";
       lastActiveTurnKey = "";
       lastRevealSignature = "";
+      lastReactionSvgKey = "";
+      lastSfxRevealKey = "";
       lastStatusBanner = "";
       clearRevealGuardTimer();
       stopLocalPlayerAudio(true);
@@ -1558,7 +1601,26 @@
   function applyState(state) {
     currentState = state;
 
-    if (state.timer && state.timer.enabled && state.phase === "TURN_ACTIVE") {
+    if (state.phase === "TURN_OBJECTION" && state.objection) {
+      timerRunning = false;
+      timerTurnKey = "";
+      const now = performance.now();
+      const incomingRem = Math.max(0, state.objection.remainingMs || 0);
+      const nextTot = Math.max(1000, state.objection.totalMs || 5000);
+      const objKey = `${state.roundNumber || 0}_${state.activePlayerId || ""}_${state.objection.deadlineMs || 0}`;
+      const predictedRem = Math.max(0, objectionDeadlineLocalMs - now);
+      if (objKey !== objectionLastKey || Math.abs(incomingRem - predictedRem) > 700) {
+        objectionLastKey = objKey;
+        objectionTotalMs = nextTot;
+        objectionDeadlineLocalMs = now + incomingRem;
+        objectionLastSecs = null;
+      }
+      $("timerSection").classList.remove("hidden");
+      if ($("timerSeconds")) $("timerSeconds").classList.remove("hidden");
+    } else if (state.timer && state.timer.enabled && state.phase === "TURN_ACTIVE") {
+      objectionDeadlineLocalMs = 0;
+      objectionLastKey = "";
+      objectionLastSecs = null;
       const nextTurnKey = `${state.roundNumber || 0}_${state.activePlayerId || ""}_${state.gameMode || "CLASSIC"}`;
       const nextTotalMs = Math.max(1, state.timer.totalMs || 1);
       const nextRunning = !!state.timer.running;
@@ -1594,6 +1656,9 @@
       timerLastSecs = null;
       timerLastPhase = "";
       timerLastLabel = "";
+      objectionDeadlineLocalMs = 0;
+      objectionLastKey = "";
+      objectionLastSecs = null;
       $("timerSection").classList.add("hidden");
       if ($("timerSeconds")) $("timerSeconds").classList.add("hidden");
     }
@@ -1643,11 +1708,12 @@
 
     const showJoin = forceEditProfile || !me;
     const inLobby = !showJoin && state.phase === "LOBBY";
-    const inActivePlay = !showJoin && (state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED");
+    const inActivePlay = !showJoin && (state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED");
     const inGameOver = !showJoin && state.phase === "GAME_OVER";
 
     // Context-aware single-row Top-Bar
     document.body.classList.toggle("is-lobby-view", inLobby);
+    document.body.classList.toggle("is-game-view", inActivePlay);
     const topbar = $("appTopbar");
     if (topbar) {
       topbar.classList.toggle("is-game", inActivePlay);
@@ -1698,8 +1764,9 @@
         const wikiIconSlot = $("headlineSourceWikiIcon");
         const topicIconSlot = $("headlineSourceTopicIcon");
         const labelEl = $("headlineSourceLabel");
-        if (wikiIconSlot && icons && icons.SVG_WIKI_SOURCE) {
-          wikiIconSlot.innerHTML = icons.SVG_WIKI_SOURCE;
+        if (wikiIconSlot) {
+          wikiIconSlot.classList.add("hidden");
+          wikiIconSlot.innerHTML = "";
         }
         if (topicIconSlot && icons && typeof icons.getTopicSvg === "function") {
           topicIconSlot.innerHTML = icons.getTopicSvg(state.activeDeckCategory || state.activeDeckId || "WORLD");
@@ -1777,11 +1844,13 @@
       clearRevealAnimTimers();
       clearRevealGuardTimer();
       lastRevealSignature = "";
+      lastReactionSvgKey = "";
+      lastSfxRevealKey = "";
       lastActiveTurnKey = "";
       lastRenderedBoardKey = "";
       renderLobby(state, me, isHost, roomCode);
       $("revealOverlay").classList.add("hidden");
-    } else if (state.phase === "TURN_ACTIVE" || state.phase === "TURN_REVEALED") {
+    } else if (state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED") {
       renderGame(state, me);
       if (state.phase === "TURN_REVEALED" && (state.reveal || state.battleReveal)) {
         renderRevealOverlay(state, me);
@@ -1789,12 +1858,16 @@
         clearRevealAnimTimers();
         clearRevealGuardTimer();
         lastRevealSignature = "";
+        lastReactionSvgKey = "";
+        lastSfxRevealKey = "";
         $("revealOverlay").classList.add("hidden");
       }
     } else if (state.phase === "GAME_OVER") {
       clearRevealAnimTimers();
       clearRevealGuardTimer();
       lastRevealSignature = "";
+      lastReactionSvgKey = "";
+      lastSfxRevealKey = "";
       $("revealOverlay").classList.add("hidden");
       renderGameOver(state, me);
     }
@@ -2058,6 +2131,9 @@
       mySubmittedSlot: null,
       myElapsedMs: null
     };
+    const isObjectionPhase = !isBattle && state.phase === "TURN_OBJECTION" && !!state.objection;
+    const obj = isObjectionPhase ? state.objection : null;
+    const isObjectionClaiming = isObjectionPhase && !!obj.hasClaimed;
     const isActiveMe = isBattle ? true : state.activePlayerId === me.id;
     const isMyTurn = isBattle
       ? (state.phase === "TURN_ACTIVE" && !battle.mySubmitted)
@@ -2067,7 +2143,7 @@
       : null;
     const canPlaceSlots = isBattle
       ? (state.phase === "TURN_ACTIVE")
-      : (isActiveMe && state.phase === "TURN_ACTIVE");
+      : ((isActiveMe && state.phase === "TURN_ACTIVE") || isObjectionClaiming);
     const activePlayer = state.players.find((p) => p.id === state.activePlayerId) || me;
 
     // Reset local selection automatically whenever a new turn or battle round starts
@@ -2080,6 +2156,10 @@
       lastSpecHoveredSlot = null;
       spectatorMode = "active";
     }
+    if (isObjectionClaiming && spectatorMode !== "mine") {
+      spectatorMode = "mine";
+      selectedSlot = null;
+    }
 
     // Clear stale tap selection if it now points to the locked card's own slot
     if (lockedBattleSlot !== null && selectedSlot === lockedBattleSlot) {
@@ -2088,21 +2168,37 @@
 
     // Compact Single-Row Topbar Turn Chip
     const chip = $("headerTurnChip");
-    chip.classList.toggle("my-turn", isMyTurn);
+    chip.classList.toggle("my-turn", isMyTurn || isObjectionClaiming);
+    chip.classList.toggle("is-battle", isBattle);
+    chip.classList.toggle("is-battle-locked", isBattle && !!battle.mySubmitted);
     const av = $("turnAvatar");
     const battlePill = $("battleProgressPill");
+    const turnTextEl = $("turnChipText");
     if (isBattle) {
-      av.style.background = "#6E1B8E";
-      av.innerHTML = svgIcon("icon-battle", 14);
-      $("turnChipText").textContent = battle.mySubmitted ? "Eingeloggt" : "Battle";
+      if (battle.mySubmitted) {
+        av.style.background = "#10B981";
+        av.innerHTML = svgIcon("icon-check", 13);
+        turnTextEl.innerHTML = '<span class="turn-label-wide">Eingeloggt</span><span class="turn-label-compact">✓ Fix</span>';
+      } else {
+        av.style.background = "#6E1B8E";
+        av.innerHTML = svgIcon("icon-battle", 14);
+        turnTextEl.innerHTML = '<span class="turn-label-wide">Battle</span><span class="turn-label-compact">Battle</span>';
+      }
       $("turnRoundPill").textContent = `R${state.roundNumber}`;
       battlePill.classList.toggle("hidden", state.phase !== "TURN_ACTIVE");
       battlePill.textContent = `${battle.submittedCount}/${battle.totalPlayers}`;
       $("finalRoundBadge").classList.add("hidden");
+    } else if (isObjectionPhase) {
+      av.style.background = "#6E1B8E";
+      av.innerHTML = svgIcon("icon-objection", 14);
+      turnTextEl.textContent = "Einspruch!";
+      $("turnRoundPill").textContent = `R${state.roundNumber}`;
+      battlePill.classList.add("hidden");
+      $("finalRoundBadge").classList.toggle("hidden", !state.isFinalRound);
     } else {
       av.style.background = activePlayer.avatarColor;
       av.textContent = activePlayer.avatarEmoji;
-      $("turnChipText").textContent = isActiveMe ? "Du bist dran" : activePlayer.name;
+      turnTextEl.textContent = isActiveMe ? "Du bist dran" : activePlayer.name;
       $("turnRoundPill").textContent = `R${state.roundNumber}`;
       battlePill.classList.add("hidden");
       $("finalRoundBadge").classList.toggle("hidden", !state.isFinalRound);
@@ -2181,11 +2277,16 @@
       }
     }
 
-    // Read-only Headline Banner for Classic spectators, locked-in Battle players, AND active drag reminder!
+    const showBattleLocked = isBattle && state.phase === "TURN_ACTIVE" && !!battle.mySubmitted;
+
+    // Read-only Headline Banner for Classic spectators, TURN_OBJECTION & active drag reminder
     const specHlBanner = $("headlineSpectatorBanner");
     if (specHlBanner) {
       const showDragReminder = isHeadline && state.phase === "TURN_ACTIVE" && dragActive;
-      const showSpecHlBanner = isHeadline && state.phase === "TURN_ACTIVE" && (!isMyTurn || dragActive);
+      const showSpecHlBanner = isHeadline && (
+        (state.phase === "TURN_ACTIVE" && ((!isMyTurn && !showBattleLocked) || dragActive)) ||
+        isObjectionPhase
+      );
       specHlBanner.classList.toggle("is-drag-reminder", showDragReminder);
       specHlBanner.classList.toggle("hidden", !showSpecHlBanner);
       if (showSpecHlBanner) {
@@ -2203,17 +2304,21 @@
 
     // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
     $("mysteryDeckZone").classList.toggle("hidden", !isMyTurn || dragActive);
-    // Sicher!-Konfidenz-Chip Pill (Musik & Headlines, Klassisch & Battle, hidden when disabled or locked)
+    const hlPortraitHint = $("headlinePortraitHint");
+    if (hlPortraitHint) {
+      hlPortraitHint.classList.toggle("hidden", !isHeadline);
+    }
+    // Sicher!-Toggle Pill (unified Extra currency: requires >= 1 Extra; +1 Extra win / −1 Extra miss)
     const btnSureChip = $("btnSureChip");
     if (btnSureChip) {
       const bonusMechanicsOn = !(state.settings && state.settings.enableBonusMechanics === false);
       const showSure = bonusMechanicsOn && isMyTurn && state.phase === "TURN_ACTIVE";
       btnSureChip.classList.toggle("hidden", !showSure);
       if (showSure) {
-        const chipsLeft = typeof me.sureChipsRemaining === "number" ? me.sureChipsRemaining : 2;
-        const isSureActive = isBattle ? !!battle.mySureActive : !!me.sureActive;
+        const myExtra = typeof me.extraPoints === "number" ? me.extraPoints : (me.bonusPoints || 0);
+        const isSureActive = isBattle ? !!battle.mySureActive : !!(me.isSureActive || me.sureActive);
         const isLockedOut = isBattle && !!battle.mySubmitted;
-        const isEmpty = chipsLeft <= 0 && !isSureActive;
+        const isEmpty = myExtra < 1 && !isSureActive;
         btnSureChip.classList.toggle("is-active", isSureActive);
         btnSureChip.classList.toggle("is-empty", isEmpty);
         btnSureChip.disabled = isEmpty || isLockedOut;
@@ -2227,18 +2332,21 @@
         }
         const sureLabel = $("sureChipLabel");
         if (sureLabel) {
-          sureLabel.textContent = isSureActive
-            ? "Sicher! aktiv (+1)"
-            : (isEmpty ? "Sicher! · 0" : `Sicher! · ${chipsLeft}`);
+          if (isSureActive) {
+            sureLabel.innerHTML = '<span class="sure-label-wide">Sicher! (+1 / −1)</span><span class="sure-label-compact">Sicher! aktiv</span>';
+          } else if (isEmpty) {
+            sureLabel.textContent = "Sicher! · ab 1 Extra";
+          } else {
+            sureLabel.textContent = "Sicher! (1 Extra)";
+          }
         }
-        btnSureChip.setAttribute(
-          "aria-label",
-          isSureActive
-            ? "Sicher!-Chip aktiv: plus 1 Extrapunkt bei Treffer, antippen zum Deaktivieren"
-            : (isEmpty
-              ? "Keine Sicher!-Chips mehr verfügbar"
-              : `Sicher!-Chip aktivieren, noch ${chipsLeft} verfügbar`)
-        );
+        const sureTip = isSureActive
+          ? "Sicher! aktiv (1 Extra Einsatz): +1 Extra bei Treffer, −1 Extra bei Fehler – antippen zum Deaktivieren"
+          : (isEmpty
+            ? "Verdiene erst 1 Extra-Punkt, um Sicher! zu setzen"
+            : "Sicher! setzen (1 Extra Einsatz): +1 Extra bei Treffer, −1 Extra bei Fehler");
+        btnSureChip.title = sureTip;
+        btnSureChip.setAttribute("aria-label", sureTip);
       }
     }
     // Single drag hint: hidden in Headline mode (action pill sits inside card) and auto-hides after first placement in Music mode
@@ -2246,19 +2354,128 @@
     if (dragTip) {
       dragTip.classList.toggle("hidden", isHeadline || hasPlacedFirstCardInSession);
     }
-    $("placementModeBadge").classList.toggle("hidden", !(isMyTurn && dragActive));
 
-    // Battle Locked Waiting Banner (shown after player submits in Battle mode until reveal)
-    const showBattleLocked = isBattle && state.phase === "TURN_ACTIVE" && !!battle.mySubmitted;
-    $("battleLockedBanner").classList.toggle("hidden", !showBattleLocked);
-    if (showBattleLocked) {
-      const timeStr = typeof battle.myElapsedMs === "number" ? ` (${formatSecondsDe(battle.myElapsedMs)})` : "";
-      $("battleLockedText").textContent = `Eingeloggt${timeStr} · Ziehe die ?-Karte zum Verschieben · Warte auf Mitspieler…`;
-      $("battleLockedCounter").textContent = `${battle.submittedCount} / ${battle.totalPlayers}`;
+    // Battle Locked Compact Single-Row Waiting Banner (Headline/Music cue + Green Status Chip)
+    const lockedBannerEl = $("battleLockedBanner");
+    if (lockedBannerEl) {
+      lockedBannerEl.classList.toggle("hidden", !showBattleLocked);
+      lockedBannerEl.classList.toggle("is-headline-locked", showBattleLocked && isHeadline);
+      if (showBattleLocked) {
+        const icons = pressIcons();
+        const lockedIconEl = $("battleLockedIcon");
+        if (lockedIconEl) {
+          lockedIconEl.innerHTML = isHeadline
+            ? ((icons && typeof icons.getTopicSvg === "function")
+              ? icons.getTopicSvg(state.activeDeckCategory || state.activeDeckId || "WORLD")
+              : svgIcon("icon-summary", 18))
+            : svgIcon("icon-music", 18);
+        }
+        const lockedHlEl = $("battleLockedHeadline");
+        if (lockedHlEl) {
+          lockedHlEl.textContent = isHeadline ? activeHlText : "";
+          lockedHlEl.classList.toggle("hidden", !isHeadline);
+        }
+        const lockedTextEl = $("battleLockedText");
+        if (lockedTextEl) {
+          lockedTextEl.textContent = isHeadline
+            ? "Warte auf Mitspieler…"
+            : "Eingeloggt · Warte auf Mitspieler…";
+          lockedTextEl.classList.toggle("hidden", isHeadline);
+        }
+        const timePart = typeof battle.myElapsedMs === "number" ? `${formatSecondsDe(battle.myElapsedMs)} · ` : "";
+        const chipTextEl = $("battleLockedChipText");
+        if (chipTextEl) {
+          chipTextEl.textContent = `${timePart}${battle.submittedCount}/${battle.totalPlayers}`;
+        }
+        const counterEl = $("battleLockedCounter");
+        if (counterEl) {
+          counterEl.textContent = `${battle.submittedCount} / ${battle.totalPlayers}`;
+        }
+      }
     }
 
-    // Spectator Switcher (Classic mode only, when another player is taking their turn)
-    const showSpectatorSwitch = !isBattle && !isActiveMe;
+    // Spectator Bet Compact Dock (Classic TURN_ACTIVE, non-active players -> +1 Extra on hit)
+    const betBar = $("spectatorBetBar");
+    if (betBar) {
+      const betInfo = state.spectatorBet || null;
+      const showBetBar = !isBattle && !isActiveMe && state.phase === "TURN_ACTIVE" && !!(betInfo && betInfo.enabled);
+      betBar.classList.toggle("hidden", !showBetBar);
+      if (showBetBar) {
+        const myPick = betInfo.myPick || null;
+        const btnHit = $("btnBetHit");
+        const btnMiss = $("btnBetMiss");
+        if (btnHit) {
+          btnHit.classList.toggle("is-selected", myPick === "HIT");
+          btnHit.setAttribute("aria-pressed", myPick === "HIT" ? "true" : "false");
+        }
+        if (btnMiss) {
+          btnMiss.classList.toggle("is-selected", myPick === "MISS");
+          btnMiss.setAttribute("aria-pressed", myPick === "MISS" ? "true" : "false");
+        }
+      }
+    }
+
+    // Einspruch! Bar (Classic TURN_OBJECTION: 1 Extra stake to steal card)
+    const objBar = $("objectionBar");
+    if (objBar) {
+      objBar.classList.toggle("hidden", !isObjectionPhase);
+      if (isObjectionPhase && obj) {
+        const secs = Math.max(0, Math.ceil((objectionDeadlineLocalMs > 0 ? (objectionDeadlineLocalMs - performance.now()) : (obj.remainingMs || 0)) / 1000));
+        const titleEl = $("objectionBarTitle");
+        const subEl = $("objectionBarSub");
+        const badgeEl = $("objectionCountdownBadge");
+        const btnStart = $("btnObjectionStart");
+        const btnPass = $("btnObjectionPass");
+        const btnCancel = $("btnObjectionCancel");
+
+        if (badgeEl) badgeEl.textContent = `${secs} s`;
+        objBar.classList.toggle("is-eligible", !!obj.canObject && !obj.hasClaimed);
+        objBar.classList.toggle("is-claiming", !!obj.hasClaimed);
+        objBar.classList.toggle("is-locked", !!obj.hasObjected);
+        objBar.classList.toggle("is-calm", !obj.canObject && !obj.hasClaimed && !obj.hasObjected);
+
+        if (obj.hasClaimed) {
+          if (titleEl) titleEl.textContent = "Wähle die richtige Lücke auf deiner Zeitachse!";
+          if (subEl) {
+            subEl.textContent = "Einsatz: 1 Extra · Bei Treffer gehört die Karte dir.";
+            subEl.classList.remove("hidden");
+          }
+          if (btnStart) btnStart.classList.add("hidden");
+          if (btnPass) btnPass.classList.add("hidden");
+          if (btnCancel) btnCancel.classList.remove("hidden");
+        } else if (obj.canObject) {
+          if (titleEl) titleEl.textContent = `${activePlayer.name} hat gelegt – falsch platziert?`;
+          if (subEl) {
+            subEl.textContent = "Setze 1 Extra, um die Karte zu klauen.";
+            subEl.classList.remove("hidden");
+          }
+          if (btnStart) btnStart.classList.remove("hidden");
+          if (btnPass) btnPass.classList.remove("hidden");
+          if (btnCancel) btnCancel.classList.add("hidden");
+        } else if (obj.hasObjected) {
+          if (titleEl) titleEl.textContent = "Einspruch eingeloggt (1 Extra)";
+          if (subEl) {
+            subEl.textContent = "Warte auf Auflösung…";
+            subEl.classList.remove("hidden");
+          }
+          if (btnStart) btnStart.classList.add("hidden");
+          if (btnPass) btnPass.classList.add("hidden");
+          if (btnCancel) btnCancel.classList.add("hidden");
+        } else {
+          if (titleEl) titleEl.textContent = `Einspruch-Fenster läuft… (${secs} s)`;
+          if (subEl) {
+            subEl.textContent = "";
+            subEl.classList.add("hidden");
+          }
+          if (btnStart) btnStart.classList.add("hidden");
+          if (btnPass) btnPass.classList.add("hidden");
+          if (btnCancel) btnCancel.classList.add("hidden");
+        }
+      }
+    }
+
+    // Spectator Switcher (Classic mode only, when another player is taking their turn and not claiming Einspruch)
+    const showSpectatorSwitch = !isBattle && !isActiveMe && !isObjectionClaiming;
     $("spectatorSwitch").classList.toggle("hidden", !showSpectatorSwitch);
     if (showSpectatorSwitch) {
       const btnActive = $("btnViewActive");
@@ -2271,16 +2488,17 @@
       btnMine.setAttribute("aria-selected", spectatorMode === "mine" ? "true" : "false");
     }
 
-    const isSpectatingActive = !isBattle && !isActiveMe && spectatorMode === "active";
+    const isSpectatingActive = !isBattle && !isActiveMe && !isObjectionClaiming && spectatorMode === "active";
     const viewedPlayer = isSpectatingActive ? activePlayer : me;
     const showLiveSpecSlots = isSpectatingActive && state.phase === "TURN_ACTIVE";
 
-    $("boardTitle").textContent = isSpectatingActive
-      ? `Live: ${activePlayer.name}s Karten`
-      : "Deine Karten vor dir";
+    $("boardTitle").textContent = isObjectionClaiming
+      ? "Einspruch: Wähle deine Lücke"
+      : (isSpectatingActive ? `Live: ${activePlayer.name}s Karten` : "Deine Karten vor dir");
+    const viewedExtra = typeof viewedPlayer.extraPoints === "number" ? viewedPlayer.extraPoints : (viewedPlayer.bonusPoints || 0);
     $("myStatsLine").innerHTML = `
       <span>${viewedPlayer.cardCount} / ${state.settings.targetCards} Karten</span>
-      <span class="stats-extra-pill">${svgIcon("icon-star", 14)}<span>${viewedPlayer.bonusPoints} Extra</span></span>
+      <span class="stats-extra-pill">${svgIcon("icon-star", 14)}<span>${viewedExtra} Extra</span></span>
     `;
 
     // Rebuild timeline ONLY when cards, mode, locked Battle position/time, or viewed player actually change!
@@ -2288,7 +2506,7 @@
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
     const lockedSig = lockedBattleSlot !== null ? `${lockedBattleSlot}@${battle.myElapsedMs}` : "none";
     const mysterySig = (isHeadline && state.mysteryCard && state.mysteryCard.id) ? state.mysteryCard.id : "music";
-    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
+    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${isObjectionClaiming ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
     if (!dragActive && (boardKey !== lastRenderedBoardKey || $("timelineScroll").children.length === 0)) {
       lastRenderedBoardKey = boardKey;
       renderPersonalTimeline(
@@ -2314,13 +2532,15 @@
     $("confirmBar").classList.toggle("hidden", !showConfirm);
     if (showConfirm) {
       const selTimeline = me.timeline || [];
-      const selIsNeedle = bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
+      const selIsNeedle = !isObjectionClaiming && bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
       $("confirmSlotLabel").textContent = selIsNeedle
         ? `${describeSlot(selTimeline, selectedSlot)} · Nadelöhr +1`
         : describeSlot(selTimeline, selectedSlot);
-      $("btnLockPlacement").textContent = isBattle
-        ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-        : "Karte hier umdrehen";
+      $("btnLockPlacement").textContent = isObjectionClaiming
+        ? "Einspruch hier einloggen (1 Extra)"
+        : (isBattle
+          ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
+          : "Karte hier umdrehen");
     }
   }
 
@@ -2402,14 +2622,17 @@
         container.querySelectorAll(".slot-btn").forEach((s) => {
           s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
         });
+        const isObjClaimNow = currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && currentState.objection.hasClaimed;
         $("confirmBar").classList.remove("hidden");
-        $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
+        $("confirmSlotLabel").textContent = (!isObjClaimNow && isNeedle) ? `${slotDesc} · Nadelöhr +1` : slotDesc;
         const isBattleNow = currentState && currentState.gameMode === "BATTLE";
         const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
-        $("btnLockPlacement").textContent = isBattleNow
-          ? (isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-          : "Karte hier umdrehen";
-        sendSlotPreviewIfClassic(slotIdx);
+        $("btnLockPlacement").textContent = isObjClaimNow
+          ? "Einspruch hier einloggen (1 Extra)"
+          : (isBattleNow
+            ? (isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
+            : "Karte hier umdrehen");
+        if (!isObjClaimNow) sendSlotPreviewIfClassic(slotIdx);
       };
       container.appendChild(btn);
     };
@@ -2682,13 +2905,17 @@
   function updateRevealNextButtonGuard() {
     const nextBtn = $("btnNextTurn");
     if (!nextBtn) return;
-    const locked = performance.now() < revealUnlockAtMs;
+    const locked = REVEAL_DISMISS_GUARD_MS > 0 && performance.now() < revealUnlockAtMs;
     nextBtn.disabled = locked;
     nextBtn.classList.toggle("is-guard-locked", locked);
   }
 
   function startRevealGuardTimer() {
     clearRevealGuardTimer();
+    if (REVEAL_DISMISS_GUARD_MS <= 0) {
+      updateRevealNextButtonGuard();
+      return;
+    }
     revealUnlockAtMs = performance.now() + REVEAL_DISMISS_GUARD_MS;
     updateRevealNextButtonGuard();
     revealGuardTimer = setTimeout(() => {
@@ -2696,6 +2923,143 @@
       revealUnlockAtMs = 0;
       updateRevealNextButtonGuard();
     }, REVEAL_DISMISS_GUARD_MS + 20);
+  }
+
+  function formatIntervalClient(leftYear, rightYear, timedOut = false) {
+    if (timedOut) return "Zeit abgelaufen";
+    const hasLeft = leftYear != null && Number.isFinite(Number(leftYear));
+    const hasRight = rightYear != null && Number.isFinite(Number(rightYear));
+    if (hasLeft && hasRight) return `${Number(leftYear)} – ${Number(rightYear)}`;
+    if (!hasLeft && hasRight) return `Vor ${Number(rightYear)}`;
+    if (hasLeft && !hasRight) return `Nach ${Number(leftYear)}`;
+    return "Zeit abgelaufen";
+  }
+
+  function renderReactionHeader(reaction, revSig, fallbackTitle, outcomeSubText) {
+    const titleEl = $("revealStatusTitle");
+    const subEl = $("revealOutcomeSub");
+    const iconEl = $("revealReactionIcon");
+    const comment = (reaction && reaction.comment) ? reaction.comment : fallbackTitle;
+    if (titleEl) titleEl.textContent = comment;
+
+    if (subEl) {
+      const cleanSub = String(outcomeSubText || "").trim();
+      if (cleanSub && cleanSub !== comment) {
+        subEl.textContent = cleanSub;
+        subEl.classList.remove("hidden");
+      } else {
+        subEl.textContent = "";
+        subEl.classList.add("hidden");
+      }
+    }
+
+    if (iconEl) {
+      const icons = pressIcons();
+      const svgKey = reaction ? (reaction.svgId || reaction.type || "") : "";
+      const svgMarkup = (icons && typeof icons.getReactionSvg === "function" && svgKey)
+        ? icons.getReactionSvg(svgKey)
+        : "";
+      if (svgMarkup) {
+        const mountKey = `${revSig}|${svgKey}`;
+        if (mountKey !== lastReactionSvgKey) {
+          lastReactionSvgKey = mountKey;
+          iconEl.innerHTML = svgMarkup;
+        }
+        iconEl.classList.remove("hidden");
+      } else {
+        lastReactionSvgKey = "";
+        iconEl.innerHTML = "";
+        iconEl.classList.add("hidden");
+      }
+    }
+
+    if (reaction && reaction.type) {
+      const sfxKey = `${revSig}|${reaction.type}`;
+      if (sfxKey !== lastSfxRevealKey) {
+        lastSfxRevealKey = sfxKey;
+        if (window.TuneLineRevealSfx && typeof window.TuneLineRevealSfx.play === "function") {
+          window.TuneLineRevealSfx.play(reaction.type);
+        }
+      }
+    }
+  }
+
+  function renderPlacementStrip(pc, opts = {}) {
+    const strip = $("revealPlacementStrip");
+    if (!strip) return;
+    if (!pc || typeof pc !== "object") {
+      strip.innerHTML = "";
+      strip.classList.add("hidden");
+      return;
+    }
+
+    const correctRange = formatIntervalClient(pc.correctLeftYear, pc.correctRightYear, false);
+    const leftPillHtml = pc.leftNeighborYear != null
+      ? `<span class="pl-pill is-neighbor">${escapeHtml(String(pc.leftNeighborYear))}</span>`
+      : `<span class="pl-pill is-edge">◀ Anfang</span>`;
+    const rightPillHtml = pc.rightNeighborYear != null
+      ? `<span class="pl-pill is-neighbor">${escapeHtml(String(pc.rightNeighborYear))}</span>`
+      : `<span class="pl-pill is-edge">Ende ▶</span>`;
+
+    let mainRowHtml = "";
+    let deltaRowHtml = "";
+
+    if (pc.chosenSlotIndex == null) {
+      mainRowHtml = `
+        <div class="pl-row is-timeout">
+          <span class="pl-pill is-timeout">Zeit abgelaufen</span>
+          <span class="pl-sep" aria-hidden="true">·</span>
+          <span class="pl-correct-inline">richtig: <strong>${escapeHtml(correctRange)}</strong></span>
+        </div>`;
+    } else if (pc.isCorrect) {
+      const isNeedle = pc.slotGapWidth != null && pc.slotGapWidth <= 2;
+      mainRowHtml = `
+        <div class="pl-row is-hit">
+          ${leftPillHtml}
+          <span class="pl-connector" aria-hidden="true"></span>
+          <span class="pl-pill is-hit${isNeedle ? " is-needle" : ""}">✓ ${escapeHtml(String(pc.actualYear))}</span>
+          <span class="pl-connector" aria-hidden="true"></span>
+          ${rightPillHtml}
+        </div>`;
+    } else {
+      const delta = Number(pc.yearDelta) || 0;
+      const absDelta = Math.abs(delta);
+      const isEarlier = delta < 0;
+      const actualPillHtml = isEarlier
+        ? `<span class="pl-pill is-actual-miss">← ${escapeHtml(String(pc.actualYear))}</span>`
+        : `<span class="pl-pill is-actual-miss">${escapeHtml(String(pc.actualYear))} →</span>`;
+      const chosenSlotHtml = `
+        <span class="pl-slot-group">
+          ${leftPillHtml}
+          <span class="pl-miss-slot" aria-label="Falsche Lücke">✕</span>
+          ${rightPillHtml}
+        </span>`;
+      mainRowHtml = isEarlier
+        ? `<div class="pl-row is-miss">${actualPillHtml}<span class="pl-sep" aria-hidden="true">·</span>${chosenSlotHtml}</div>`
+        : `<div class="pl-row is-miss">${chosenSlotHtml}<span class="pl-sep" aria-hidden="true">·</span>${actualPillHtml}</div>`;
+      if (absDelta > 0) {
+        const dirText = isEarlier ? "früher" : "später";
+        deltaRowHtml = `<div class="pl-delta-sub">${absDelta} J. ${dirText} · richtig: <strong>${escapeHtml(correctRange)}</strong></div>`;
+      }
+    }
+
+    let objectionRowHtml = "";
+    const challengers = Array.isArray(opts.challengers) ? opts.challengers : [];
+    if (challengers.length > 0) {
+      const chips = challengers.map((ch) => {
+        const cPc = ch.placementContext || null;
+        const cRange = cPc
+          ? formatIntervalClient(cPc.leftNeighborYear, cPc.rightNeighborYear, cPc.chosenSlotIndex == null)
+          : "";
+        const mark = ch.correctSlot ? "✓" : "✕";
+        const cls = ch.correctSlot ? "is-ok" : "is-fail";
+        return `<span class="pl-obj-chip ${cls}">Einspruch ${escapeHtml(ch.playerName)}: ${escapeHtml(cRange)} ${mark}</span>`;
+      }).join("");
+      objectionRowHtml = `<div class="pl-objection-row">${chips}</div>`;
+    }
+
+    strip.innerHTML = mainRowHtml + deltaRowHtml + objectionRowHtml;
+    strip.classList.remove("hidden");
   }
 
   function renderRevealNextUpAndMode(state, me, canAdvance) {
@@ -2710,8 +3074,9 @@
         banner.className = "next-up-status";
         banner.innerHTML = `${svgIcon("icon-trophy", 16)}<span>Danach: Siegerehrung!</span>`;
       } else if (nextUp.nextGameMode === "BATTLE") {
-        banner.className = "next-up-status";
-        banner.innerHTML = `${svgIcon("icon-battle", 16)}<span>Nächste Runde: Alle gleichzeitig (Battle)</span>`;
+        // CTA button already reads "Nächste Runde (Battle) →"; omit redundant line above button
+        banner.className = "next-up-status hidden";
+        banner.innerHTML = "";
       } else if (nextUp.playerId && nextUp.playerId === me.id) {
         banner.className = "next-up-status is-me-next";
         banner.innerHTML = `${svgIcon("icon-bolt", 16)}<span>Du bist als Nächstes dran!</span>`;
@@ -2758,6 +3123,8 @@
       overlay.classList.remove("hidden");
 
       const badge = $("revealResultBadge");
+      let fallbackTitle = "";
+      let outcomeSub = "";
       if (myCorrect) {
         badge.className = "reveal-badge ok";
         if (myOutcome && myOutcome.bonusPointsEarned > 0) {
@@ -2766,16 +3133,23 @@
         } else {
           badge.textContent = "RICHTIG EINGEREIHT!";
         }
-        $("revealStatusTitle").textContent = "Du behältst die Karte!";
+        fallbackTitle = "Du behältst die Karte!";
+        outcomeSub = "Du behältst die Karte";
       } else if (myTimedOut) {
         badge.className = "reveal-badge fail";
         badge.textContent = "ZEIT ABGELAUFEN!";
-        $("revealStatusTitle").textContent = "Nicht rechtzeitig eingeloggt";
+        fallbackTitle = "Nicht rechtzeitig eingeloggt";
+        outcomeSub = "Nicht rechtzeitig eingeloggt";
       } else {
         badge.className = "reveal-badge fail";
         badge.textContent = "KNAPP DANEBEN!";
-        $("revealStatusTitle").textContent = "Karte leider verfehlt";
+        fallbackTitle = "Karte leider verfehlt";
+        outcomeSub = "Karte leider verfehlt";
       }
+
+      const battleRevSig = `BATTLE_${state.roundNumber}_${song.id}`;
+      renderReactionHeader(br.reaction || null, battleRevSig, fallbackTitle, outcomeSub);
+      renderPlacementStrip(myOutcome ? myOutcome.placementContext : null, {});
 
       const songIsHl = song && String(song.contentType || "").toUpperCase() === "HEADLINES";
       syncRevealCardBack(!!songIsHl, false);
@@ -2791,7 +3165,12 @@
       $("revealArtist").textContent = songIsHl ? "" : song.artist;
       $("revealArtist").classList.toggle("hidden", !!songIsHl);
       updateRevealWikiAndMeta(song, !!songIsHl);
-      renderAutoBonusBar(myOutcome);
+      const revObjBanner = $("revealObjectionBanner");
+      if (revObjBanner) {
+        revObjBanner.innerHTML = "";
+        revObjBanner.classList.add("hidden");
+      }
+      renderAutoBonusBar(myOutcome, me.id);
 
       $("discardedYear").textContent = String(song.year);
       $("discardedTitle").textContent = revealText;
@@ -2799,7 +3178,7 @@
       $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
       $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
-      triggerRevealFlipAnimation(song, myCorrect, myTimedOut, `BATTLE_${state.roundNumber}_${song.id}`, true);
+      triggerRevealFlipAnimation(song, myCorrect, myTimedOut, battleRevSig, true);
 
       $("classicBonusBox").classList.add("hidden");
       $("battleOutcomesBox").classList.remove("hidden");
@@ -2815,19 +3194,34 @@
           miniBadges.push(`<span class="battle-mini-badge is-needle" title="Nadelöhr +1">${svgIcon("icon-needle", 13)}</span>`);
         }
         if (o.sureBonusAwarded) {
-          miniBadges.push(`<span class="battle-mini-badge is-sure-ok" title="Sicher! +1">${svgIcon("icon-sure-chip", 13)}</span>`);
-        } else if (o.sureChipConsumed) {
-          miniBadges.push(`<span class="battle-mini-badge is-sure-lost" title="Sicher!-Chip verbraucht">${svgIcon("icon-sure-chip", 12)}</span>`);
+          miniBadges.push(`<span class="battle-mini-badge is-sure-ok" title="Sicher! +1 Extra">${svgIcon("icon-sure-chip", 13)}</span>`);
+        } else if (o.surePenaltyApplied) {
+          miniBadges.push(`<span class="battle-mini-badge is-sure-lost" title="Sicher! −1 Extra">${svgIcon("icon-sure-chip", 12)}</span>`);
         }
-        const bonusHtml = o.bonusPointsEarned > 0
-          ? `<span class="battle-speed-pill">+${o.bonusPointsEarned} ${svgIcon("icon-star", 12)}</span>`
-          : "";
+        let bonusHtml = "";
+        if (o.bonusPointsEarned > 0) {
+          bonusHtml = `<span class="battle-speed-pill">+${o.bonusPointsEarned} ${svgIcon("icon-star", 12)}</span>`;
+        } else if (o.surePenaltyApplied) {
+          bonusHtml = `<span class="battle-speed-pill is-neg">−1 ${svgIcon("icon-star", 12)}</span>`;
+        }
+        const oPc = o.placementContext || null;
+        let intervalHtml = "";
+        if (oPc) {
+          const rangeLabel = formatIntervalClient(oPc.leftNeighborYear, oPc.rightNeighborYear, oPc.chosenSlotIndex == null);
+          let deltaSpan = "";
+          if (!o.correctPlacement && oPc.yearDelta != null && oPc.yearDelta !== 0) {
+            const sign = oPc.yearDelta > 0 ? "+" : "−";
+            deltaSpan = `<span class="battle-delta-pill">${sign}${Math.abs(oPc.yearDelta)} J.</span>`;
+          }
+          intervalHtml = `<span class="battle-interval-wrap"><span class="battle-interval-pill">${escapeHtml(rangeLabel)}</span>${deltaSpan}</span>`;
+        }
         row.innerHTML = `
           <div class="battle-outcome-left">
             <span class="battle-outcome-mark">${svgIcon(o.correctPlacement ? "icon-check" : "icon-cross", 13)}</span>
             <span class="battle-outcome-name">${escapeHtml(o.playerName)}${o.playerId === me.id ? " (Du)" : ""}</span>
           </div>
           <div class="battle-outcome-right">
+            ${intervalHtml}
             ${miniBadges.join("")}
             <span class="battle-time-pill">${escapeHtml(formatSecondsDe(o.elapsedMs))}</span>
             ${bonusHtml}
@@ -2851,19 +3245,49 @@
     $("classicBonusBox").classList.toggle("hidden", yearOnlyBonus);
     $("battleOutcomesBox").classList.add("hidden");
 
+    const wasStolen = !!(rev.stolenByPlayerId && rev.stolenByPlayerName);
     const badge = $("revealResultBadge");
+    let classicFallbackTitle = "";
+    let classicOutcomeSub = "";
     if (rev.correctPlacement) {
       badge.className = "reveal-badge ok";
       badge.textContent = "RICHTIG EINGEREIHT!";
-      $("revealStatusTitle").textContent = `${rev.playerName} behält die Karte!`;
+      classicFallbackTitle = `${rev.playerName} behält die Karte!`;
+      classicOutcomeSub = `${rev.playerName} behält die Karte`;
+    } else if (wasStolen) {
+      badge.className = "reveal-badge stolen";
+      badge.textContent = "EINSPRUCH ERFOLGREICH!";
+      classicFallbackTitle = `${rev.stolenByPlayerName} übernimmt die Karte!`;
+      classicOutcomeSub = `${rev.stolenByPlayerName} übernimmt die Karte`;
     } else if (rev.timedOut) {
       badge.className = "reveal-badge fail";
       badge.textContent = "ZEIT ABGELAUFEN!";
-      $("revealStatusTitle").textContent = `${rev.playerName} hat nicht rechtzeitig gelegt`;
+      classicFallbackTitle = `${rev.playerName} hat nicht rechtzeitig gelegt`;
+      classicOutcomeSub = `${rev.playerName} hat nicht rechtzeitig gelegt`;
     } else {
       badge.className = "reveal-badge fail";
       badge.textContent = "KNAPP DANEBEN!";
-      $("revealStatusTitle").textContent = `${rev.playerName} legt die Karte wieder ab`;
+      classicFallbackTitle = `${rev.playerName} legt die Karte wieder ab`;
+      classicOutcomeSub = `${rev.playerName} legt die Karte ab`;
+    }
+
+    const classicRevSig = `CLASSIC_${rev.song.id}_${rev.playerId}`;
+    renderReactionHeader(rev.reaction || null, classicRevSig, classicFallbackTitle, classicOutcomeSub);
+    renderPlacementStrip(rev.placementContext || null, {
+      challengers: rev.objectionOutcome ? rev.objectionOutcome.challengers : []
+    });
+
+    const revObjBanner = $("revealObjectionBanner");
+    if (revObjBanner) {
+      if (wasStolen) {
+        const iconsObj = pressIcons();
+        const objSvg = (iconsObj && iconsObj.SVG_OBJECTION) ? iconsObj.SVG_OBJECTION : svgIcon("icon-objection", 16);
+        revObjBanner.innerHTML = `<span class="reveal-obj-ic" aria-hidden="true">${objSvg}</span><span><strong>${escapeHtml(rev.stolenByPlayerName)}</strong> klaut die Karte! (−1 Extra)</span>`;
+        revObjBanner.classList.remove("hidden");
+      } else {
+        revObjBanner.innerHTML = "";
+        revObjBanner.classList.add("hidden");
+      }
     }
 
     syncRevealCardBack(!!songIsHl, false);
@@ -2872,7 +3296,7 @@
     frontFace.style.background = `linear-gradient(150deg, ${rev.song.eraHex}, ${shadeHex(rev.song.eraHex, -24)})`;
 
     $("revealEraTag").textContent = rev.song.eraLabel;
-    $("revealCornerIcon").innerHTML = svgIcon(rev.correctPlacement ? "icon-check" : "icon-cross", 11);
+    $("revealCornerIcon").innerHTML = svgIcon((rev.correctPlacement || wasStolen) ? "icon-check" : "icon-cross", 11);
     const revealText = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
     $("revealYear").textContent = String(rev.song.year);
     $("revealTitle").textContent = revealText;
@@ -2880,7 +3304,7 @@
     $("revealArtist").textContent = songIsHl ? "" : rev.song.artist;
     $("revealArtist").classList.toggle("hidden", !!songIsHl);
     updateRevealWikiAndMeta(rev.song, !!songIsHl);
-    renderAutoBonusBar(rev);
+    renderAutoBonusBar(rev, me.id);
 
     $("discardedYear").textContent = String(rev.song.year);
     $("discardedTitle").textContent = revealText;
@@ -2888,12 +3312,13 @@
     $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : rev.song.artist;
     $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
+    const cardPositiveForMe = !!rev.correctPlacement || rev.stolenByPlayerId === me.id;
     triggerRevealFlipAnimation(
       rev.song,
-      !!rev.correctPlacement,
-      !!rev.timedOut,
-      `CLASSIC_${rev.song.id}_${rev.playerId}`,
-      rev.playerId === me.id
+      cardPositiveForMe,
+      !!rev.timedOut && !wasStolen,
+      classicRevSig,
+      rev.playerId === me.id || rev.stolenByPlayerId === me.id
     );
 
     const canControl = !!state.settings.allowActivePlayerBonusCheck && me.id === rev.playerId;
@@ -3051,7 +3476,7 @@
         </div>
         <div class="leader-score">
           <div class="leader-cards-pill">${p.cardCount} Karten</div>
-          <div class="leader-bonus">${svgIcon("icon-star", 13)}<span>${p.bonusPoints} Extra</span></div>
+          <div class="leader-bonus">${svgIcon("icon-star", 13)}<span>${typeof p.extraPoints === "number" ? p.extraPoints : p.bonusPoints} Extra</span></div>
         </div>
       `;
       targetEl.appendChild(row);
@@ -3090,6 +3515,34 @@
         if (timerSecEl) {
           timerSecEl.classList.remove("waiting", "warn");
           timerSecEl.classList.toggle("danger", isDanger);
+        }
+      }
+    }
+
+    // 1b. Smooth Countdown during TURN_OBJECTION
+    if (currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && objectionDeadlineLocalMs > 0) {
+      ensureTimerEls();
+      const rem = Math.max(0, objectionDeadlineLocalMs - performance.now());
+      const ratio = Math.max(0, Math.min(1, rem / Math.max(1, objectionTotalMs)));
+      const secs = Math.ceil(rem / 1000);
+      if (timerFillEl) {
+        timerFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        timerFillEl.classList.remove("waiting", "warn");
+        timerFillEl.classList.toggle("danger", secs <= 2);
+      }
+      if (objectionLastSecs !== secs) {
+        objectionLastSecs = secs;
+        if (timerSecEl) {
+          timerSecEl.textContent = `${secs}s`;
+          timerSecEl.classList.remove("waiting", "warn");
+          timerSecEl.classList.toggle("danger", secs <= 2);
+        }
+        const badgeEl = $("objectionCountdownBadge");
+        if (badgeEl) badgeEl.textContent = `${secs} s`;
+        const objBar = $("objectionBar");
+        if (objBar && objBar.classList.contains("is-calm")) {
+          const titleEl = $("objectionBarTitle");
+          if (titleEl) titleEl.textContent = `Einspruch-Fenster läuft… (${secs} s)`;
         }
       }
     }
@@ -3307,9 +3760,14 @@
 
   $("btnLockPlacement").onclick = async () => {
     if (selectedSlot === null) return;
+    const isObjClaimNow = currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && currentState.objection.hasClaimed;
     try {
-      await apiPost("/api/place", { playerId, slotIndex: selectedSlot });
-      hasPlacedFirstCardInSession = true;
+      if (isObjClaimNow) {
+        await apiPost("/api/objection", { playerId, slotIndex: selectedSlot });
+      } else {
+        await apiPost("/api/place", { playerId, slotIndex: selectedSlot });
+        hasPlacedFirstCardInSession = true;
+      }
       selectedSlot = null;
     } catch (err) {
       showToast(err.message);
@@ -3325,7 +3783,7 @@
       if (!meNow) return;
       const currentlyActive = isBattleNow
         ? !!(currentState.battle && currentState.battle.mySureActive)
-        : !!meNow.sureActive;
+        : !!(meNow.isSureActive || meNow.sureActive);
       try {
         await apiPost("/api/sure", { playerId, active: !currentlyActive });
       } catch (err) {
@@ -3334,15 +3792,77 @@
     };
   }
 
+  const btnBetHitEl = $("btnBetHit");
+  if (btnBetHitEl) {
+    btnBetHitEl.onclick = async () => {
+      if (!currentState || !playerId) return;
+      try {
+        await apiPost("/api/bet", { playerId, pick: "HIT" });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  const btnBetMissEl = $("btnBetMiss");
+  if (btnBetMissEl) {
+    btnBetMissEl.onclick = async () => {
+      if (!currentState || !playerId) return;
+      try {
+        await apiPost("/api/bet", { playerId, pick: "MISS" });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  const btnObjectionStartEl = $("btnObjectionStart");
+  if (btnObjectionStartEl) {
+    btnObjectionStartEl.onclick = async () => {
+      if (!currentState || !playerId) return;
+      try {
+        await apiPost("/api/objection/claim", { playerId });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  const btnObjectionPassEl = $("btnObjectionPass");
+  if (btnObjectionPassEl) {
+    btnObjectionPassEl.onclick = async () => {
+      if (!currentState || !playerId) return;
+      try {
+        await apiPost("/api/objection/pass", { playerId });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  const btnObjectionCancelEl = $("btnObjectionCancel");
+  if (btnObjectionCancelEl) {
+    btnObjectionCancelEl.onclick = async () => {
+      if (!currentState || !playerId) return;
+      selectedSlot = null;
+      try {
+        await apiPost("/api/objection/cancel", { playerId });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
   const revealSummaryRowEl = $("revealSummaryRow");
+  const revealContextMoreEl = $("revealContextMore");
   if (revealSummaryRowEl) {
     const toggleSummaryExpand = () => {
       const next = !revealSummaryRowEl.classList.contains("is-expanded");
       revealSummaryRowEl.classList.toggle("is-expanded", next);
       revealSummaryRowEl.setAttribute("aria-expanded", next ? "true" : "false");
-      const moreEl = $("revealContextMore");
-      if (moreEl && !moreEl.classList.contains("hidden")) {
-        moreEl.textContent = next ? "Weniger" : "Mehr";
+      if (revealContextMoreEl && !revealContextMoreEl.classList.contains("hidden")) {
+        revealContextMoreEl.setAttribute("aria-expanded", next ? "true" : "false");
+        revealContextMoreEl.textContent = next ? "Weniger ⌃" : "Mehr ⌄";
       }
     };
     revealSummaryRowEl.onclick = toggleSummaryExpand;
@@ -3352,6 +3872,9 @@
         toggleSummaryExpand();
       }
     };
+    if (revealContextMoreEl) {
+      revealContextMoreEl.onclick = toggleSummaryExpand;
+    }
   }
 
   const chkBonusTitleInput = $("chkBonusTitleInput");

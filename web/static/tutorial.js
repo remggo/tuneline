@@ -64,8 +64,8 @@
     {
       id: "bonus",
       label: "Extrapunkte",
-      title: "Boni, Nadelöhr & Sicher!-Chips",
-      text: "Enge Lücken (≤ 2 Jahre) geben automatisch Nadelöhr +1, und mit 2 Sicher!-Chips riskierst du +1 Extra (bei Treffer bleibt der Chip!). Dazu gibt es im Klassisch-Modus Punkte für Titel & Interpret (Musik) oder das exakte Jahr (Headlines)."
+      title: "Extra-Währung, Sicher! & Einspruch!",
+      text: "Alle starten bei 0 Extra. Verdiene Extra durch Nadelöhr (≤ 2 Jahre, +1), Zuschauer-Wetten (+1), Titel/Interpret oder exaktes Jahr – und setze ab 1 Extra auf Sicher! (+1 / −1) oder Einspruch! zum Kartenklau."
     }
   ];
 
@@ -464,8 +464,8 @@
       el("div", { className: "tl-tut-bonus-mini" }, [
         el("span", { className: "tl-tut-bonus-mini-ic", "aria-hidden": "true", html: sureSvg }),
         el("div", { className: "tl-tut-bonus-mini-copy" }, [
-          el("strong", { text: "Sicher!-Chips (2 pro Spiel)" }),
-          el("span", { text: "Vor dem Ablegen antippen: +1 bei Treffer & Rückerstattung – nur bei Fehler ist 1 Chip weg." })
+          el("strong", { text: "Sicher! & Einspruch! (ab 1 Extra)" }),
+          el("span", { text: "Start bei 0 Extra. Ab 1 Extra setzt du auf Sicher! (+1 / −1) oder klaust per Einspruch! eine verfehlte Karte." })
         ])
       ])
     ]);
@@ -903,9 +903,9 @@
           ])
         ]),
         el("ul", { className: "tl-tut-mode-list" }, [
-          el("li", { text: "Jeder baut an seiner eigenen Zeitachse mit eigener Startkarte." }),
-          el("li", { text: "Alle anderen sehen live, wo die Karte gerade gehalten wird." }),
-          el("li", { text: "Titel & Interpret bringen bis zu +3 Extrapunkte." })
+          el("li", { text: "Jeder baut an seiner eigenen Zeitachse – Mitspieler wetten gratis auf +1 Extra." }),
+          el("li", { text: "Ab 1 Extra kannst du per Einspruch! falsch gelegte Karten direkt klauen." }),
+          el("li", { text: "Titel & Interpret (Musik) oder exaktes Jahr (Headlines) bringen weitere Extra-Sterne." })
         ])
       ]),
       el("article", { className: "tl-tut-mode-card is-battle" }, [
@@ -926,7 +926,7 @@
 
     const contentHint = el("p", {
       className: "tl-tut-content-note",
-      text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer inklusive Nadelöhr (+1) und Sicher!-Chips."
+      text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer mit gemeinsamer Extra-Währung für Nadelöhr (+1) und Sicher! (+1 / −1)."
     });
 
     return el("div", { className: "tl-tut-modes-wrap" }, [cards, contentHint]);

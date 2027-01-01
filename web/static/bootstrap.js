@@ -11,6 +11,7 @@
     "./static/audio.js",
     "./static/importer.js",
     "./static/press-icons.js",
+    "./static/reveal-sfx.js",
     "./static/headlines.js",
     "./static/webrtc.js",
     "./static/mode-selection.js",

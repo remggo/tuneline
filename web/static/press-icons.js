@@ -172,6 +172,18 @@
   <line x1="5.6" y1="13.4" x2="12.6" y2="13.4" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" />
 </svg>`;
 
+  const SVG_OBJECTION = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+  <path d="M 10 2.4 L 17 5.2 V 9.8 C 17 13.7 13.9 16.5 10 17.8 C 6.1 16.5 3 13.7 3 9.8 V 5.2 Z" fill="#F3E8FF" stroke="#201547" stroke-width="1.7" stroke-linejoin="round" />
+  <line x1="10" y1="6.4" x2="10" y2="11.1" stroke="#6E1B8E" stroke-width="2.2" stroke-linecap="round" />
+  <circle cx="10" cy="14" r="1.25" fill="#F8245B" />
+</svg>`;
+
+  const SVG_BET = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+  <rect x="2.4" y="4.2" width="15.2" height="11.6" rx="3" fill="#FFFFFF" stroke="#201547" stroke-width="1.6" />
+  <path d="M 5.6 10.2 L 8 12.6 L 11.4 8.2" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="14.4" cy="10" r="1.8" fill="#FFC814" stroke="#201547" stroke-width="1.2" />
+</svg>`;
+
   // 4. Wikipedia Source, External Link, Refresh Spinner & Offline Cloud
   const SVG_WIKI_SOURCE = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
   <circle cx="10" cy="10" r="7.6" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
@@ -923,6 +935,178 @@
   </g>
 </svg>`;
 
+  // 8. Animated 56x56 Reveal Reaction SVGs (scoped IDs, prefers-reduced-motion safe)
+  const SVG_REACT_NEEDLE = `<svg id="svg-react-needle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Perfekt getroffen">
+  <style>
+    #svg-react-needle .rn-left  { animation: tlRnLeft 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #svg-react-needle .rn-right { animation: tlRnRight 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #svg-react-needle .rn-core  { transform-origin: 28px 28px; animation: tlRnPop 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    #svg-react-needle .rn-beam  { transform-origin: 28px 28px; animation: tlRnBeam 0.9s ease-out forwards; }
+    @keyframes tlRnLeft  { from { transform: translateX(-7px); } to { transform: translateX(0); } }
+    @keyframes tlRnRight { from { transform: translateX(7px); }  to { transform: translateX(0); } }
+    @keyframes tlRnPop   { 0% { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.16); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+    @keyframes tlRnBeam  { 0% { opacity: 0; transform: scaleY(0.2); } 45% { opacity: 1; } 100% { opacity: 0.75; transform: scaleY(1); } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-needle * { animation: none !important; opacity: 1; transform: none; } }
+  </style>
+  <line x1="6" y1="28" x2="50" y2="28" stroke="#1DC2E8" stroke-width="2.6" stroke-linecap="round" opacity="0.45" />
+  <line class="rn-beam" x1="28" y1="7" x2="28" y2="49" stroke="#FFC814" stroke-width="2.4" stroke-linecap="round" />
+  <rect class="rn-left"  x="8"  y="16" width="11" height="24" rx="3" fill="#FFFFFF" stroke="#201547" stroke-width="2.2" />
+  <rect class="rn-right" x="37" y="16" width="11" height="24" rx="3" fill="#FFFFFF" stroke="#201547" stroke-width="2.2" />
+  <g class="rn-core">
+    <circle cx="28" cy="28" r="10.5" fill="#10B981" stroke="#201547" stroke-width="2.2" />
+    <path d="M 23.2 28.2 L 26.6 31.6 L 33.2 24.4" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>`;
+
+  const SVG_REACT_CLOSE = `<svg id="svg-react-close" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Knapp daneben">
+  <style>
+    #svg-react-close .rc-card { transform-origin: 24px 28px; animation: tlRcBoing 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards; }
+    #svg-react-close .rc-nudge { animation: tlRcNudge 0.9s ease-in-out infinite; }
+    @keyframes tlRcBoing {
+      0% { transform: translateX(10px) rotate(6deg); }
+      35% { transform: translateX(-5px) rotate(-6deg); }
+      65% { transform: translateX(2px) rotate(2deg); }
+      100% { transform: translateX(-3px) rotate(-3deg); }
+    }
+    @keyframes tlRcNudge { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-close * { animation: none !important; } }
+  </style>
+  <line x1="6" y1="42" x2="50" y2="42" stroke="#1DC2E8" stroke-width="2.6" stroke-linecap="round" />
+  <circle cx="20" cy="42" r="3" fill="#201547" />
+  <circle cx="38" cy="42" r="3" fill="#201547" />
+  <g class="rc-card">
+    <rect x="13" y="12" width="22" height="24" rx="4" fill="#FFF0F4" stroke="#F8245B" stroke-width="2.3" />
+    <path d="M 20 20 L 28 28 M 28 20 L 20 28" stroke="#F8245B" stroke-width="2.4" stroke-linecap="round" />
+  </g>
+  <g class="rc-nudge">
+    <path d="M 38 24 H 46 M 43 20 L 47 24 L 43 28" fill="none" stroke="#FFC814" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>`;
+
+  const SVG_REACT_FAR = `<svg id="svg-react-far" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Weit daneben">
+  <style>
+    #svg-react-far .rf-disc { transform-origin: 25px 30px; animation: tlRfWobble 0.9s ease-out forwards; }
+    #svg-react-far .rf-arm  { transform-origin: 45px 14px; animation: tlRfScratch 0.75s ease-out forwards; }
+    #svg-react-far .rf-zap  { transform-origin: 36px 26px; animation: tlRfZap 0.8s ease-out forwards; }
+    @keyframes tlRfWobble  { 0% { transform: rotate(0deg); } 30% { transform: rotate(42deg); } 55% { transform: rotate(22deg); } 100% { transform: rotate(30deg); } }
+    @keyframes tlRfScratch { 0% { transform: rotate(0deg); } 45% { transform: rotate(-16deg); } 70% { transform: rotate(-8deg); } 100% { transform: rotate(-14deg); } }
+    @keyframes tlRfZap     { 0%,30% { opacity: 0; transform: scale(0.4); } 55% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0.95; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-far * { animation: none !important; opacity: 1; } }
+  </style>
+  <g class="rf-disc">
+    <circle cx="25" cy="30" r="16" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+    <path d="M 14 30 A 11 11 0 0 1 25 19 M 36 30 A 11 11 0 0 1 25 41" fill="none" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" />
+    <circle cx="25" cy="30" r="5.5" fill="#F8245B" stroke="#201547" stroke-width="1.8" />
+  </g>
+  <g class="rf-arm" stroke="#201547" stroke-width="2.4" stroke-linecap="round" fill="none">
+    <circle cx="45" cy="14" r="3" fill="#6E1B8E" />
+    <path d="M 44 17 L 38 30 L 34 32" />
+  </g>
+  <path class="rf-zap" d="M 35 19 L 39 23 L 36 25 L 40 29" fill="none" stroke="#FFC814" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+
+  const SVG_REACT_SURE_WIN = `<svg id="svg-react-sure-win" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Sicher gewonnen">
+  <style>
+    #svg-react-sure-win .sw-gem { transform-origin: 28px 28px; animation: tlSwPop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    #svg-react-sure-win .sw-s1  { transform-origin: 12px 14px; animation: tlSwStar 0.9s ease-out forwards; }
+    #svg-react-sure-win .sw-s2  { transform-origin: 45px 15px; animation: tlSwStar 0.9s ease-out 0.12s forwards; }
+    #svg-react-sure-win .sw-s3  { transform-origin: 44px 42px; animation: tlSwStar 0.9s ease-out 0.22s forwards; }
+    @keyframes tlSwPop  { 0% { transform: scale(0.4) rotate(-14deg); } 65% { transform: scale(1.14) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
+    @keyframes tlSwStar { 0% { opacity: 0; transform: scale(0.2); } 60% { opacity: 1; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-sure-win * { animation: none !important; opacity: 1; } }
+  </style>
+  <g class="sw-gem">
+    <polygon points="28,10 43,28 28,46 13,28" fill="#FFC814" stroke="#201547" stroke-width="2.4" stroke-linejoin="round" />
+    <polyline points="20,28 28,18 36,28" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="28" y1="18" x2="28" y2="38" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.85" />
+  </g>
+  <path class="sw-s1" fill="#F8245B" d="M 12 9 L 13.4 12.6 L 17 14 L 13.4 15.4 L 12 19 L 10.6 15.4 L 7 14 L 10.6 12.6 Z" />
+  <path class="sw-s2" fill="#1DC2E8" d="M 45 10 L 46.2 13.8 L 50 15 L 46.2 16.2 L 45 20 L 43.8 16.2 L 40 15 L 43.8 13.8 Z" />
+  <circle class="sw-s3" cx="44" cy="42" r="2.6" fill="#10B981" />
+</svg>`;
+
+  const SVG_REACT_SURE_FAIL = `<svg id="svg-react-sure-fail" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Sicher verzockt">
+  <style>
+    #svg-react-sure-fail .sf-left  { transform-origin: 28px 28px; animation: tlSfL 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #svg-react-sure-fail .sf-right { transform-origin: 28px 28px; animation: tlSfR 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #svg-react-sure-fail .sf-crack { animation: tlSfCrack 0.55s ease-out forwards; }
+    @keyframes tlSfL { 0% { transform: translate(0,0) rotate(0); } 100% { transform: translate(-4px,2px) rotate(-10deg); } }
+    @keyframes tlSfR { 0% { transform: translate(0,0) rotate(0); } 100% { transform: translate(4px,2px) rotate(10deg); } }
+    @keyframes tlSfCrack { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0.9; } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-sure-fail * { animation: none !important; } }
+  </style>
+  <polygon class="sf-left"  points="28,11 13,28 28,45 25,31 29,24" fill="#F8245B" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+  <polygon class="sf-right" points="28,11 43,28 28,45 31,31 27,24" fill="#FFF0F4" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+  <path class="sf-crack" d="M 28 11 L 25 23 L 31 30 L 27 45" fill="none" stroke="#FFC814" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+
+  const SVG_REACT_STEAL = `<svg id="svg-react-steal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Karte geklaut">
+  <style>
+    #svg-react-steal .rs-card  { transform-origin: 28px 28px; animation: tlRsSnatch 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #svg-react-steal .rs-arrow { stroke-dasharray: 60; stroke-dashoffset: 60; animation: tlRsDraw 0.7s ease-out forwards; }
+    @keyframes tlRsSnatch { 0% { transform: translate(-10px, 6px) rotate(-10deg); } 60% { transform: translate(4px, -4px) rotate(8deg); } 100% { transform: translate(2px, -2px) rotate(5deg); } }
+    @keyframes tlRsDraw   { to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-steal * { animation: none !important; stroke-dashoffset: 0; } }
+  </style>
+  <g class="rs-card">
+    <rect x="17" y="13" width="22" height="28" rx="4" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="21" y="18" width="14" height="5" rx="1.5" fill="#FFC814" />
+    <line x1="21" y1="28" x2="35" y2="28" stroke="#6E1B8E" stroke-width="2.2" stroke-linecap="round" />
+    <line x1="21" y1="33" x2="31" y2="33" stroke="#1DC2E8" stroke-width="2.2" stroke-linecap="round" />
+  </g>
+  <path class="rs-arrow" d="M 8 44 Q 26 48 45 20" fill="none" stroke="#6E1B8E" stroke-width="2.8" stroke-linecap="round" />
+  <path d="M 40 19 L 47 18 L 46 25" fill="none" stroke="#F8245B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>`;
+
+  const SVG_REACT_TIMEOUT = `<svg id="svg-react-timeout" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56" role="img" aria-label="Zeit abgelaufen">
+  <style>
+    #svg-react-timeout .rt-clock { transform-origin: 28px 30px; animation: tlRtShake 0.8s ease-in-out forwards; }
+    #svg-react-timeout .rt-badge { transform-origin: 42px 41px; animation: tlRtStamp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.25s both; }
+    @keyframes tlRtShake {
+      0%,100% { transform: rotate(0); }
+      20% { transform: rotate(-9deg); }
+      40% { transform: rotate(9deg); }
+      60% { transform: rotate(-5deg); }
+      80% { transform: rotate(4deg); }
+    }
+    @keyframes tlRtStamp { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #svg-react-timeout * { animation: none !important; opacity: 1; } }
+  </style>
+  <g class="rt-clock">
+    <line x1="23" y1="10" x2="33" y2="10" stroke="#201547" stroke-width="2.6" stroke-linecap="round" />
+    <circle cx="28" cy="30" r="15" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+    <line x1="28" y1="30" x2="28" y2="20" stroke="#F8245B" stroke-width="2.4" stroke-linecap="round" />
+    <line x1="28" y1="30" x2="36" y2="30" stroke="#201547" stroke-width="2.4" stroke-linecap="round" />
+  </g>
+  <g class="rt-badge">
+    <circle cx="42" cy="41" r="8" fill="#F8245B" stroke="#FFFFFF" stroke-width="2" />
+    <path d="M 39 38 L 45 44 M 45 38 L 39 44" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" />
+  </g>
+</svg>`;
+
+  const REACTION_SVG_MAP = {
+    "svg-react-needle": SVG_REACT_NEEDLE,
+    "svg-react-close": SVG_REACT_CLOSE,
+    "svg-react-far": SVG_REACT_FAR,
+    "svg-react-sure-win": SVG_REACT_SURE_WIN,
+    "svg-react-sure-fail": SVG_REACT_SURE_FAIL,
+    "svg-react-steal": SVG_REACT_STEAL,
+    "svg-react-timeout": SVG_REACT_TIMEOUT
+  };
+
+  function getReactionSvg(svgIdOrType) {
+    const key = String(svgIdOrType || "").trim();
+    if (REACTION_SVG_MAP[key]) return REACTION_SVG_MAP[key];
+    const upper = key.toUpperCase();
+    if (upper === "OBJECTION_STEAL") return SVG_REACT_STEAL;
+    if (upper === "BATTLE_BLACKOUT" || upper === "WAY_OFF") return SVG_REACT_FAR;
+    if (upper === "SURE_FAIL") return SVG_REACT_SURE_FAIL;
+    if (upper === "SURE_WIN" || upper === "DOUBTERS_PROVEN_WRONG" || upper === "HOT_STREAK") return SVG_REACT_SURE_WIN;
+    if (upper === "TIMEOUT") return SVG_REACT_TIMEOUT;
+    if (upper === "NEEDLE_HIT" || upper === "OBJECTION_BLOCKED" || upper === "STANDARD_HIT") return SVG_REACT_NEEDLE;
+    return SVG_REACT_CLOSE;
+  }
+
   const exported = {
     MONTH_LABELS_DE,
     CATEGORY_META,
@@ -944,6 +1128,8 @@
     SVG_SURE_CHIP_ANIM,
     SVG_EXACT_YEAR,
     SVG_SUMMARY,
+    SVG_OBJECTION,
+    SVG_BET,
     SVG_WIKI_SOURCE,
     SVG_EXT_LINK,
     SVG_WIKI_REFRESH,
@@ -951,6 +1137,15 @@
     SVG_PRESS_HEADER,
     SVG_CARD_BACK_MUSIC_ANIM,
     SVG_CARD_BACK_PRESS_ANIM,
+    SVG_REACT_NEEDLE,
+    SVG_REACT_CLOSE,
+    SVG_REACT_FAR,
+    SVG_REACT_SURE_WIN,
+    SVG_REACT_SURE_FAIL,
+    SVG_REACT_STEAL,
+    SVG_REACT_TIMEOUT,
+    REACTION_SVG_MAP,
+    getReactionSvg,
     renderWikiRefreshSvg,
     renderPressHeaderSvg,
     renderMusicCardBackSvg,

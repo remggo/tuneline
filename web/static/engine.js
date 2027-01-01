@@ -12,7 +12,22 @@
     "#8B5CF6", "#EC4899", "#0EA5E9", "#F97316"
   ];
   const DEFAULT_EMOJIS = ["🎧", "🎸", "🎤", "🎹", "🥁", "🎺", "💿", "⭐"];
-  const SURE_CHIPS_PER_GAME = 2;
+  const OBJECTION_WINDOW_MS = 5000;
+  const OBJECTION_CLAIM_EXTEND_MS = 10000;
+
+  function getExtraPoints(player) {
+    if (!player) return 0;
+    const raw = typeof player.extraPoints === "number" ? player.extraPoints : player.bonusPoints;
+    return Math.max(0, Number(raw) || 0);
+  }
+
+  function withExtraPoints(player, nextValue) {
+    const clamped = Math.max(0, Number(nextValue) || 0);
+    return Object.assign({}, player, {
+      extraPoints: clamped,
+      bonusPoints: clamped
+    });
+  }
 
   function eraHexForYear(year) {
     if (year < 1950) return "#E06D53";
@@ -47,6 +62,214 @@
     if (!Number.isFinite(leftYear) || !Number.isFinite(rightYear)) return false;
     const diff = rightYear - leftYear;
     return diff >= 0 && diff <= 2;
+  }
+
+  function formatInterval(leftYear, rightYear, timedOut = false) {
+    if (timedOut) return "Zeit abgelaufen";
+    const hasLeft = leftYear != null && Number.isFinite(Number(leftYear));
+    const hasRight = rightYear != null && Number.isFinite(Number(rightYear));
+    if (hasLeft && hasRight) return `${Number(leftYear)} – ${Number(rightYear)}`;
+    if (!hasLeft && hasRight) return `Vor ${Number(rightYear)}`;
+    if (hasLeft && !hasRight) return `Nach ${Number(leftYear)}`;
+    return "Zeit abgelaufen";
+  }
+
+  function computePlacementContext(timelineBefore, chosenSlotIndex, actualYear) {
+    const tl = Array.isArray(timelineBefore) ? timelineBefore : [];
+    const year = Number(actualYear);
+
+    const validSlots = [];
+    for (let s = 0; s <= tl.length; s++) {
+      const prevY = s > 0 ? Number(tl[s - 1].year) : -Infinity;
+      const nextY = s < tl.length ? Number(tl[s].year) : Infinity;
+      if (year >= prevY && year <= nextY) {
+        validSlots.push(s);
+      }
+    }
+
+    const clamped = (chosenSlotIndex == null || !Number.isFinite(Number(chosenSlotIndex)))
+      ? null
+      : Math.max(0, Math.min(Number(chosenSlotIndex), tl.length));
+
+    let bestCorrectSlot = validSlots.length > 0 ? validSlots[0] : 0;
+    if (clamped != null && validSlots.length > 1) {
+      bestCorrectSlot = validSlots.reduce((best, cand) =>
+        Math.abs(cand - clamped) < Math.abs(best - clamped) ? cand : best
+      , validSlots[0]);
+    }
+    const correctLeftYear = bestCorrectSlot > 0 ? Number(tl[bestCorrectSlot - 1].year) : null;
+    const correctRightYear = bestCorrectSlot < tl.length ? Number(tl[bestCorrectSlot].year) : null;
+
+    if (clamped == null) {
+      return {
+        chosenSlotIndex: null,
+        leftNeighborYear: null,
+        rightNeighborYear: null,
+        slotGapWidth: null,
+        isCorrect: false,
+        actualYear: year,
+        yearDelta: null,
+        correctLeftYear,
+        correctRightYear
+      };
+    }
+
+    const leftNeighborYear = clamped > 0 ? Number(tl[clamped - 1].year) : null;
+    const rightNeighborYear = clamped < tl.length ? Number(tl[clamped].year) : null;
+    const slotGapWidth = (leftNeighborYear != null && rightNeighborYear != null)
+      ? (rightNeighborYear - leftNeighborYear)
+      : null;
+    const isCorrect = (leftNeighborYear == null || year >= leftNeighborYear) &&
+      (rightNeighborYear == null || year <= rightNeighborYear);
+
+    let yearDelta = 0;
+    if (!isCorrect) {
+      if (leftNeighborYear != null && year < leftNeighborYear) {
+        yearDelta = year - leftNeighborYear;
+      } else if (rightNeighborYear != null && year > rightNeighborYear) {
+        yearDelta = year - rightNeighborYear;
+      }
+    }
+
+    return {
+      chosenSlotIndex: clamped,
+      leftNeighborYear,
+      rightNeighborYear,
+      slotGapWidth,
+      isCorrect,
+      actualYear: year,
+      yearDelta,
+      correctLeftYear: isCorrect ? leftNeighborYear : correctLeftYear,
+      correctRightYear: isCorrect ? rightNeighborYear : correctRightYear
+    };
+  }
+
+  const REACTION_PRIORITY = [
+    "OBJECTION_STEAL",
+    "BATTLE_BLACKOUT",
+    "SURE_FAIL",
+    "SURE_WIN",
+    "OBJECTION_BLOCKED",
+    "TIMEOUT",
+    "NEEDLE_HIT",
+    "DOUBTERS_PROVEN_WRONG",
+    "HOT_STREAK",
+    "NEAR_MISS",
+    "WAY_OFF",
+    "STANDARD_HIT",
+    "STANDARD_MISS"
+  ];
+
+  const REACTION_SVG_BY_TYPE = {
+    OBJECTION_STEAL: "svg-react-steal",
+    BATTLE_BLACKOUT: "svg-react-far",
+    SURE_FAIL: "svg-react-sure-fail",
+    SURE_WIN: "svg-react-sure-win",
+    OBJECTION_BLOCKED: "svg-react-needle",
+    TIMEOUT: "svg-react-timeout",
+    NEEDLE_HIT: "svg-react-needle",
+    DOUBTERS_PROVEN_WRONG: "svg-react-sure-win",
+    HOT_STREAK: "svg-react-sure-win",
+    NEAR_MISS: "svg-react-close",
+    WAY_OFF: "svg-react-far",
+    STANDARD_HIT: "svg-react-needle",
+    STANDARD_MISS: "svg-react-close"
+  };
+
+  const REACTION_POOLS = {
+    OBJECTION_STEAL: [
+      "Weggeschnappt!",
+      "Frech geklaut, {name}!",
+      "Eiskalter Einspruch!",
+      "Danke für die Vorlage!"
+    ],
+    BATTLE_BLACKOUT: [
+      "Kollektiver Blackout!",
+      "Keiner hatte einen Plan!",
+      "Alle komplett daneben!"
+    ],
+    SURE_FAIL: [
+      "Hochmut kommt vor dem Fall!",
+      "Verzockt – 1 Extra weg!",
+      "Ganz sicher… daneben!"
+    ],
+    SURE_WIN: [
+      "Eiskalt abgeliefert!",
+      "Nerven aus Stahl!",
+      "Ansage gehalten!",
+      "Zocken belohnt!"
+    ],
+    OBJECTION_BLOCKED: [
+      "Einspruch abgeprallt!",
+      "Netter Versuch!",
+      "Nichts zu holen!"
+    ],
+    TIMEOUT: [
+      "Zu lange gegrübelt!",
+      "Die Zeit ist um!",
+      "Knapp zu spät!"
+    ],
+    NEEDLE_HIT: [
+      "Millimeterarbeit!",
+      "Direkt durchs Nadelöhr!",
+      "Chirurgisch platziert!",
+      "Punktlandung!"
+    ],
+    DOUBTERS_PROVEN_WRONG: [
+      "Alle Zweifler verstummt!",
+      "Gegen alle Wetten!",
+      "Allen bewiesen!"
+    ],
+    HOT_STREAK: [
+      "{streak} in Folge – unaufhaltbar!",
+      "Auf Betriebstemperatur!",
+      "Was für ein Lauf!"
+    ],
+    NEAR_MISS: [
+      "Autsch – nur {delta} J. vorbei!",
+      "Sooo knapp daneben!",
+      "Fast schon gemein!"
+    ],
+    WAY_OFF: [
+      "Anderes Jahrzehnt, anderes Universum!",
+      "Zeitmaschine leicht verstellt!",
+      "Mutige Theorie ({delta} J. weg)!",
+      "Knapp… um {delta} Jahre!"
+    ],
+    STANDARD_HIT: [
+      "Sauber eingeordnet!",
+      "Sitzt perfekt!",
+      "Starkes Zeitgefühl!"
+    ],
+    STANDARD_MISS: [
+      "Leider {delta} J. daneben!",
+      "Knapp verschätzt!",
+      "Nächster Versuch sitzt!"
+    ]
+  };
+
+  function pickReactionType(ctx) {
+    if (!ctx) return "STANDARD_MISS";
+    if (ctx.objectionStolen) return "OBJECTION_STEAL";
+    if (ctx.battleBlackout) return "BATTLE_BLACKOUT";
+    if (ctx.sureFailed) return "SURE_FAIL";
+    if (ctx.sureWon) return "SURE_WIN";
+    if (ctx.objectionBlocked) return "OBJECTION_BLOCKED";
+    if (ctx.timedOut) return "TIMEOUT";
+    if (ctx.needleHit) return "NEEDLE_HIT";
+    if (ctx.doubtersProvenWrong) return "DOUBTERS_PROVEN_WRONG";
+    if (ctx.hotStreak) return "HOT_STREAK";
+    if (!ctx.isCorrect && ctx.absDelta != null && ctx.absDelta > 0 && ctx.absDelta <= 2) return "NEAR_MISS";
+    if (!ctx.isCorrect && ctx.absDelta != null && ctx.absDelta >= 15) return "WAY_OFF";
+    if (ctx.isCorrect) return "STANDARD_HIT";
+    return "STANDARD_MISS";
+  }
+
+  function formatReactionComment(template, vars = {}) {
+    return String(template || "")
+      .replace(/\{name\}/g, String(vars.name || ""))
+      .replace(/\{delta\}/g, String(vars.delta != null ? Math.abs(Number(vars.delta)) : 0))
+      .replace(/\{streak\}/g, String(vars.streak != null ? Number(vars.streak) : 3));
   }
 
   function computeAutoBonusPoints(record) {
@@ -144,6 +367,8 @@
       contentType: "MUSIC",
       headlineBonusMode: "YEAR_AND_BONUS",
       enableBonusMechanics: true,
+      objectionEnabled: true,
+      spectatorBetsEnabled: true,
       targetCards: 10,
       turnDurationSec: 45,
       snippetDurationSec: 30,
@@ -159,6 +384,9 @@
       this.onStateChanged = options.onStateChanged || (() => {});
       this.onSettingsChanged = options.onSettingsChanged || (() => {});
       this.clockNowMs = options.clockNowMs || (() => Date.now());
+      this.objectionWindowMs = Number(options.objectionWindowMs) > 0
+        ? Number(options.objectionWindowMs)
+        : OBJECTION_WINDOW_MS;
 
       this.drawPile = [];
       this.activeDeck = null;
@@ -166,6 +394,7 @@
       this.turnDeadlineMs = 0;
       this.turnStartedAtMs = 0;
       this.turnAudioStartedAtMs = 0;
+      this._lastCommentIndexByType = {};
 
       this.state = {
         phase: "LOBBY",
@@ -178,6 +407,8 @@
         roundNumber: 1,
         currentMysterySong: null,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
@@ -212,6 +443,29 @@
         clearInterval(this.timerInterval);
         this.timerInterval = null;
       }
+    }
+
+    _buildReaction(type, vars = {}) {
+      const safeType = REACTION_POOLS[type] ? type : "STANDARD_MISS";
+      const pool = REACTION_POOLS[safeType];
+      const prevIdx = typeof this._lastCommentIndexByType[safeType] === "number"
+        ? this._lastCommentIndexByType[safeType]
+        : -1;
+      let commentIndex = 0;
+      if (pool.length > 1) {
+        const candidates = [];
+        for (let i = 0; i < pool.length; i++) {
+          if (i !== prevIdx) candidates.push(i);
+        }
+        commentIndex = candidates[Math.floor(Math.random() * candidates.length)];
+      }
+      this._lastCommentIndexByType[safeType] = commentIndex;
+      return {
+        type: safeType,
+        svgId: REACTION_SVG_BY_TYPE[safeType] || "svg-react-close",
+        comment: formatReactionComment(pool[commentIndex], vars),
+        commentIndex
+      };
     }
 
     setActiveDeck(deck) {
@@ -333,9 +587,10 @@
         avatarEmoji: avatarEmoji || DEFAULT_EMOJIS[idx % DEFAULT_EMOJIS.length],
         timeline: starterTimeline,
         missedCards: [],
+        extraPoints: 0,
         bonusPoints: 0,
         correctPlacements: 0,
-        sureChipsRemaining: SURE_CHIPS_PER_GAME,
+        correctStreak: 0,
         connected: true
       };
 
@@ -363,6 +618,8 @@
       delete remainingSubs[playerId];
       const remainingSure = Object.assign({}, this.state.sureActiveByPlayer);
       delete remainingSure[playerId];
+      const remainingBets = Object.assign({}, this.state.spectatorBets);
+      delete remainingBets[playerId];
 
       if (remaining.length === 0) {
         this._stopTimer();
@@ -372,6 +629,8 @@
           activePlayerIndex: 0,
           currentMysterySong: null,
           pendingSlotIndex: null,
+          pendingObjection: null,
+          spectatorBets: {},
           reveal: null,
           battleSubmissions: {},
           battleReveal: null,
@@ -390,12 +649,38 @@
       else if (idx === this.state.activePlayerIndex) newActiveIdx = newActiveIdx % remaining.length;
       newActiveIdx = Math.max(0, Math.min(newActiveIdx, remaining.length - 1));
 
+      let nextPendingObj = this.state.pendingObjection;
+      if (nextPendingObj) {
+        const nextEligible = (nextPendingObj.eligiblePlayerIds || []).filter((id) => id !== playerId);
+        const nextClaimed = Object.assign({}, nextPendingObj.claimedPlayerIds);
+        delete nextClaimed[playerId];
+        const nextPassed = Object.assign({}, nextPendingObj.passedPlayerIds);
+        delete nextPassed[playerId];
+        nextPendingObj = Object.assign({}, nextPendingObj, {
+          eligiblePlayerIds: nextEligible,
+          claimedPlayerIds: nextClaimed,
+          passedPlayerIds: nextPassed
+        });
+      }
+
       this._commit({
         players: remaining,
         activePlayerIndex: newActiveIdx,
         battleSubmissions: remainingSubs,
-        sureActiveByPlayer: remainingSure
+        sureActiveByPlayer: remainingSure,
+        spectatorBets: remainingBets,
+        pendingObjection: nextPendingObj
       });
+
+      if (this.state.phase === "TURN_OBJECTION" && this.state.pendingObjection) {
+        const activeStillThere = remaining.some((p) => p.id === this.state.pendingObjection.activePlayerId);
+        if (!activeStillThere) {
+          this._stopTimer();
+          this._commit({ pendingObjection: null });
+        } else {
+          this._maybeResolveObjectionEarly();
+        }
+      }
 
       if (
         this.state.settings.gameMode === "BATTLE" &&
@@ -436,9 +721,10 @@
         orderedPlayers = this.state.players.map((p) => Object.assign({}, p, {
           timeline: [sharedStarter],
           missedCards: [],
+          extraPoints: 0,
           bonusPoints: 0,
           correctPlacements: 0,
-          sureChipsRemaining: SURE_CHIPS_PER_GAME
+          correctStreak: 0
         }));
         bannerText = `Battle-Modus! Alle starten mit ${sharedStarter.year} – sortiert gleichzeitig ein!`;
         totalPoolCount = pool.length + 1;
@@ -448,9 +734,10 @@
           return Object.assign({}, p, {
             timeline: [starter],
             missedCards: [],
+            extraPoints: 0,
             bonusPoints: 0,
             correctPlacements: 0,
-            sureChipsRemaining: SURE_CHIPS_PER_GAME
+            correctStreak: 0
           });
         });
         const earliestYear = Math.min.apply(null, initialized.map((p) => p.timeline[0].year));
@@ -483,6 +770,8 @@
         roundNumber: 1,
         currentMysterySong: firstMystery,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
@@ -539,12 +828,12 @@
       this._commit({ pendingSlotIndex: clamped });
     }
 
-    setSureChip(playerId, active) {
+    setSureActive(playerId, active) {
       if (this.state.phase !== "TURN_ACTIVE") {
-        return { ok: false, error: "Sicher!-Chip kann nur während eines aktiven Zugs gewählt werden." };
+        return { ok: false, error: "Sicher! kann nur während eines aktiven Zugs gewählt werden." };
       }
       if (this.state.settings.enableBonusMechanics === false) {
-        return { ok: false, error: "Nadelöhr- & Sicher!-Boni sind in den Spielregeln deaktiviert." };
+        return { ok: false, error: "Nadelöhr & Sicher! sind in den Spielregeln deaktiviert." };
       }
       const player = this.state.players.find((p) => p.id === playerId);
       if (!player) {
@@ -552,28 +841,61 @@
       }
       if (this.state.settings.gameMode === "BATTLE") {
         if (this.state.battleSubmissions[playerId]) {
-          return { ok: false, error: "Nach dem Einloggen kann der Sicher!-Chip nicht mehr geändert werden." };
+          return { ok: false, error: "Nach dem Einloggen kann Sicher! nicht mehr geändert werden." };
         }
       } else {
         const activePlayer = this.getActivePlayer();
         if (!activePlayer || activePlayer.id !== playerId) {
-          return { ok: false, error: `Nur ${activePlayer ? activePlayer.name : "der aktive Spieler"} kann den Sicher!-Chip setzen.` };
+          return { ok: false, error: `Nur ${activePlayer ? activePlayer.name : "der aktive Spieler"} kann Sicher! setzen.` };
         }
       }
       const desired = !!active;
-      const remaining = typeof player.sureChipsRemaining === "number" ? player.sureChipsRemaining : SURE_CHIPS_PER_GAME;
-      if (desired && remaining <= 0) {
-        return { ok: false, error: "Keine Sicher!-Chips mehr verfügbar." };
+      const extra = getExtraPoints(player);
+      if (desired && extra < 1) {
+        return { ok: false, error: "Verdiene erst 1 Extra-Punkt, um Sicher! zu setzen." };
       }
       const current = !!this.state.sureActiveByPlayer[playerId];
       if (current === desired) {
-        return { ok: true, active: desired, sureChipsRemaining: remaining };
+        return { ok: true, active: desired, extraPoints: extra };
       }
       const nextMap = Object.assign({}, this.state.sureActiveByPlayer);
       if (desired) nextMap[playerId] = true;
       else delete nextMap[playerId];
       this._commit({ sureActiveByPlayer: nextMap });
-      return { ok: true, active: desired, sureChipsRemaining: remaining };
+      return { ok: true, active: desired, extraPoints: extra };
+    }
+
+    setSureChip(playerId, active) {
+      return this.setSureActive(playerId, active);
+    }
+
+    placeSpectatorBet(playerId, pick) {
+      if (this.state.phase !== "TURN_ACTIVE") {
+        return { ok: false, error: "Zuschauer-Wetten sind nur während eines laufenden Zugs möglich." };
+      }
+      if (this.state.settings.gameMode !== "CLASSIC") {
+        return { ok: false, error: "Zuschauer-Wetten gibt es nur im Klassisch-Modus." };
+      }
+      if (this.state.settings.spectatorBetsEnabled === false) {
+        return { ok: false, error: "Zuschauer-Wetten sind in den Spielregeln deaktiviert." };
+      }
+      const player = this.state.players.find((p) => p.id === playerId);
+      if (!player) {
+        return { ok: false, error: "Spieler nicht gefunden." };
+      }
+      const active = this.getActivePlayer();
+      if (active && active.id === playerId) {
+        return { ok: false, error: "Der aktive Spieler kann nicht auf seinen eigenen Zug wetten." };
+      }
+      const normalized = String(pick || "").toUpperCase();
+      if (normalized !== "HIT" && normalized !== "MISS") {
+        return { ok: false, error: "Ungültiger Wett-Tipp." };
+      }
+      const nextBets = Object.assign({}, this.state.spectatorBets, {
+        [playerId]: { playerId, pick: normalized, voidedByObjection: false }
+      });
+      this._commit({ spectatorBets: nextBets });
+      return { ok: true, pick: normalized };
     }
 
     placeCard(playerId, slotIndex, sureActive = undefined) {
@@ -588,7 +910,7 @@
       if (typeof sureActive === "boolean" && this.state.settings.enableBonusMechanics !== false) {
         const canApplySure = this.state.settings.gameMode !== "BATTLE" || !this.state.battleSubmissions[playerId];
         if (canApplySure) {
-          const sureRes = this.setSureChip(playerId, sureActive);
+          const sureRes = this.setSureActive(playerId, sureActive);
           if (!sureRes.ok && sureActive) {
             return sureRes;
           }
@@ -621,8 +943,172 @@
       }
 
       this._stopTimer();
-      this._resolvePlacement(active, song, Number(slotIndex), false);
+      this._beginClassicResolution(active, song, Number(slotIndex), false);
       return { ok: true };
+    }
+
+    claimObjection(playerId) {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) {
+        return { ok: false, error: "Aktuell läuft kein Einspruch-Fenster." };
+      }
+      const po = this.state.pendingObjection;
+      if (playerId === po.activePlayerId) {
+        return { ok: false, error: "Der aktive Spieler kann keinen Einspruch einlegen." };
+      }
+      const player = this.state.players.find((p) => p.id === playerId);
+      if (!player) return { ok: false, error: "Spieler nicht gefunden." };
+      if (po.objections[playerId]) {
+        return { ok: false, error: "Dein Einspruch ist bereits eingeloggt." };
+      }
+      if (getExtraPoints(player) < 1) {
+        return { ok: false, error: "Für Einspruch! brauchst du mindestens 1 Extra-Punkt." };
+      }
+
+      const now = this.clockNowMs();
+      const nextDeadline = Math.max(po.deadlineMs, now + OBJECTION_CLAIM_EXTEND_MS);
+      const rem = Math.max(1000, nextDeadline - now);
+      const nextClaimed = Object.assign({}, po.claimedPlayerIds, { [playerId]: true });
+      const nextPassed = Object.assign({}, po.passedPlayerIds);
+      delete nextPassed[playerId];
+
+      const nextPo = Object.assign({}, po, {
+        deadlineMs: nextDeadline,
+        claimedPlayerIds: nextClaimed,
+        passedPlayerIds: nextPassed
+      });
+
+      this._commit({
+        pendingObjection: nextPo,
+        timer: {
+          enabled: true,
+          totalMs: Math.max(this.state.timer.totalMs || this.objectionWindowMs, rem),
+          remainingMs: rem,
+          running: true
+        }
+      });
+      this._startObjectionTimer(rem);
+      return { ok: true };
+    }
+
+    cancelClaimObjection(playerId) {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) {
+        return { ok: true };
+      }
+      const po = this.state.pendingObjection;
+      if (!po.claimedPlayerIds[playerId] || po.objections[playerId]) {
+        return { ok: true };
+      }
+      const nextClaimed = Object.assign({}, po.claimedPlayerIds);
+      delete nextClaimed[playerId];
+      this._commit({
+        pendingObjection: Object.assign({}, po, { claimedPlayerIds: nextClaimed })
+      });
+      return { ok: true };
+    }
+
+    submitObjection(playerId, slotIndex) {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) {
+        return { ok: false, error: "Aktuell läuft kein Einspruch-Fenster." };
+      }
+      const po = this.state.pendingObjection;
+      if (playerId === po.activePlayerId) {
+        return { ok: false, error: "Der aktive Spieler kann keinen Einspruch einlegen." };
+      }
+      const player = this.state.players.find((p) => p.id === playerId);
+      if (!player) {
+        return { ok: false, error: "Spieler nicht gefunden." };
+      }
+      if (po.objections[playerId]) {
+        return { ok: false, error: "Du hast bereits Einspruch eingelegt." };
+      }
+      const extraBefore = getExtraPoints(player);
+      if (extraBefore < 1) {
+        return { ok: false, error: "Für Einspruch! brauchst du mindestens 1 Extra-Punkt." };
+      }
+      const clampedSlot = Math.max(0, Math.min(Number(slotIndex), player.timeline.length));
+      if (!Number.isFinite(clampedSlot)) {
+        return { ok: false, error: "Ungültige Einspruch-Lücke." };
+      }
+
+      // Deduct 1 Extra stake immediately upon locking in the objection
+      const updatedPlayers = this.state.players.map((p) =>
+        p.id === playerId ? withExtraPoints(p, extraBefore - 1) : p
+      );
+
+      // Anti-Hedge: objecting voids an existing "HIT" (Schafft er) spectator bet from this turn
+      const nextBets = Object.assign({}, this.state.spectatorBets);
+      if (nextBets[playerId] && nextBets[playerId].pick === "HIT") {
+        nextBets[playerId] = Object.assign({}, nextBets[playerId], { voidedByObjection: true });
+      }
+
+      const nextClaimed = Object.assign({}, po.claimedPlayerIds);
+      delete nextClaimed[playerId];
+      const nextPassed = Object.assign({}, po.passedPlayerIds);
+      delete nextPassed[playerId];
+      const nextObjections = Object.assign({}, po.objections, {
+        [playerId]: {
+          playerId,
+          slotIndex: clampedSlot,
+          submittedAtMs: this.clockNowMs(),
+          stakeDeducted: true
+        }
+      });
+
+      this._commit({
+        players: updatedPlayers,
+        spectatorBets: nextBets,
+        pendingObjection: Object.assign({}, po, {
+          claimedPlayerIds: nextClaimed,
+          passedPlayerIds: nextPassed,
+          objections: nextObjections
+        })
+      });
+
+      this._maybeResolveObjectionEarly();
+      return { ok: true, slotIndex: clampedSlot, extraPoints: Math.max(0, extraBefore - 1) };
+    }
+
+    passObjection(playerId) {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) {
+        return { ok: true };
+      }
+      const po = this.state.pendingObjection;
+      if (playerId === po.activePlayerId || po.objections[playerId]) {
+        return { ok: true };
+      }
+      const nextClaimed = Object.assign({}, po.claimedPlayerIds);
+      delete nextClaimed[playerId];
+      const nextPassed = Object.assign({}, po.passedPlayerIds, { [playerId]: true });
+      this._commit({
+        pendingObjection: Object.assign({}, po, {
+          claimedPlayerIds: nextClaimed,
+          passedPlayerIds: nextPassed
+        })
+      });
+      this._maybeResolveObjectionEarly();
+      return { ok: true };
+    }
+
+    resolveObjectionTimeout() {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) return;
+      this._stopTimer();
+      const po = this.state.pendingObjection;
+      const active = this.state.players.find((p) => p.id === po.activePlayerId) || this.getActivePlayer();
+      const song = this.state.currentMysterySong;
+      if (!active || !song) return;
+      this._finalizeClassicTurn(active, song, po.placedSlotIndex, po.timedOut, po);
+    }
+
+    _maybeResolveObjectionEarly() {
+      if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) return;
+      const po = this.state.pendingObjection;
+      const eligible = po.eligiblePlayerIds || [];
+      const hasOpenClaim = Object.keys(po.claimedPlayerIds || {}).length > 0;
+      if (hasOpenClaim) return;
+      const allDone = eligible.every((id) => !!po.objections[id] || !!po.passedPlayerIds[id]);
+      if (allDone) {
+        this.resolveObjectionTimeout();
+      }
     }
 
     unplaceBattleCard(playerId) {
@@ -664,12 +1150,20 @@
         titleBonusAwarded: !!titleGuessed,
         artistBonusAwarded: isHl ? false : !!artistGuessed
       });
+      if (isHl && updatedReveal.titleBonusAwarded && updatedReveal.correctPlacement) {
+        const curType = updatedReveal.reaction && updatedReveal.reaction.type;
+        const curPrio = curType ? REACTION_PRIORITY.indexOf(curType) : 999;
+        const needlePrio = REACTION_PRIORITY.indexOf("NEEDLE_HIT");
+        if (curPrio > needlePrio) {
+          updatedReveal.reaction = this._buildReaction("NEEDLE_HIT", {});
+        }
+      }
       const nextPoints = computeRevealBonusPoints(updatedReveal);
       const delta = nextPoints - prevPoints;
 
       const updatedPlayers = this.state.players.map((p) => {
         if (p.id === reveal.playerId) {
-          return Object.assign({}, p, { bonusPoints: Math.max(0, p.bonusPoints + delta) });
+          return withExtraPoints(p, getExtraPoints(p) + delta);
         }
         return p;
       });
@@ -707,13 +1201,15 @@
         const sorted = this.sortLeaderboard(this.state.players);
         const top = sorted[0] || null;
         const atTop = top ? sorted.filter((p) => p.timeline.length === top.timeline.length) : [];
-        const winners = top ? atTop.filter((p) => p.bonusPoints === top.bonusPoints).map((p) => p.id) : [];
+        const winners = top ? atTop.filter((p) => getExtraPoints(p) === getExtraPoints(top)).map((p) => p.id) : [];
         const decidedByTie = atTop.length > 1 && winners.length < atTop.length;
 
         this._commit({
           phase: "GAME_OVER",
           currentMysterySong: null,
           pendingSlotIndex: null,
+          pendingObjection: null,
+          spectatorBets: {},
           battleSubmissions: {},
           sureActiveByPlayer: {},
           timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
@@ -750,6 +1246,8 @@
         roundNumber: nextRound,
         currentMysterySong: drawn,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
@@ -788,6 +1286,8 @@
       this._commit({
         currentMysterySong: drawn,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         battleSubmissions: {},
         sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
@@ -810,9 +1310,10 @@
       const resetPlayers = this.state.players.map((p) => Object.assign({}, p, {
         timeline: [],
         missedCards: [],
+        extraPoints: 0,
         bonusPoints: 0,
         correctPlacements: 0,
-        sureChipsRemaining: SURE_CHIPS_PER_GAME
+        correctStreak: 0
       }));
       const filteredCount = this.activeDeck
         ? filterSongsByDecades(this.activeDeck.songs || [], this.state.settings.selectedDecades).length
@@ -825,6 +1326,8 @@
         roundNumber: 1,
         currentMysterySong: null,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
@@ -855,7 +1358,7 @@
             const active = this.getActivePlayer();
             const song = this.state.currentMysterySong;
             if (active && song) {
-              this._resolvePlacement(active, song, this.state.pendingSlotIndex, true);
+              this._beginClassicResolution(active, song, this.state.pendingSlotIndex, true);
             }
           }
         } else {
@@ -864,6 +1367,68 @@
           });
         }
       }, 500);
+    }
+
+    _startObjectionTimer(durationMs) {
+      this._stopTimer();
+      this.turnDeadlineMs = this.clockNowMs() + durationMs;
+      this.timerInterval = setInterval(() => {
+        if (this.state.phase !== "TURN_OBJECTION" || !this.state.pendingObjection) {
+          this._stopTimer();
+          return;
+        }
+        const rem = Math.max(0, this.turnDeadlineMs - this.clockNowMs());
+        if (rem <= 0) {
+          this.resolveObjectionTimeout();
+        } else {
+          this._commit({
+            timer: Object.assign({}, this.state.timer, { remainingMs: rem, running: true })
+          });
+        }
+      }, 250);
+    }
+
+    _beginClassicResolution(activePlayer, song, slotIndex, timedOut) {
+      const tl = activePlayer.timeline;
+      const clamped = slotIndex == null ? null : Math.max(0, Math.min(slotIndex, tl.length));
+      const objectionOn = this.state.settings.objectionEnabled !== false && this.state.settings.gameMode === "CLASSIC";
+      const eligibleIds = objectionOn
+        ? this.state.players
+            .filter((p) => p.id !== activePlayer.id && getExtraPoints(p) >= 1)
+            .map((p) => p.id)
+        : [];
+
+      if (eligibleIds.length === 0) {
+        this._finalizeClassicTurn(activePlayer, song, clamped, timedOut, null);
+        return;
+      }
+
+      const now = this.clockNowMs();
+      const windowMs = this.objectionWindowMs;
+      const pendingObjection = {
+        activePlayerId: activePlayer.id,
+        placedSlotIndex: clamped,
+        timedOut: !!timedOut,
+        startedAtMs: now,
+        deadlineMs: now + windowMs,
+        eligiblePlayerIds: eligibleIds,
+        objections: {},
+        claimedPlayerIds: {},
+        passedPlayerIds: {}
+      };
+
+      this._commit({
+        phase: "TURN_OBJECTION",
+        pendingSlotIndex: clamped,
+        pendingObjection,
+        timer: {
+          enabled: true,
+          totalMs: windowMs,
+          remainingMs: windowMs,
+          running: true
+        }
+      });
+      this._startObjectionTimer(windowMs);
     }
 
     _resolveBattleRound(submissions, timedOutMissing) {
@@ -875,44 +1440,51 @@
 
       const evals = this.state.players.map((player, idx) => {
         const sub = submissions[player.id];
-        const chipsBefore = typeof player.sureChipsRemaining === "number" ? player.sureChipsRemaining : SURE_CHIPS_PER_GAME;
-        const sureChipUsed = bonusMechanicsOn && !!sureMap[player.id] && chipsBefore > 0;
+        const extraBefore = getExtraPoints(player);
+        const prevStreak = Number(player.correctStreak) || 0;
+        const sureUsed = bonusMechanicsOn && !!sureMap[player.id] && extraBefore >= 1;
         if (!sub) {
+          const placementContext = computePlacementContext(player.timeline, null, song.year);
           return {
             player,
+            extraBefore,
             slotIndex: null,
             correct: false,
             timedOut: timedOutMissing,
             elapsedMs: null,
             orderIdx: idx,
             needleBonusAwarded: false,
-            sureChipUsed,
+            sureUsed,
             sureBonusAwarded: false,
-            sureChipConsumed: sureChipUsed,
-            nextSureChips: sureChipUsed ? Math.max(0, chipsBefore - 1) : chipsBefore
+            surePenaltyApplied: sureUsed,
+            sureExtraDelta: sureUsed ? -1 : 0,
+            nextStreak: 0,
+            placementContext
           };
         }
         const tl = player.timeline;
         const slot = Math.max(0, Math.min(sub.slotIndex, tl.length));
-        const prevYear = slot > 0 ? tl[slot - 1].year : -Infinity;
-        const nextYear = slot < tl.length ? tl[slot].year : Infinity;
-        const ok = song.year >= prevYear && song.year <= nextYear;
+        const placementContext = computePlacementContext(tl, slot, song.year);
+        const ok = placementContext.isCorrect;
         const needleBonusAwarded = bonusMechanicsOn && ok && isNeedleEyeSlot(tl, slot);
-        const sureBonusAwarded = sureChipUsed && ok;
-        const sureChipConsumed = sureChipUsed && !ok;
-        const nextSureChips = sureChipConsumed ? Math.max(0, chipsBefore - 1) : chipsBefore;
+        const sureBonusAwarded = sureUsed && ok;
+        const surePenaltyApplied = sureUsed && !ok;
+        const sureExtraDelta = sureBonusAwarded ? 1 : (surePenaltyApplied ? -1 : 0);
         return {
           player,
+          extraBefore,
           slotIndex: slot,
           correct: ok,
           timedOut: false,
           elapsedMs: sub.elapsedMs,
           orderIdx: idx,
           needleBonusAwarded,
-          sureChipUsed,
+          sureUsed,
           sureBonusAwarded,
-          sureChipConsumed,
-          nextSureChips
+          surePenaltyApplied,
+          sureExtraDelta,
+          nextStreak: ok ? prevStreak + 1 : 0,
+          placementContext
         };
       });
 
@@ -928,28 +1500,32 @@
         speedBonusByPlayer[ev.player.id] = bonusTable[rankIdx] || 0;
       });
 
-      const totalBonusFor = (ev) =>
+      const totalPositiveBonusFor = (ev) =>
         (speedBonusByPlayer[ev.player.id] || 0) +
         (ev.needleBonusAwarded ? 1 : 0) +
         (ev.sureBonusAwarded ? 1 : 0);
 
+      const netExtraDeltaFor = (ev) =>
+        (speedBonusByPlayer[ev.player.id] || 0) +
+        (ev.needleBonusAwarded ? 1 : 0) +
+        ev.sureExtraDelta;
+
       const updatedPlayers = evals.map((ev) => {
         const p = ev.player;
-        const earned = totalBonusFor(ev);
+        const nextExtra = Math.max(0, ev.extraBefore + netExtraDeltaFor(ev));
         if (ev.correct && ev.slotIndex != null) {
           const nextTl = p.timeline.slice();
           nextTl.splice(ev.slotIndex, 0, song);
-          return Object.assign({}, p, {
+          return withExtraPoints(Object.assign({}, p, {
             timeline: nextTl,
             correctPlacements: p.correctPlacements + 1,
-            bonusPoints: p.bonusPoints + earned,
-            sureChipsRemaining: ev.nextSureChips
-          });
+            correctStreak: ev.nextStreak
+          }), nextExtra);
         }
-        return Object.assign({}, p, {
+        return withExtraPoints(Object.assign({}, p, {
           missedCards: p.missedCards.concat([song]),
-          sureChipsRemaining: ev.nextSureChips
-        });
+          correctStreak: 0
+        }), nextExtra);
       });
 
       const outcomes = evals
@@ -965,11 +1541,14 @@
           speedRank: speedRankByPlayer[ev.player.id] ?? null,
           speedBonusPoints: speedBonusByPlayer[ev.player.id] || 0,
           needleBonusAwarded: ev.needleBonusAwarded,
-          sureChipUsed: ev.sureChipUsed,
+          sureUsed: ev.sureUsed,
           sureBonusAwarded: ev.sureBonusAwarded,
-          sureChipConsumed: ev.sureChipConsumed,
-          sureChipsRemaining: ev.nextSureChips,
-          bonusPointsEarned: totalBonusFor(ev)
+          surePenaltyApplied: ev.surePenaltyApplied,
+          sureExtraDelta: ev.sureExtraDelta,
+          bonusPointsEarned: totalPositiveBonusFor(ev),
+          extraPointsDelta: netExtraDeltaFor(ev),
+          correctStreak: ev.nextStreak,
+          placementContext: ev.placementContext
         }))
         .sort((a, b) => {
           if (a.correctPlacement !== b.correctPlacement) return a.correctPlacement ? -1 : 1;
@@ -979,38 +1558,176 @@
           return a.playerName.toLowerCase().localeCompare(b.playerName.toLowerCase());
         });
 
+      const correctCount = correctSorted.length;
+      const battleBlackout = evals.length >= 2 && correctCount === 0;
+      const sureFailEv = evals.find((ev) => ev.surePenaltyApplied) || null;
+      const sureWinEv = evals.find((ev) => ev.sureBonusAwarded) || null;
+      const allTimedOut = evals.length > 0 && evals.every((ev) => ev.slotIndex == null);
+      const needleEv = evals.find((ev) => ev.correct && ev.placementContext && ev.placementContext.slotGapWidth != null && ev.placementContext.slotGapWidth <= 2) || null;
+      const streakEv = evals
+        .filter((ev) => ev.correct && ev.nextStreak >= 3)
+        .sort((a, b) => b.nextStreak - a.nextStreak)[0] || null;
+      const soloMissEv = (evals.length === 1 && !evals[0].correct) ? evals[0] : null;
+      const soloDelta = (soloMissEv && soloMissEv.placementContext && soloMissEv.placementContext.yearDelta != null)
+        ? Math.abs(soloMissEv.placementContext.yearDelta)
+        : null;
+
+      const battleReactionType = pickReactionType({
+        objectionStolen: false,
+        battleBlackout,
+        sureFailed: !!sureFailEv,
+        sureWon: !!sureWinEv,
+        objectionBlocked: false,
+        timedOut: allTimedOut,
+        needleHit: !!needleEv,
+        doubtersProvenWrong: false,
+        hotStreak: !!streakEv,
+        isCorrect: correctCount > 0,
+        absDelta: soloDelta
+      });
+      const battleReaction = this._buildReaction(battleReactionType, {
+        name: (sureWinEv || streakEv || needleEv || evals[0] || {}).player?.name || "",
+        streak: streakEv ? streakEv.nextStreak : 3,
+        delta: soloDelta != null ? soloDelta : 0
+      });
+
       this._commit({
         phase: "TURN_REVEALED",
         players: updatedPlayers,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal: null,
         battleSubmissions: {},
         sureActiveByPlayer: {},
-        battleReveal: { song, outcomes },
+        battleReveal: { song, outcomes, reaction: battleReaction },
         timer: Object.assign({}, this.state.timer, { remainingMs: 0, running: false })
       });
     }
 
-    _resolvePlacement(activePlayer, song, slotIndex, timedOut) {
+    _finalizeClassicTurn(activePlayer, song, slotIndex, timedOut, pendingObjection) {
       const tl = activePlayer.timeline;
       const clamped = slotIndex == null ? null : Math.max(0, Math.min(slotIndex, tl.length));
-      let isCorrect = false;
-      if (clamped != null) {
-        const prevYear = clamped > 0 ? tl[clamped - 1].year : -Infinity;
-        const nextYear = clamped < tl.length ? tl[clamped].year : Infinity;
-        isCorrect = song.year >= prevYear && song.year <= nextYear;
-      }
+      const placementContext = computePlacementContext(tl, clamped, song.year);
+      const isCorrect = placementContext.isCorrect;
 
       const bonusMechanicsOn = this.state.settings.enableBonusMechanics !== false;
-      const chipsBefore = typeof activePlayer.sureChipsRemaining === "number" ? activePlayer.sureChipsRemaining : SURE_CHIPS_PER_GAME;
+      const activeExtraBefore = getExtraPoints(activePlayer);
       const needleBonusAwarded = bonusMechanicsOn && isCorrect && isNeedleEyeSlot(tl, clamped);
-      const sureChipUsed = bonusMechanicsOn && !!(this.state.sureActiveByPlayer && this.state.sureActiveByPlayer[activePlayer.id]) && chipsBefore > 0;
-      const sureBonusAwarded = sureChipUsed && isCorrect;
-      const sureChipConsumed = sureChipUsed && !isCorrect;
-      const autoBonusPoints = (needleBonusAwarded ? 1 : 0) + (sureBonusAwarded ? 1 : 0);
-      const nextSureChips = sureChipConsumed ? Math.max(0, chipsBefore - 1) : chipsBefore;
+      const sureUsed = bonusMechanicsOn && !!(this.state.sureActiveByPlayer && this.state.sureActiveByPlayer[activePlayer.id]) && activeExtraBefore >= 1;
+      const sureBonusAwarded = sureUsed && isCorrect;
+      const surePenaltyApplied = sureUsed && !isCorrect;
+      const sureExtraDelta = sureBonusAwarded ? 1 : (surePenaltyApplied ? -1 : 0);
 
-      const updatedTl = (isCorrect && clamped != null)
+      // Evaluate Einspruch! challengers (1 Extra stake already deducted upon submitObjection)
+      const rawObjections = pendingObjection && pendingObjection.objections
+        ? Object.values(pendingObjection.objections)
+        : [];
+      const playerIdxMap = new Map(this.state.players.map((p, idx) => [p.id, idx]));
+      const sortedObjections = rawObjections.slice().sort((a, b) =>
+        ((a.submittedAtMs ?? Infinity) - (b.submittedAtMs ?? Infinity)) ||
+        ((playerIdxMap.get(a.playerId) ?? 0) - (playerIdxMap.get(b.playerId) ?? 0))
+      );
+
+      let stolenByPlayerId = null;
+      let stolenByPlayerName = null;
+      let stolenSlotIndex = null;
+
+      const challengerOutcomes = sortedObjections.map((obj) => {
+        const ch = this.state.players.find((p) => p.id === obj.playerId);
+        if (!ch) return null;
+        const cTl = ch.timeline;
+        const cSlot = Math.max(0, Math.min(obj.slotIndex, cTl.length));
+        const cPlacementContext = computePlacementContext(cTl, cSlot, song.year);
+        const slotMatches = cPlacementContext.isCorrect;
+        let stoleCard = false;
+        if (!isCorrect && slotMatches && !stolenByPlayerId) {
+          stoleCard = true;
+          stolenByPlayerId = ch.id;
+          stolenByPlayerName = ch.name;
+          stolenSlotIndex = cSlot;
+        }
+        return {
+          playerId: ch.id,
+          playerName: ch.name,
+          slotIndex: cSlot,
+          correctSlot: slotMatches,
+          stoleCard,
+          extraDelta: -1,
+          placementContext: cPlacementContext
+        };
+      }).filter(Boolean);
+
+      const objectionOutcome = challengerOutcomes.length > 0
+        ? {
+            hadObjections: true,
+            stolenByPlayerId,
+            stolenByPlayerName,
+            stolenSlotIndex,
+            challengers: challengerOutcomes
+          }
+        : null;
+
+      // Evaluate Zuschauer-Wetten (+1 Extra directly on win, 0 on miss, HIT voided if player objected)
+      const betDeltaByPlayer = {};
+      const spectatorBetOutcomes = Object.values(this.state.spectatorBets || {})
+        .map((bet) => {
+          const p = this.state.players.find((pl) => pl.id === bet.playerId);
+          if (!p || p.id === activePlayer.id) return null;
+          if (bet.voidedByObjection) {
+            return {
+              playerId: p.id,
+              playerName: p.name,
+              pick: bet.pick,
+              won: false,
+              extraDelta: 0,
+              voidedByObjection: true
+            };
+          }
+          const won = (bet.pick === "HIT" && isCorrect) || (bet.pick === "MISS" && !isCorrect);
+          if (won) {
+            betDeltaByPlayer[p.id] = (betDeltaByPlayer[p.id] || 0) + 1;
+          }
+          return {
+            playerId: p.id,
+            playerName: p.name,
+            pick: bet.pick,
+            won,
+            extraDelta: won ? 1 : 0,
+            voidedByObjection: false
+          };
+        })
+        .filter(Boolean);
+
+      const activeNonVoidedBets = spectatorBetOutcomes.filter((b) => !b.voidedByObjection);
+      const doubtersProvenWrong = isCorrect &&
+        activeNonVoidedBets.length >= 2 &&
+        activeNonVoidedBets.every((b) => b.pick === "MISS");
+
+      const nextActiveStreak = isCorrect ? (Number(activePlayer.correctStreak) || 0) + 1 : 0;
+      const absDelta = placementContext.yearDelta != null ? Math.abs(placementContext.yearDelta) : null;
+      const isNeedleContext = isCorrect && placementContext.slotGapWidth != null && placementContext.slotGapWidth <= 2;
+
+      const reactionType = pickReactionType({
+        objectionStolen: !!stolenByPlayerId,
+        battleBlackout: false,
+        sureFailed: surePenaltyApplied,
+        sureWon: sureBonusAwarded,
+        objectionBlocked: isCorrect && challengerOutcomes.length >= 1,
+        timedOut: clamped == null,
+        needleHit: isNeedleContext,
+        doubtersProvenWrong,
+        hotStreak: isCorrect && nextActiveStreak >= 3,
+        isCorrect,
+        absDelta
+      });
+      const reaction = this._buildReaction(reactionType, {
+        name: stolenByPlayerName || activePlayer.name,
+        delta: absDelta != null ? absDelta : 0,
+        streak: nextActiveStreak
+      });
+
+      const updatedActiveTl = (isCorrect && clamped != null)
         ? tl.slice(0, clamped).concat([song], tl.slice(clamped))
         : tl;
 
@@ -1024,21 +1741,42 @@
         titleBonusAwarded: false,
         artistBonusAwarded: false,
         needleBonusAwarded,
-        sureChipUsed,
+        sureUsed,
         sureBonusAwarded,
-        sureChipConsumed,
-        insertedAtIndex: isCorrect ? clamped : null
+        surePenaltyApplied,
+        sureExtraDelta,
+        objectionOutcome,
+        stolenByPlayerId,
+        stolenByPlayerName,
+        spectatorBetOutcomes,
+        insertedAtIndex: isCorrect ? clamped : null,
+        correctStreak: nextActiveStreak,
+        placementContext,
+        reaction
       };
 
       const updatedPlayers = this.state.players.map((p) => {
+        const betGain = betDeltaByPlayer[p.id] || 0;
         if (p.id === activePlayer.id) {
-          return Object.assign({}, p, {
-            timeline: updatedTl,
+          const nextExtra = Math.max(0, getExtraPoints(p) + (needleBonusAwarded ? 1 : 0) + sureExtraDelta);
+          return withExtraPoints(Object.assign({}, p, {
+            timeline: updatedActiveTl,
             missedCards: isCorrect ? p.missedCards : p.missedCards.concat([song]),
             correctPlacements: p.correctPlacements + (isCorrect ? 1 : 0),
-            bonusPoints: p.bonusPoints + autoBonusPoints,
-            sureChipsRemaining: nextSureChips
-          });
+            correctStreak: nextActiveStreak
+          }), nextExtra);
+        }
+        if (stolenByPlayerId && p.id === stolenByPlayerId && stolenSlotIndex != null) {
+          const nextTl = p.timeline.slice();
+          nextTl.splice(stolenSlotIndex, 0, song);
+          return withExtraPoints(Object.assign({}, p, {
+            timeline: nextTl,
+            correctPlacements: p.correctPlacements + 1,
+            correctStreak: (Number(p.correctStreak) || 0) + 1
+          }), getExtraPoints(p) + betGain);
+        }
+        if (betGain !== 0) {
+          return withExtraPoints(p, getExtraPoints(p) + betGain);
         }
         return p;
       });
@@ -1047,6 +1785,8 @@
         phase: "TURN_REVEALED",
         players: updatedPlayers,
         pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
         reveal,
         battleReveal: null,
         sureActiveByPlayer: {},
@@ -1057,7 +1797,7 @@
     sortLeaderboard(players) {
       return players.slice().sort((a, b) => {
         if (b.timeline.length !== a.timeline.length) return b.timeline.length - a.timeline.length;
-        if (b.bonusPoints !== a.bonusPoints) return b.bonusPoints - a.bonusPoints;
+        if (getExtraPoints(b) !== getExtraPoints(a)) return getExtraPoints(b) - getExtraPoints(a);
         return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
       });
     }
@@ -1091,9 +1831,10 @@
       const isHeadline = contentType === "HEADLINES";
       const headlineBonusMode = normalizeHeadlineBonusMode(st.settings.headlineBonusMode);
 
-      // STRICT ANTI-SPOILER: In TURN_ACTIVE, headline mysteryCard carries ONLY headline text.
+      // STRICT ANTI-SPOILER: In TURN_ACTIVE & TURN_OBJECTION, headline mysteryCard carries ONLY headline text.
       // year, month, monthLabel, category, wikiTitle, and wikiUrl are NEVER exposed before TURN_REVEALED.
-      const mysteryCard = (st.phase === "TURN_ACTIVE" && st.currentMysterySong && isHeadline)
+      const isHiddenMysteryPhase = st.phase === "TURN_ACTIVE" || st.phase === "TURN_OBJECTION";
+      const mysteryCard = (isHiddenMysteryPhase && st.currentMysterySong && isHeadline)
         ? {
             id: `hl_turn_${st.roundNumber}_${st.activePlayerIndex}`,
             contentType: "HEADLINES",
@@ -1101,6 +1842,33 @@
             categoryHintHidden: true
           }
         : null;
+
+      const viewerPlayer = viewerPlayerId ? (st.players.find((p) => p.id === viewerPlayerId) || null) : null;
+      const myBet = viewerPlayerId && st.spectatorBets ? (st.spectatorBets[viewerPlayerId] || null) : null;
+      const po = st.phase === "TURN_OBJECTION" ? st.pendingObjection : null;
+      const objectionClient = po ? {
+        activePlayerId: po.activePlayerId,
+        activePlayerName: (st.players.find((p) => p.id === po.activePlayerId) || {}).name || (active ? active.name : ""),
+        placedSlotIndex: po.placedSlotIndex,
+        deadlineMs: po.deadlineMs,
+        remainingMs: Math.max(0, po.deadlineMs - this.clockNowMs()),
+        totalMs: st.timer.totalMs || this.objectionWindowMs,
+        canObject: Boolean(
+          viewerPlayer &&
+          viewerPlayer.id !== po.activePlayerId &&
+          getExtraPoints(viewerPlayer) >= 1 &&
+          !po.objections[viewerPlayer.id] &&
+          !po.passedPlayerIds[viewerPlayer.id]
+        ),
+        hasClaimed: !!(viewerPlayerId && po.claimedPlayerIds && po.claimedPlayerIds[viewerPlayerId]),
+        hasObjected: !!(viewerPlayerId && po.objections && po.objections[viewerPlayerId]),
+        myObjectionSlot: (viewerPlayerId && po.objections && po.objections[viewerPlayerId])
+          ? po.objections[viewerPlayerId].slotIndex
+          : null,
+        hasPassed: !!(viewerPlayerId && po.passedPlayerIds && po.passedPlayerIds[viewerPlayerId]),
+        objectionCount: Object.keys(po.objections || {}).length,
+        eligibleCount: (po.eligiblePlayerIds || []).length
+      } : null;
 
       return {
         version: st.stateVersion,
@@ -1122,7 +1890,7 @@
         activePlayerId: active ? active.id : null,
         activePlayerName: active ? active.name : null,
         pendingSlotIndex: st.pendingSlotIndex,
-        mysteryCardReady: st.phase === "TURN_ACTIVE" && st.currentMysterySong != null,
+        mysteryCardReady: isHiddenMysteryPhase && st.currentMysterySong != null,
         mysteryCard,
         nextUp: nextPreview ? {
           gameEndsNext: nextPreview.gameEndsNext,
@@ -1137,6 +1905,8 @@
           contentType,
           headlineBonusMode,
           enableBonusMechanics: st.settings.enableBonusMechanics !== false,
+          objectionEnabled: st.settings.objectionEnabled !== false,
+          spectatorBetsEnabled: st.settings.spectatorBetsEnabled !== false,
           targetCards: st.settings.targetCards,
           turnDurationSec: st.settings.turnDurationSec,
           snippetDurationSec: st.settings.snippetDurationSec,
@@ -1153,6 +1923,13 @@
           myElapsedMs: mySub ? mySub.elapsedMs : null,
           mySureActive: st.phase === "TURN_ACTIVE" && viewerPlayerId ? !!(st.sureActiveByPlayer && st.sureActiveByPlayer[viewerPlayerId]) : false
         },
+        spectatorBet: {
+          enabled: st.settings.gameMode === "CLASSIC" && st.settings.spectatorBetsEnabled !== false,
+          myPick: myBet && !myBet.voidedByObjection ? myBet.pick : null,
+          voidedByObjection: !!(myBet && myBet.voidedByObjection),
+          betCount: Object.values(st.spectatorBets || {}).filter((b) => !b.voidedByObjection).length
+        },
+        objection: objectionClient,
         timer: {
           enabled: st.timer.enabled,
           totalMs: st.timer.totalMs,
@@ -1175,7 +1952,7 @@
               positionMs: audio.positionMs || 0,
               durationMs: audio.durationMs || 0,
               errorMessage: audio.errorMessage || null,
-              previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_REVEALED")
+              previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_OBJECTION" || st.phase === "TURN_REVEALED")
                 ? (typeof audio.previewUrl === "string" && /^https?:\/\//i.test(audio.previewUrl) ? audio.previewUrl : null)
                 : null,
               trackToken: Number(audio.trackToken) || 0,
@@ -1188,13 +1965,16 @@
             : (st.settings.gameMode === "BATTLE"
                 ? (p.id === viewerPlayerId ? isOwnSure : false)
                 : (active != null && p.id === active.id ? isOwnSure : false));
+          const extra = getExtraPoints(p);
           return {
             id: p.id,
             name: p.name,
             avatarColor: p.avatarColor,
             avatarEmoji: p.avatarEmoji,
-            bonusPoints: p.bonusPoints,
-            sureChipsRemaining: typeof p.sureChipsRemaining === "number" ? p.sureChipsRemaining : SURE_CHIPS_PER_GAME,
+            extraPoints: extra,
+            bonusPoints: extra,
+            correctStreak: Number(p.correctStreak) || 0,
+            isSureActive: visibleSureActive,
             sureActive: visibleSureActive,
             cardCount: p.timeline.length,
             missedCount: p.missedCards.length,
@@ -1218,17 +1998,26 @@
           titleBonusAwarded: st.reveal.titleBonusAwarded,
           artistBonusAwarded: st.reveal.artistBonusAwarded,
           needleBonusAwarded: !!st.reveal.needleBonusAwarded,
-          sureChipUsed: !!st.reveal.sureChipUsed,
+          sureUsed: !!st.reveal.sureUsed,
           sureBonusAwarded: !!st.reveal.sureBonusAwarded,
-          sureChipConsumed: !!st.reveal.sureChipConsumed,
+          surePenaltyApplied: !!st.reveal.surePenaltyApplied,
+          sureExtraDelta: Number(st.reveal.sureExtraDelta) || 0,
+          objectionOutcome: st.reveal.objectionOutcome || null,
+          stolenByPlayerId: st.reveal.stolenByPlayerId || null,
+          stolenByPlayerName: st.reveal.stolenByPlayerName || null,
+          spectatorBetOutcomes: Array.isArray(st.reveal.spectatorBetOutcomes) ? st.reveal.spectatorBetOutcomes : [],
           autoBonusPoints: computeAutoBonusPoints(st.reveal),
           manualBonusPoints: computeManualBonusPoints(st.reveal),
           bonusPointsEarned: computeRevealBonusPoints(st.reveal),
-          insertedAtIndex: st.reveal.insertedAtIndex
+          insertedAtIndex: st.reveal.insertedAtIndex,
+          correctStreak: Number(st.reveal.correctStreak) || 0,
+          placementContext: st.reveal.placementContext || null,
+          reaction: st.reveal.reaction || null
         } : null,
         battleReveal: (st.phase === "TURN_REVEALED" && st.battleReveal) ? {
           song: songToClientJson(st.battleReveal.song),
-          outcomes: st.battleReveal.outcomes
+          outcomes: st.battleReveal.outcomes,
+          reaction: st.battleReveal.reaction || null
         } : null
       };
     }
@@ -1254,13 +2043,23 @@
           if (req.playerId) this.previewSlot(req.playerId, req.slotIndex);
           return { ok: true };
         case "/api/sure":
-          return this.setSureChip(req.playerId, !!req.active);
+          return this.setSureActive(req.playerId, !!req.active);
+        case "/api/bet":
+          return this.placeSpectatorBet(req.playerId, req.pick);
         case "/api/place":
           return this.placeCard(
             req.playerId,
             req.slotIndex,
             typeof req.sureActive === "boolean" ? req.sureActive : undefined
           );
+        case "/api/objection/claim":
+          return this.claimObjection(req.playerId);
+        case "/api/objection/cancel":
+          return this.cancelClaimObjection(req.playerId);
+        case "/api/objection":
+          return this.submitObjection(req.playerId, req.slotIndex);
+        case "/api/objection/pass":
+          return this.passObjection(req.playerId);
         case "/api/unplace":
           return this.unplaceBattleCard(req.playerId);
         case "/api/bonus":
@@ -1290,8 +2089,15 @@
 
   const exported = {
     WebGameEngine,
-    SURE_CHIPS_PER_GAME,
+    OBJECTION_WINDOW_MS,
     isNeedleEyeSlot,
+    formatInterval,
+    computePlacementContext,
+    REACTION_PRIORITY,
+    REACTION_SVG_BY_TYPE,
+    REACTION_POOLS,
+    pickReactionType,
+    formatReactionComment,
     eraHexForYear,
     eraLabelForYear,
     computeBattleSpeedBonuses,

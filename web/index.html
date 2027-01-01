@@ -134,6 +134,18 @@
         <line x1="5.6" y1="10.4" x2="14.4" y2="10.4" stroke="#201547" stroke-width="1.6" stroke-linecap="round" />
         <line x1="5.6" y1="13.4" x2="12.6" y2="13.4" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" />
       </symbol>
+      <!-- Einspruch! (Karte klauen, 1 Extra) -->
+      <symbol id="icon-objection" viewBox="0 0 20 20">
+        <path d="M 10 2.4 L 17 5.2 V 9.8 C 17 13.7 13.9 16.5 10 17.8 C 6.1 16.5 3 13.7 3 9.8 V 5.2 Z" fill="#F3E8FF" stroke="#201547" stroke-width="1.7" stroke-linejoin="round" />
+        <line x1="10" y1="6.4" x2="10" y2="11.1" stroke="#6E1B8E" stroke-width="2.2" stroke-linecap="round" />
+        <circle cx="10" cy="14" r="1.25" fill="#F8245B" />
+      </symbol>
+      <!-- Zuschauer-Wette (+1 Extra) -->
+      <symbol id="icon-bet" viewBox="0 0 20 20">
+        <rect x="2.4" y="4.2" width="15.2" height="11.6" rx="3" fill="#FFFFFF" stroke="#201547" stroke-width="1.6" />
+        <path d="M 5.6 10.2 L 8 12.6 L 11.4 8.2" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="14.4" cy="10" r="1.8" fill="#FFC814" stroke="#201547" stroke-width="1.2" />
+      </symbol>
       <!-- Externer Link -->
       <symbol id="icon-external-link" viewBox="0 0 16 16">
         <path d="M 12.5 9 V 12.2 A 1.3 1.3 0 0 1 11.2 13.5 H 3.8 A 1.3 1.3 0 0 1 2.5 12.2 V 4.8 A 1.3 1.3 0 0 1 3.8 3.5 H 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
@@ -287,9 +299,9 @@
           </button>
         </div>
 
-        <!-- Headline Mode Source Pill (In-Game only, replaces audio controls in HEADLINES mode) -->
+        <!-- Headline Mode Source Pill (In-Game only, single active topic/Press icon) -->
         <div id="headlineSourcePill" class="topbar-headline-pill hidden" aria-label="Wikipedia-Schlagzeilen-Modus">
-          <span id="headlineSourceWikiIcon" class="tl-icon-slot" aria-hidden="true"></span>
+          <span id="headlineSourceWikiIcon" class="tl-icon-slot hidden" aria-hidden="true"></span>
           <span id="headlineSourceTopicIcon" class="tl-icon-slot" aria-hidden="true"></span>
           <span id="headlineSourceLabel" class="headline-source-label">Headlines</span>
         </div>
@@ -513,10 +525,16 @@
               </div>
             </div>
           </div>
-          <button id="btnSureChip" class="sure-chip-btn hidden" type="button" aria-pressed="false" aria-label="Sicher!-Konfidenz-Chip umschalten">
-            <span id="sureChipIcon" class="tl-icon-slot" aria-hidden="true"></span>
-            <span id="sureChipLabel" class="sure-chip-label">Sicher! · 2</span>
-          </button>
+          <div id="deckActionBar" class="deck-action-bar">
+            <span id="headlinePortraitHint" class="headline-portrait-hint hidden">
+              <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-drag" /></svg>
+              <span>Ziehen oder Lücke tippen</span>
+            </span>
+            <button id="btnSureChip" class="sure-chip-btn hidden" type="button" aria-pressed="false" aria-label="Sicher! setzen (ab 1 Extra)">
+              <span id="sureChipIcon" class="tl-icon-slot sure-chip-icon" aria-hidden="true"></span>
+              <span id="sureChipLabel" class="sure-chip-label">Sicher! · ab 1 Extra</span>
+            </button>
+          </div>
           <div id="dragTipHint" class="drag-tip">
             <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-drag" /></svg>
             <span>Halten &amp; ziehen</span>
@@ -540,24 +558,75 @@
               <button id="btnViewActive" class="spec-tab active" type="button" role="tab" aria-selected="true">Live</button>
               <button id="btnViewMine" class="spec-tab" type="button" role="tab" aria-selected="false">Deine</button>
             </div>
-            <span id="placementModeBadge" class="badge badge-drag-target hidden">Karte hier ablegen</span>
           </div>
 
-          <!-- Read-only Active Headline Banner (for Classic spectators & locked-in Battle players) -->
+          <!-- Read-only Active Headline Banner (for Classic spectators & slim drag reminder) -->
           <div id="headlineSpectatorBanner" class="headline-spectator-banner hidden" aria-live="polite">
             <div id="headlineSpectatorHeaderSlot" class="headline-spectator-header"></div>
             <div id="headlineSpectatorText" class="headline-spectator-text"></div>
           </div>
 
-          <!-- Battle Mode Waiting Banner (shown after player locks in their card) -->
+          <!-- Battle Mode Compact Single-Row Waiting Banner (Headline/Music cue + Green Status Chip) -->
           <div id="battleLockedBanner" class="battle-locked-banner hidden" aria-live="polite">
             <div class="battle-locked-left">
-              <span class="battle-check-icon" aria-hidden="true">
-                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><use href="#icon-check" /></svg>
-              </span>
-              <span id="battleLockedText">Eingeloggt! Warte auf Mitspieler…</span>
+              <span id="battleLockedIcon" class="battle-locked-mode-icon" aria-hidden="true"></span>
+              <div class="battle-locked-copy">
+                <div id="battleLockedHeadline" class="battle-locked-headline hidden"></div>
+                <span id="battleLockedText" class="battle-locked-sub">Eingeloggt · Warte auf Mitspieler…</span>
+              </div>
             </div>
-            <span id="battleLockedCounter" class="battle-locked-count">1 / 2</span>
+            <div id="battleLockedStatusChip" class="battle-locked-status-chip" title="Ziehen zum Verschieben">
+              <div class="battle-locked-chip-top">
+                <span class="battle-check-icon" aria-hidden="true">
+                  <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
+                </span>
+                <span id="battleLockedChipText" class="battle-locked-chip-main">0,0 s · 1/2</span>
+                <span id="battleLockedCounter" class="battle-locked-count hidden">1 / 2</span>
+              </div>
+              <span class="battle-locked-chip-hint">Ziehen zum Verschieben</span>
+            </div>
+          </div>
+
+          <!-- Spectator Bet Compact Dock (Classic TURN_ACTIVE, non-active players, +1 Extra) -->
+          <div id="spectatorBetBar" class="spectator-bet-bar hidden" role="group" aria-label="Zuschauer-Wette">
+            <div class="spectator-bet-left">
+              <span class="spectator-bet-icon" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-bet" /></svg>
+              </span>
+              <span id="spectatorBetPrompt" class="spectator-bet-prompt">Tipp (+1 Extra):</span>
+            </div>
+            <div class="spectator-bet-actions">
+              <button id="btnBetHit" class="spectator-bet-btn is-hit" type="button" aria-pressed="false">
+                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><use href="#icon-check" /></svg>
+                <span>Schafft er</span>
+              </button>
+              <button id="btnBetMiss" class="spectator-bet-btn is-miss" type="button" aria-pressed="false">
+                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><use href="#icon-cross" /></svg>
+                <span>Daneben</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Einspruch! Bar (Classic TURN_OBJECTION: 1 Extra stake to steal card) -->
+          <div id="objectionBar" class="objection-bar hidden" role="region" aria-live="polite" aria-label="Einspruch-Fenster">
+            <div class="objection-bar-left">
+              <span class="objection-bar-icon" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><use href="#icon-objection" /></svg>
+              </span>
+              <div class="objection-bar-copy">
+                <div id="objectionBarTitle" class="objection-bar-title">Einspruch-Fenster läuft…</div>
+                <div id="objectionBarSub" class="objection-bar-sub hidden"></div>
+              </div>
+            </div>
+            <div id="objectionBarActions" class="objection-bar-actions">
+              <span id="objectionCountdownBadge" class="objection-countdown-pill">5 s</span>
+              <button id="btnObjectionStart" class="objection-btn-primary hidden" type="button">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-objection" /></svg>
+                <span>Einspruch! (1 Extra)</span>
+              </button>
+              <button id="btnObjectionPass" class="objection-btn-ghost hidden" type="button">Passt / Weiter</button>
+              <button id="btnObjectionCancel" class="objection-btn-ghost hidden" type="button">Abbrechen</button>
+            </div>
           </div>
 
           <div id="timelineScroll" class="timeline-track timeline-scroll" role="region" aria-label="Kartenreihe"></div>
@@ -574,137 +643,152 @@
       </div>
     </main>
 
-    <!-- Shared 3D Card Flip Reveal Overlay (Rock-solid sizing in Portrait & Landscape!) -->
+    <!-- Shared 3D Card Flip Reveal Overlay (3-Zone Viewport-Safe Modal: Scrollable Body + Fixed Footer!) -->
     <div id="revealOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="revealStatusTitle">
       <div class="reveal-sheet">
-        <!-- Left: True Two-Sided 3D Flipping Physical Card + Outcome FX -->
-        <div id="revealCardStage" class="reveal-card-stage">
-          <div id="cardFxLayer" class="card-fx-layer" aria-hidden="true"></div>
-          <div id="cardOutcomeStamp" class="card-outcome-stamp hidden" aria-hidden="true"></div>
+        <div class="reveal-body">
+          <!-- Left (Landscape) / Compact Top Card (Portrait): True Two-Sided 3D Flipping Physical Card + Outcome FX -->
+          <div id="revealCardStage" class="reveal-card-stage">
+            <div id="cardFxLayer" class="card-fx-layer" aria-hidden="true"></div>
+            <div id="cardOutcomeStamp" class="card-outcome-stamp hidden" aria-hidden="true"></div>
 
-          <div id="flipCardScene" class="flip-card-scene">
-            <div id="flipCardInner" class="flip-card-inner">
-              <!-- Face 1: Face-Down Card Back -->
-              <div id="revealCardBackFace" class="flip-face flip-face-back playing-card card-back-face mystery-card has-animated-back">
-                <div class="card-back-inner card-back-full">
-                  <div id="revealCardBackSlot" class="card-back-svg-mount"></div>
+            <div id="flipCardScene" class="flip-card-scene">
+              <div id="flipCardInner" class="flip-card-inner">
+                <!-- Face 1: Face-Down Card Back -->
+                <div id="revealCardBackFace" class="flip-face flip-face-back playing-card card-back-face mystery-card has-animated-back">
+                  <div class="card-back-inner card-back-full">
+                    <div id="revealCardBackSlot" class="card-back-svg-mount"></div>
+                  </div>
+                </div>
+                <!-- Face 2: Colorful Revealed Era Card Front -->
+                <div id="revealEraCard" class="flip-face flip-face-front playing-card era-front-face">
+                  <div class="card-glitter-sweep" aria-hidden="true"></div>
+                  <svg class="card-crack-svg" viewBox="0 0 180 250" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="crack-main" d="M 16 146 L 56 128 L 84 142 L 122 112 L 168 96" />
+                    <path class="crack-branch" d="M 56 128 L 42 94 M 84 142 L 98 182 M 122 112 L 138 78" />
+                  </svg>
+
+                  <div class="era-front-top">
+                    <span id="revealEraTag" class="era-pill">80er</span>
+                    <span id="revealCornerIcon" class="era-pill era-pill-icon" aria-hidden="true"></span>
+                  </div>
+                  <div id="revealYear" class="reveal-year">1984</div>
+                  <div id="revealMonthLine" class="reveal-month-line hidden"></div>
+                  <div id="revealCategoryBadge" class="reveal-category-badge hidden"></div>
+                  <div class="era-front-bottom">
+                    <div id="revealTitle" class="reveal-song-title">Purple Rain</div>
+                    <div id="revealArtist" class="reveal-song-artist">Prince</div>
+                  </div>
                 </div>
               </div>
-              <!-- Face 2: Colorful Revealed Era Card Front -->
-              <div id="revealEraCard" class="flip-face flip-face-front playing-card era-front-face">
-                <div class="card-glitter-sweep" aria-hidden="true"></div>
-                <svg class="card-crack-svg" viewBox="0 0 180 250" preserveAspectRatio="none" aria-hidden="true">
-                  <path class="crack-main" d="M 16 146 L 56 128 L 84 142 L 122 112 L 168 96" />
-                  <path class="crack-branch" d="M 56 128 L 42 94 M 84 142 L 98 182 M 122 112 L 138 78" />
-                </svg>
+            </div>
 
-                <div class="era-front-top">
-                  <span id="revealEraTag" class="era-pill">80er</span>
-                  <span id="revealCornerIcon" class="era-pill era-pill-icon" aria-hidden="true"></span>
-                </div>
-                <div id="revealYear" class="reveal-year">1984</div>
-                <div id="revealMonthLine" class="reveal-month-line hidden"></div>
-                <div id="revealCategoryBadge" class="reveal-category-badge hidden"></div>
-                <div class="era-front-bottom">
-                  <div id="revealTitle" class="reveal-song-title">Purple Rain</div>
-                  <div id="revealArtist" class="reveal-song-artist">Prince</div>
-                </div>
+            <!-- Shattering Halves Container (shown when a wrong card breaks apart) -->
+            <div id="shatterContainer" class="shatter-container hidden" aria-hidden="true"></div>
+
+            <!-- Empty Discarded Slot Left Behind After Wrong Card Breaks Away -->
+            <div id="discardedGhostCard" class="discarded-ghost-card hidden">
+              <div class="discarded-icon" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><use href="#icon-cross" /></svg>
               </div>
+              <div class="discarded-label">KARTE VERWORFEN</div>
+              <div id="discardedYear" class="discarded-year">1984</div>
+              <div id="discardedTitle" class="discarded-title">Purple Rain</div>
+              <div id="discardedArtist" class="discarded-artist">Prince</div>
             </div>
           </div>
 
-          <!-- Shattering Halves Container (shown when a wrong card breaks apart) -->
-          <div id="shatterContainer" class="shatter-container hidden" aria-hidden="true"></div>
-
-          <!-- Empty Discarded Slot Left Behind After Wrong Card Breaks Away -->
-          <div id="discardedGhostCard" class="discarded-ghost-card hidden">
-            <div class="discarded-icon" aria-hidden="true">
-              <svg class="tl-svg-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><use href="#icon-cross" /></svg>
+          <!-- Right (Landscape) / Below Card (Portrait): Reaction Header, Placement Strip, Summary + Wiki, Bonuses -->
+          <div class="reveal-details">
+            <div id="revealReactionHeader" class="reveal-reaction-header">
+              <div id="revealReactionIcon" class="reveal-reaction-icon hidden" aria-hidden="true"></div>
+              <div class="reveal-reaction-copy">
+                <div id="revealResultBadge" class="reveal-badge ok">RICHTIG EINGEREIHT!</div>
+                <h2 id="revealStatusTitle" class="reveal-headline">Max behält die Karte!</h2>
+                <div id="revealOutcomeSub" class="reveal-outcome-sub hidden"></div>
+              </div>
             </div>
-            <div class="discarded-label">KARTE VERWORFEN</div>
-            <div id="discardedYear" class="discarded-year">1984</div>
-            <div id="discardedTitle" class="discarded-title">Purple Rain</div>
-            <div id="discardedArtist" class="discarded-artist">Prince</div>
+            <div id="revealPlacementStrip" class="reveal-placement-strip hidden" aria-live="polite"></div>
+            <div id="revealSongSummary" class="reveal-song-summary">
+              <span id="revealSongSummaryIcon" class="tl-icon-slot" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-music" /></svg>
+              </span>
+              <span id="revealSongSummaryText">Purple Rain — Prince (1984)</span>
+            </div>
+
+            <div id="revealContextBox" class="reveal-context-box hidden">
+              <div id="revealSummaryRow" class="reveal-context-summary hidden" role="button" tabindex="0" aria-expanded="false" aria-label="Zusammenfassung auf- oder zuklappen">
+                <span id="revealContextIcon" class="reveal-context-icon" aria-hidden="true"></span>
+                <div class="reveal-context-copy">
+                  <span id="revealContextText" class="reveal-context-text"></span>
+                </div>
+              </div>
+              <div id="revealContextFooter" class="reveal-context-footer hidden">
+                <button id="revealContextMore" class="reveal-context-more hidden" type="button" aria-expanded="false">Mehr ⌄</button>
+                <div id="revealWikiRow" class="reveal-wiki-row hidden">
+                  <a id="revealWikiLink" class="reveal-wiki-link" href="https://de.wikipedia.org" target="_blank" rel="noopener noreferrer">
+                    <span id="revealWikiLinkIcon" class="tl-icon-slot" aria-hidden="true"></span>
+                    <span id="revealWikiLinkLabel">Wikipedia</span>
+                    <span id="revealWikiExtIcon" class="tl-icon-slot" aria-hidden="true"></span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div id="revealObjectionBanner" class="reveal-objection-banner hidden" aria-live="polite"></div>
+
+            <div id="revealAutoBonusBar" class="reveal-auto-bonus-bar hidden" aria-live="polite"></div>
+
+            <div id="classicBonusBox" class="bonus-box">
+              <div class="bonus-box-header">
+                <span class="bonus-box-title">
+                  <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-star" /></svg>
+                  <span>Extrapunkte bestätigen</span>
+                </span>
+                <strong id="revealBonusTotal">+0 Punkte</strong>
+              </div>
+              <p id="bonusHintText" class="bonus-hint">Wurden Titel und/oder Interpret richtig erraten?</p>
+              <div class="bonus-toggle-row">
+                <label id="btnBonusTitle" class="bonus-toggle-pill" for="chkBonusTitleInput">
+                  <input id="chkBonusTitleInput" class="tl-sr-checkbox" type="checkbox" />
+                  <span class="bonus-pill-circle" id="chkTitle" aria-hidden="true">
+                    <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
+                  </span>
+                  <span id="bonusIcon1" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
+                  <span id="bonusLabel1">Titel (+1)</span>
+                </label>
+                <label id="btnBonusArtist" class="bonus-toggle-pill" for="chkBonusArtistInput">
+                  <input id="chkBonusArtistInput" class="tl-sr-checkbox" type="checkbox" />
+                  <span class="bonus-pill-circle" id="chkArtist" aria-hidden="true">
+                    <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
+                  </span>
+                  <span id="bonusIcon2" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
+                  <span id="bonusLabel2">Interpret (+1)</span>
+                </label>
+              </div>
+              <div id="perfectComboNote" class="combo-note hidden">
+                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-star" /></svg>
+                <span>Perfekt-Bonus: Beides richtig = +3 Extrapunkte!</span>
+              </div>
+            </div>
+
+            <!-- Battle Mode Round Outcomes & Speed Bonus Breakdown -->
+            <div id="battleOutcomesBox" class="battle-outcomes-box hidden">
+              <div class="bonus-box-header">
+                <span class="bonus-box-title">
+                  <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-battle" /></svg>
+                  <span>Runden-Ergebnis &amp; Speed-Bonus</span>
+                </span>
+                <strong id="battleCorrectSummary">0/0 richtig</strong>
+              </div>
+              <div id="battleOutcomesList" class="battle-outcomes-list"></div>
+            </div>
           </div>
         </div>
 
-        <!-- Right: Outcome, Bonus Points & Next Turn -->
-        <div class="reveal-details">
-          <div id="revealResultBadge" class="reveal-badge ok">RICHTIG EINGEREIHT!</div>
-          <h2 id="revealStatusTitle" class="reveal-headline">Max behält die Karte!</h2>
-          <div id="revealSongSummary" class="reveal-song-summary">
-            <span id="revealSongSummaryIcon" class="tl-icon-slot" aria-hidden="true">
-              <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-music" /></svg>
-            </span>
-            <span id="revealSongSummaryText">Purple Rain — Prince (1984)</span>
-          </div>
-
-          <div id="revealContextBox" class="reveal-context-box hidden">
-            <div id="revealSummaryRow" class="reveal-context-summary hidden" role="button" tabindex="0" aria-expanded="false" aria-label="Zusammenfassung auf- oder zuklappen">
-              <span id="revealContextIcon" class="reveal-context-icon" aria-hidden="true"></span>
-              <div class="reveal-context-copy">
-                <span id="revealContextText" class="reveal-context-text"></span>
-                <span id="revealContextMore" class="reveal-context-more hidden">Mehr</span>
-              </div>
-            </div>
-            <div id="revealWikiRow" class="reveal-wiki-row hidden">
-              <a id="revealWikiLink" class="reveal-wiki-link" href="https://de.wikipedia.org" target="_blank" rel="noopener noreferrer">
-                <span id="revealWikiLinkIcon" class="tl-icon-slot" aria-hidden="true"></span>
-                <span id="revealWikiLinkLabel">Mehr auf Wikipedia</span>
-                <span id="revealWikiExtIcon" class="tl-icon-slot" aria-hidden="true"></span>
-              </a>
-            </div>
-          </div>
-
-          <div id="revealAutoBonusBar" class="reveal-auto-bonus-bar hidden" aria-live="polite"></div>
-
-          <div id="classicBonusBox" class="bonus-box">
-            <div class="bonus-box-header">
-              <span class="bonus-box-title">
-                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-star" /></svg>
-                <span>Extrapunkte bestätigen</span>
-              </span>
-              <strong id="revealBonusTotal">+0 Punkte</strong>
-            </div>
-            <p id="bonusHintText" class="bonus-hint">Wurden Titel und/oder Interpret richtig erraten?</p>
-            <div class="bonus-toggle-row">
-              <label id="btnBonusTitle" class="bonus-toggle-pill" for="chkBonusTitleInput">
-                <input id="chkBonusTitleInput" class="tl-sr-checkbox" type="checkbox" />
-                <span class="bonus-pill-circle" id="chkTitle" aria-hidden="true">
-                  <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
-                </span>
-                <span id="bonusIcon1" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
-                <span id="bonusLabel1">Titel (+1)</span>
-              </label>
-              <label id="btnBonusArtist" class="bonus-toggle-pill" for="chkBonusArtistInput">
-                <input id="chkBonusArtistInput" class="tl-sr-checkbox" type="checkbox" />
-                <span class="bonus-pill-circle" id="chkArtist" aria-hidden="true">
-                  <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
-                </span>
-                <span id="bonusIcon2" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
-                <span id="bonusLabel2">Interpret (+1)</span>
-              </label>
-            </div>
-            <div id="perfectComboNote" class="combo-note hidden">
-              <svg class="tl-svg-icon" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><use href="#icon-star" /></svg>
-              <span>Perfekt-Bonus: Beides richtig = +3 Extrapunkte!</span>
-            </div>
-          </div>
-
-          <!-- Battle Mode Round Outcomes & Speed Bonus Breakdown -->
-          <div id="battleOutcomesBox" class="battle-outcomes-box hidden">
-            <div class="bonus-box-header">
-              <span class="bonus-box-title">
-                <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-battle" /></svg>
-                <span>Runden-Ergebnis &amp; Speed-Bonus</span>
-              </span>
-              <strong id="battleCorrectSummary">0/0 richtig</strong>
-            </div>
-            <div id="battleOutcomesList" class="battle-outcomes-list"></div>
-          </div>
-
+        <!-- Fixed Non-Scrolling Reveal Footer (CTA Always Reachable in Portrait & Landscape!) -->
+        <div class="reveal-footer">
           <div id="revealNextUpBanner" class="next-up-status hidden" aria-live="polite"></div>
-
           <button id="btnNextTurn" class="btn-primary btn-full" type="button">Nächster Zug →</button>
           <div id="waitHostNextNote" class="muted center-text hidden">Warte auf den Host für den nächsten Zug…</div>
         </div>
@@ -779,7 +863,6 @@
         <div id="dragGhostHeadlineBody" class="drag-ghost-headline hidden" aria-hidden="true">
           <div class="drag-ghost-press-bar" aria-hidden="true"></div>
           <div id="dragGhostHeadlineText" class="drag-ghost-headline-text"></div>
-          <div class="drag-ghost-headline-foot">Ablegen…</div>
         </div>
       </div>
     </div>

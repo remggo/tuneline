@@ -132,6 +132,8 @@
     contentType: "MUSIC",
     headlineBonusMode: "YEAR_AND_BONUS",
     enableBonusMechanics: true,
+    objectionEnabled: true,
+    spectatorBetsEnabled: true,
     targetCards: 12,
     turnDurationSec: 30,
     snippetDurationSec: 30,
@@ -192,6 +194,8 @@
       contentType: normalizeContentType(r.contentType),
       headlineBonusMode: normalizeHeadlineBonusMode(r.headlineBonusMode),
       enableBonusMechanics: r.enableBonusMechanics !== false,
+      objectionEnabled: r.objectionEnabled !== false,
+      spectatorBetsEnabled: r.spectatorBetsEnabled !== false,
       targetCards,
       turnDurationSec,
       snippetDurationSec,
@@ -1000,7 +1004,9 @@
       } else {
         rows.push(makeInfoRow("Hörproben-Länge", `${rules.snippetDurationSec} Sekunden`));
       }
-      rows.push(makeInfoRow("Nadelöhr & Sicher!-Chips", rules.enableBonusMechanics ? "Aktiv" : "Aus"));
+      rows.push(makeInfoRow("Nadelöhr & Sicher! (Extra)", rules.enableBonusMechanics ? "Aktiv" : "Aus"));
+      rows.push(makeInfoRow("Einspruch! (Kartenklau)", rules.objectionEnabled ? "Aktiv (1 Extra)" : "Aus"));
+      rows.push(makeInfoRow("Zuschauer-Wette", rules.spectatorBetsEnabled ? "Aktiv (+1 Extra)" : "Aus"));
       rows.push(makeInfoRow("Jahrzehnte-Filter", decades === "Alle" ? "Alle Jahrzehnte" : decades));
       rows.push(makeInfoRow("Extrapunkte & Moduswechsel bestätigen", rules.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"));
       if (!isHeadline) {
@@ -1131,14 +1137,14 @@
     ]);
     container.appendChild(fineTuneGrid);
 
-    // 2b. Compact Bonus-Mechanics Switch (Musik & Headlines): Nadelöhr & Sicher!-Chips
+    // 2b. Compact Bonus-Mechanics Switch (Musik & Headlines): Nadelöhr & Sicher! (unified Extra currency)
     const needleSvg = icons && icons.SVG_NEEDLE ? icons.SVG_NEEDLE : "";
     const sureSvg = icons && icons.SVG_SURE_CHIP ? icons.SVG_SURE_CHIP : "";
     const bonusSwitchRow = makeSwitchRow(
-      "Nadelöhr & Sicher!-Chips",
+      "Nadelöhr & Sicher! (Extra)",
       rules.enableBonusMechanics,
       (val) => onChange({ enableBonusMechanics: val }),
-      "+1 für enge Lücken (≤ 2 J.) & 2 Risiko-Chips"
+      "+1 für enge Lücken (≤ 2 J.) & Sicher! (+1 / −1 ab 1 Extra)"
     );
     bonusSwitchRow.setAttribute("data-rule-toggle", "bonus-mechanics");
     container.appendChild(el("div", { className: "tl-section-card tl-bonus-mechanics-card" }, [
@@ -1248,6 +1254,18 @@
 
     if (advancedOpen) {
       const switchItems = [
+        makeSwitchRow(
+          "Einspruch! (Kartenklau, 1 Extra)",
+          rules.objectionEnabled,
+          (val) => onChange({ objectionEnabled: val }),
+          "Im Klassisch-Modus ab 1 Extra Karte vom aktiven Spieler klauen"
+        ),
+        makeSwitchRow(
+          "Zuschauer-Wette (+1 Extra)",
+          rules.spectatorBetsEnabled,
+          (val) => onChange({ spectatorBetsEnabled: val }),
+          "Mitspieler tippen auf Treffer oder Daneben und verdienen +1 Extra"
+        ),
         makeSwitchRow(
           "Extrapunkte & Moduswechsel bestätigen",
           rules.allowActivePlayerBonusCheck,

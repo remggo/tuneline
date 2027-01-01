@@ -2459,6 +2459,26 @@
       );
     }
 
+    // Optional Web-Audio Reveal Sound Effects toggle (default ON, persisted in localStorage)
+    const sfxApi = root.TuneLineRevealSfx;
+    const sfxEnabled = sfxApi && typeof sfxApi.isEnabled === "function"
+      ? sfxApi.isEnabled()
+      : true;
+    cardChildren.push(
+      makeSwitchRow(
+        "Soundeffekte (Auflösung)",
+        sfxEnabled,
+        (checked) => {
+          if (root.TuneLineRevealSfx && typeof root.TuneLineRevealSfx.setEnabled === "function") {
+            root.TuneLineRevealSfx.setEnabled(checked);
+            if (checked && typeof root.TuneLineRevealSfx.play === "function") {
+              root.TuneLineRevealSfx.play("STANDARD_HIT");
+            }
+          }
+        }
+      )
+    );
+
     container.appendChild(el("div", { className: "tl-section-card" }, cardChildren));
   }
 
@@ -2667,7 +2687,7 @@
 
     // 4. Game & Room Actions: Secondary "Zurück zur Lobby" (Host) + clearly separated Danger Zone below
     if (isHost) {
-      const isActiveRound = snap.phase === "TURN_ACTIVE" || snap.phase === "TURN_REVEALED";
+      const isActiveRound = snap.phase === "TURN_ACTIVE" || snap.phase === "TURN_OBJECTION" || snap.phase === "TURN_REVEALED";
       container.appendChild(el("button", {
         type: "button",
         className: "tl-btn tl-btn-outline",
