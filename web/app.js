@@ -336,17 +336,38 @@
     `;
   }
 
+  function isNeedleEyeSlotClient(cards, slotIdx) {
+    if (!Array.isArray(cards) || slotIdx == null) return false;
+    const idx = Number(slotIdx);
+    if (!Number.isInteger(idx) || idx <= 0 || idx >= cards.length) return false;
+    const leftYear = Number(cards[idx - 1] && cards[idx - 1].year);
+    const rightYear = Number(cards[idx] && cards[idx].year);
+    if (!Number.isFinite(leftYear) || !Number.isFinite(rightYear)) return false;
+    const diff = rightYear - leftYear;
+    return diff >= 0 && diff <= 2;
+  }
+
+  let lastRevealSummarySongId = null;
+
   function updateRevealWikiAndMeta(song, isHl) {
     const monthLineEl = $("revealMonthLine");
     const catBadgeEl = $("revealCategoryBadge");
     const summaryIconEl = $("revealSongSummaryIcon");
     const summaryTextEl = $("revealSongSummaryText");
+    const contextBoxEl = $("revealContextBox");
+    const summaryRowEl = $("revealSummaryRow");
+    const contextIconEl = $("revealContextIcon");
+    const contextTextEl = $("revealContextText");
+    const contextMoreEl = $("revealContextMore");
     const wikiRowEl = $("revealWikiRow");
     const wikiLinkEl = $("revealWikiLink");
     const wikiLinkIconEl = $("revealWikiLinkIcon");
     const wikiLinkLabelEl = $("revealWikiLinkLabel");
     const wikiExtIconEl = $("revealWikiExtIcon");
     const icons = pressIcons();
+
+    const cleanSummary = (song && typeof song.summary === "string") ? song.summary.trim() : "";
+    const validUrl = isHl ? safeWikiUrl(song && song.wikiUrl) : "";
 
     if (isHl) {
       const mFull = fullMonthLabel(song.month, song.monthLabel);
@@ -374,26 +395,6 @@
           ? `${headlineStr} (${mFull} ${song.year})`
           : `${headlineStr} (${song.year})`;
       }
-      const validUrl = safeWikiUrl(song.wikiUrl);
-      if (wikiRowEl && wikiLinkEl) {
-        if (validUrl) {
-          wikiLinkEl.href = validUrl;
-          if (wikiLinkIconEl && icons && icons.SVG_WIKI_SOURCE) {
-            wikiLinkIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
-          }
-          if (wikiLinkLabelEl) {
-            wikiLinkLabelEl.textContent = song.wikiTitle
-              ? `Wikipedia: ${song.wikiTitle}`
-              : "Quelle auf Wikipedia lesen";
-          }
-          if (wikiExtIconEl && icons && icons.SVG_EXT_LINK) {
-            wikiExtIconEl.innerHTML = icons.SVG_EXT_LINK;
-          }
-          wikiRowEl.classList.remove("hidden");
-        } else {
-          wikiRowEl.classList.add("hidden");
-        }
-      }
     } else {
       if (monthLineEl) {
         monthLineEl.textContent = "";
@@ -409,9 +410,90 @@
       if (summaryTextEl) {
         summaryTextEl.textContent = `${song.title} — ${song.artist} (${song.year})`;
       }
-      if (wikiRowEl) {
+    }
+
+    // Compact collapsible summary (Musik & Headlines — hidden cleanly when absent!)
+    const songKey = song ? `${song.id || ""}|${cleanSummary}` : "";
+    if (summaryRowEl && contextTextEl) {
+      if (cleanSummary) {
+        if (lastRevealSummarySongId !== songKey) {
+          lastRevealSummarySongId = songKey;
+          summaryRowEl.classList.remove("is-expanded");
+          summaryRowEl.setAttribute("aria-expanded", "false");
+        }
+        if (contextIconEl) {
+          contextIconEl.innerHTML = (icons && icons.SVG_SUMMARY) ? icons.SVG_SUMMARY : svgIcon("icon-summary", 18);
+        }
+        contextTextEl.textContent = cleanSummary;
+        summaryRowEl.classList.remove("hidden");
+        const isLong = cleanSummary.length > 86;
+        if (contextMoreEl) {
+          contextMoreEl.classList.toggle("hidden", !isLong);
+          contextMoreEl.textContent = summaryRowEl.classList.contains("is-expanded") ? "Weniger" : "Mehr";
+        }
+      } else {
+        lastRevealSummarySongId = null;
+        summaryRowEl.classList.add("hidden");
+        summaryRowEl.classList.remove("is-expanded");
+        summaryRowEl.setAttribute("aria-expanded", "false");
+        contextTextEl.textContent = "";
+        if (contextMoreEl) contextMoreEl.classList.add("hidden");
+      }
+    }
+
+    // Subtle Wikipedia source link (Headlines only, strictly https://de.wikipedia.org/...)
+    if (wikiRowEl && wikiLinkEl) {
+      if (validUrl) {
+        wikiLinkEl.href = validUrl;
+        if (wikiLinkIconEl && icons && icons.SVG_WIKI_SOURCE) {
+          wikiLinkIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
+        }
+        if (wikiLinkLabelEl) {
+          wikiLinkLabelEl.textContent = "Mehr auf Wikipedia";
+        }
+        if (wikiExtIconEl) {
+          wikiExtIconEl.innerHTML = (icons && icons.SVG_EXT_LINK) ? icons.SVG_EXT_LINK : svgIcon("icon-external-link", 14);
+        }
+        wikiRowEl.classList.remove("hidden");
+      } else {
         wikiRowEl.classList.add("hidden");
       }
+    }
+
+    if (contextBoxEl) {
+      const hasAnyContext = Boolean(cleanSummary || validUrl);
+      contextBoxEl.classList.toggle("hidden", !hasAnyContext);
+      contextBoxEl.classList.toggle("has-summary", Boolean(cleanSummary));
+      contextBoxEl.classList.toggle("has-wiki-only", !cleanSummary && Boolean(validUrl));
+    }
+  }
+
+  function renderAutoBonusBar(record) {
+    const bar = $("revealAutoBonusBar");
+    if (!bar) return;
+    if (!record) {
+      bar.innerHTML = "";
+      bar.classList.add("hidden");
+      return;
+    }
+    const icons = pressIcons();
+    const needleSvg = (icons && icons.SVG_NEEDLE) ? icons.SVG_NEEDLE : svgIcon("icon-needle", 16);
+    const sureSvg = (icons && icons.SVG_SURE_CHIP) ? icons.SVG_SURE_CHIP : svgIcon("icon-sure-chip", 16);
+    const badges = [];
+    if (record.needleBonusAwarded) {
+      badges.push(`<span class="auto-bonus-pill is-needle"><span class="auto-bonus-ic" aria-hidden="true">${needleSvg}</span><span>Nadelöhr +1</span></span>`);
+    }
+    if (record.sureBonusAwarded) {
+      badges.push(`<span class="auto-bonus-pill is-sure-ok"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher! +1</span></span>`);
+    } else if (record.sureChipConsumed) {
+      badges.push(`<span class="auto-bonus-pill is-sure-lost"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher!-Chip verbraucht</span></span>`);
+    }
+    if (badges.length === 0) {
+      bar.innerHTML = "";
+      bar.classList.add("hidden");
+    } else {
+      bar.innerHTML = badges.join("");
+      bar.classList.remove("hidden");
     }
   }
 
@@ -1904,7 +1986,7 @@
         ? `${state.settings.turnDurationSec} s`
         : "Aus";
       const bonusSuffix = isHeadline
-        ? (state.settings.headlineBonusMode === "YEAR_ONLY" ? " · Nur Jahr" : " · Monat/Kat.")
+        ? (state.settings.headlineBonusMode === "YEAR_ONLY" ? " · Nur Einordnen" : " · Exaktes Jahr")
         : "";
       const hasDecadeFilter = Array.isArray(state.settings.selectedDecades) && state.settings.selectedDecades.length > 0;
       const decadeSuffix = hasDecadeFilter ? ` · ${formatDecadesSummary(state.settings.selectedDecades)}` : "";
@@ -2121,6 +2203,44 @@
 
     // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
     $("mysteryDeckZone").classList.toggle("hidden", !isMyTurn || dragActive);
+    // Sicher!-Konfidenz-Chip Pill (Musik & Headlines, Klassisch & Battle, hidden when disabled or locked)
+    const btnSureChip = $("btnSureChip");
+    if (btnSureChip) {
+      const bonusMechanicsOn = !(state.settings && state.settings.enableBonusMechanics === false);
+      const showSure = bonusMechanicsOn && isMyTurn && state.phase === "TURN_ACTIVE";
+      btnSureChip.classList.toggle("hidden", !showSure);
+      if (showSure) {
+        const chipsLeft = typeof me.sureChipsRemaining === "number" ? me.sureChipsRemaining : 2;
+        const isSureActive = isBattle ? !!battle.mySureActive : !!me.sureActive;
+        const isLockedOut = isBattle && !!battle.mySubmitted;
+        const isEmpty = chipsLeft <= 0 && !isSureActive;
+        btnSureChip.classList.toggle("is-active", isSureActive);
+        btnSureChip.classList.toggle("is-empty", isEmpty);
+        btnSureChip.disabled = isEmpty || isLockedOut;
+        btnSureChip.setAttribute("aria-pressed", isSureActive ? "true" : "false");
+        const icons = pressIcons();
+        const sureIconSlot = $("sureChipIcon");
+        if (sureIconSlot) {
+          sureIconSlot.innerHTML = isSureActive
+            ? ((icons && icons.SVG_SURE_CHIP_ANIM) ? icons.SVG_SURE_CHIP_ANIM : svgIcon("icon-sure-chip", 18))
+            : ((icons && icons.SVG_SURE_CHIP) ? icons.SVG_SURE_CHIP : svgIcon("icon-sure-chip", 18));
+        }
+        const sureLabel = $("sureChipLabel");
+        if (sureLabel) {
+          sureLabel.textContent = isSureActive
+            ? "Sicher! aktiv (+1)"
+            : (isEmpty ? "Sicher! · 0" : `Sicher! · ${chipsLeft}`);
+        }
+        btnSureChip.setAttribute(
+          "aria-label",
+          isSureActive
+            ? "Sicher!-Chip aktiv: plus 1 Extrapunkt bei Treffer, antippen zum Deaktivieren"
+            : (isEmpty
+              ? "Keine Sicher!-Chips mehr verfügbar"
+              : `Sicher!-Chip aktivieren, noch ${chipsLeft} verfügbar`)
+        );
+      }
+    }
     // Single drag hint: hidden in Headline mode (action pill sits inside card) and auto-hides after first placement in Music mode
     const dragTip = $("dragTipHint");
     if (dragTip) {
@@ -2164,10 +2284,11 @@
     `;
 
     // Rebuild timeline ONLY when cards, mode, locked Battle position/time, or viewed player actually change!
+    const bonusMechFlag = !(state.settings && state.settings.enableBonusMechanics === false) ? 1 : 0;
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
     const lockedSig = lockedBattleSlot !== null ? `${lockedBattleSlot}@${battle.myElapsedMs}` : "none";
     const mysterySig = (isHeadline && state.mysteryCard && state.mysteryCard.id) ? state.mysteryCard.id : "music";
-    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${lockedSig}|${mysterySig}|${cardsSig}`;
+    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
     if (!dragActive && (boardKey !== lastRenderedBoardKey || $("timelineScroll").children.length === 0)) {
       lastRenderedBoardKey = boardKey;
       renderPersonalTimeline(
@@ -2192,7 +2313,11 @@
     const showConfirm = canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
     $("confirmBar").classList.toggle("hidden", !showConfirm);
     if (showConfirm) {
-      $("confirmSlotLabel").textContent = describeSlot(me.timeline || [], selectedSlot);
+      const selTimeline = me.timeline || [];
+      const selIsNeedle = bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
+      $("confirmSlotLabel").textContent = selIsNeedle
+        ? `${describeSlot(selTimeline, selectedSlot)} · Nadelöhr +1`
+        : describeSlot(selTimeline, selectedSlot);
       $("btnLockPlacement").textContent = isBattle
         ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
         : "Karte hier umdrehen";
@@ -2257,12 +2382,18 @@
       btn.dataset.slotIndex = String(slotIdx);
       const isEdge = slotIdx === 0 || slotIdx === cards.length;
       const isSelected = selectedSlot === slotIdx;
-      btn.className = "slot-btn" + (isEdge ? " slot-edge" : "") + (isSelected ? " selected" : "");
-      btn.setAttribute("aria-label", describeSlot(cards, slotIdx));
+      const bonusMechOn = !(currentState && currentState.settings && currentState.settings.enableBonusMechanics === false);
+      const isNeedle = bonusMechOn && isNeedleEyeSlotClient(cards, slotIdx);
+      btn.className = "slot-btn" + (isEdge ? " slot-edge" : "") + (isNeedle ? " is-needle-slot" : "") + (isSelected ? " selected" : "");
+      const slotDesc = describeSlot(cards, slotIdx);
+      btn.setAttribute("aria-label", isNeedle ? `${slotDesc} (Nadelöhr-Bonus +1)` : slotDesc);
+      const captionHtml = isNeedle
+        ? `<span class="slot-needle-ic" aria-hidden="true">${svgIcon("icon-needle", 14)}</span><span>${escapeHtml(slotDesc)}</span><span class="slot-needle-tag">· +1</span>`
+        : escapeHtml(slotDesc);
       btn.innerHTML = `
         <div class="slot-inner">
           <span class="slot-hint-icon">↓</span>
-          <span class="slot-caption">${escapeHtml(describeSlot(cards, slotIdx))}</span>
+          <span class="slot-caption${isNeedle ? " is-needle" : ""}">${captionHtml}</span>
         </div>
       `;
       btn.onclick = () => {
@@ -2272,7 +2403,7 @@
           s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
         });
         $("confirmBar").classList.remove("hidden");
-        $("confirmSlotLabel").textContent = describeSlot(cards, slotIdx);
+        $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
         const isBattleNow = currentState && currentState.gameMode === "BATTLE";
         const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
         $("btnLockPlacement").textContent = isBattleNow
@@ -2629,9 +2760,12 @@
       const badge = $("revealResultBadge");
       if (myCorrect) {
         badge.className = "reveal-badge ok";
-        badge.innerHTML = myOutcome && myOutcome.bonusPointsEarned > 0
-          ? `<span>RICHTIG! +${myOutcome.bonusPointsEarned}</span>${svgIcon("icon-star", 13)}<span>SPEED-BONUS</span>`
-          : "RICHTIG EINGEREIHT!";
+        if (myOutcome && myOutcome.bonusPointsEarned > 0) {
+          const hasAutoOnly = (myOutcome.speedBonusPoints || 0) === 0;
+          badge.innerHTML = `<span>RICHTIG! +${myOutcome.bonusPointsEarned}</span>${svgIcon("icon-star", 13)}<span>${hasAutoOnly ? "EXTRA" : "BONUS"}</span>`;
+        } else {
+          badge.textContent = "RICHTIG EINGEREIHT!";
+        }
         $("revealStatusTitle").textContent = "Du behältst die Karte!";
       } else if (myTimedOut) {
         badge.className = "reveal-badge fail";
@@ -2657,6 +2791,7 @@
       $("revealArtist").textContent = songIsHl ? "" : song.artist;
       $("revealArtist").classList.toggle("hidden", !!songIsHl);
       updateRevealWikiAndMeta(song, !!songIsHl);
+      renderAutoBonusBar(myOutcome);
 
       $("discardedYear").textContent = String(song.year);
       $("discardedTitle").textContent = revealText;
@@ -2675,6 +2810,15 @@
       outcomes.forEach((o) => {
         const row = document.createElement("div");
         row.className = "battle-outcome-row " + (o.correctPlacement ? "ok" : "fail") + (o.playerId === me.id ? " is-me" : "");
+        const miniBadges = [];
+        if (o.needleBonusAwarded) {
+          miniBadges.push(`<span class="battle-mini-badge is-needle" title="Nadelöhr +1">${svgIcon("icon-needle", 13)}</span>`);
+        }
+        if (o.sureBonusAwarded) {
+          miniBadges.push(`<span class="battle-mini-badge is-sure-ok" title="Sicher! +1">${svgIcon("icon-sure-chip", 13)}</span>`);
+        } else if (o.sureChipConsumed) {
+          miniBadges.push(`<span class="battle-mini-badge is-sure-lost" title="Sicher!-Chip verbraucht">${svgIcon("icon-sure-chip", 12)}</span>`);
+        }
         const bonusHtml = o.bonusPointsEarned > 0
           ? `<span class="battle-speed-pill">+${o.bonusPointsEarned} ${svgIcon("icon-star", 12)}</span>`
           : "";
@@ -2684,6 +2828,7 @@
             <span class="battle-outcome-name">${escapeHtml(o.playerName)}${o.playerId === me.id ? " (Du)" : ""}</span>
           </div>
           <div class="battle-outcome-right">
+            ${miniBadges.join("")}
             <span class="battle-time-pill">${escapeHtml(formatSecondsDe(o.elapsedMs))}</span>
             ${bonusHtml}
           </div>
@@ -2735,6 +2880,7 @@
     $("revealArtist").textContent = songIsHl ? "" : rev.song.artist;
     $("revealArtist").classList.toggle("hidden", !!songIsHl);
     updateRevealWikiAndMeta(rev.song, !!songIsHl);
+    renderAutoBonusBar(rev);
 
     $("discardedYear").textContent = String(rev.song.year);
     $("discardedTitle").textContent = revealText;
@@ -2757,26 +2903,30 @@
     const bonusIcon2 = $("bonusIcon2");
     const bonusLabel1 = $("bonusLabel1");
     const bonusLabel2 = $("bonusLabel2");
+    const btnTitle = $("btnBonusTitle");
+    const btnArtist = $("btnBonusArtist");
+    const toggleRow = btnTitle ? btnTitle.parentElement : null;
+
     if (songIsHl) {
-      if (bonusIcon1 && icons && icons.SVG_BONUS_MONTH) {
-        bonusIcon1.innerHTML = icons.SVG_BONUS_MONTH;
+      if (bonusIcon1) {
+        bonusIcon1.innerHTML = (icons && (icons.SVG_EXACT_YEAR || icons.SVG_BONUS_YEAR_ONLY))
+          ? (icons.SVG_EXACT_YEAR || icons.SVG_BONUS_YEAR_ONLY)
+          : svgIcon("icon-exact-year", 18);
         bonusIcon1.classList.remove("hidden");
       }
-      if (bonusIcon2 && icons && icons.SVG_BONUS_CATEGORY) {
-        bonusIcon2.innerHTML = icons.SVG_BONUS_CATEGORY;
-        bonusIcon2.classList.remove("hidden");
-      }
-      if (bonusLabel1) bonusLabel1.textContent = "Monat (+1)";
-      if (bonusLabel2) bonusLabel2.textContent = "Kategorie (+1)";
+      if (bonusIcon2) { bonusIcon2.innerHTML = ""; bonusIcon2.classList.add("hidden"); }
+      if (bonusLabel1) bonusLabel1.textContent = "Exaktes Jahr (+1)";
+      if (btnArtist) btnArtist.classList.add("hidden");
+      if (toggleRow) toggleRow.classList.add("is-single-pill");
     } else {
       if (bonusIcon1) { bonusIcon1.innerHTML = ""; bonusIcon1.classList.add("hidden"); }
       if (bonusIcon2) { bonusIcon2.innerHTML = ""; bonusIcon2.classList.add("hidden"); }
       if (bonusLabel1) bonusLabel1.textContent = "Titel (+1)";
       if (bonusLabel2) bonusLabel2.textContent = "Interpret (+1)";
+      if (btnArtist) btnArtist.classList.remove("hidden");
+      if (toggleRow) toggleRow.classList.remove("is-single-pill");
     }
 
-    const btnTitle = $("btnBonusTitle");
-    const btnArtist = $("btnBonusArtist");
     const inputTitle = $("chkBonusTitleInput");
     const inputArtist = $("chkBonusArtistInput");
     if (btnTitle) {
@@ -2784,24 +2934,24 @@
       btnTitle.classList.toggle("is-disabled", !canControl || yearOnlyBonus);
     }
     if (btnArtist) {
-      btnArtist.classList.toggle("active", !!rev.artistBonusAwarded);
-      btnArtist.classList.toggle("is-disabled", !canControl || yearOnlyBonus);
+      btnArtist.classList.toggle("active", !songIsHl && !!rev.artistBonusAwarded);
+      btnArtist.classList.toggle("is-disabled", !canControl || yearOnlyBonus || songIsHl);
     }
     if (inputTitle) {
       inputTitle.checked = !!rev.titleBonusAwarded;
       inputTitle.disabled = !canControl || yearOnlyBonus;
     }
     if (inputArtist) {
-      inputArtist.checked = !!rev.artistBonusAwarded;
-      inputArtist.disabled = !canControl || yearOnlyBonus;
+      inputArtist.checked = !songIsHl && !!rev.artistBonusAwarded;
+      inputArtist.disabled = !canControl || yearOnlyBonus || songIsHl;
     }
 
     $("revealBonusTotal").textContent = `+${rev.bonusPointsEarned} Punkte`;
-    $("perfectComboNote").classList.toggle("hidden", !(rev.titleBonusAwarded && rev.artistBonusAwarded));
+    $("perfectComboNote").classList.toggle("hidden", songIsHl || !(rev.titleBonusAwarded && rev.artistBonusAwarded));
     $("bonusHintText").textContent = songIsHl
       ? (canControl
-        ? "Bestätige hier, ob du Monat und/oder Kategorie richtig genannt hast:"
-        : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`)
+        ? "Bestätige hier, ob du das genaue Jahr richtig genannt hast:"
+        : `Host oder ${rev.playerName} bestätigt den Extrapunkt…`)
       : (canControl
         ? "Bestätige hier, ob du Titel und/oder Interpret richtig genannt hast:"
         : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`);
@@ -3165,6 +3315,44 @@
       showToast(err.message);
     }
   };
+
+  const btnSureChipEl = $("btnSureChip");
+  if (btnSureChipEl) {
+    btnSureChipEl.onclick = async () => {
+      if (!currentState || !playerId || btnSureChipEl.disabled) return;
+      const isBattleNow = currentState.gameMode === "BATTLE";
+      const meNow = (currentState.players || []).find((p) => p.id === playerId);
+      if (!meNow) return;
+      const currentlyActive = isBattleNow
+        ? !!(currentState.battle && currentState.battle.mySureActive)
+        : !!meNow.sureActive;
+      try {
+        await apiPost("/api/sure", { playerId, active: !currentlyActive });
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  const revealSummaryRowEl = $("revealSummaryRow");
+  if (revealSummaryRowEl) {
+    const toggleSummaryExpand = () => {
+      const next = !revealSummaryRowEl.classList.contains("is-expanded");
+      revealSummaryRowEl.classList.toggle("is-expanded", next);
+      revealSummaryRowEl.setAttribute("aria-expanded", next ? "true" : "false");
+      const moreEl = $("revealContextMore");
+      if (moreEl && !moreEl.classList.contains("hidden")) {
+        moreEl.textContent = next ? "Weniger" : "Mehr";
+      }
+    };
+    revealSummaryRowEl.onclick = toggleSummaryExpand;
+    revealSummaryRowEl.onkeydown = (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        toggleSummaryExpand();
+      }
+    };
+  }
 
   const chkBonusTitleInput = $("chkBonusTitleInput");
   if (chkBonusTitleInput) {

@@ -3006,6 +3006,7 @@ body.is-lobby-view .toast {
   transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 
+.tl-bonus-mode-btn.active,
 .tl-bonus-mode-btn.is-active {
   border-color: #6E1B8E;
   background: #FAF5FF;
@@ -3044,6 +3045,35 @@ body.is-lobby-view .toast {
 .tl-bonus-mode-copy span {
   font-size: 0.72rem;
   color: #5B627A;
+}
+
+.tl-bonus-mechanics-card {
+  padding: 10px 14px;
+}
+
+.tl-bonus-mechanics-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tl-bonus-mechanics-inner .tl-switch-row {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.tl-bonus-mechanics-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 7px;
+  border-radius: 10px;
+  background: #F6F7FB;
+  border: 1px solid rgba(32, 21, 71, 0.08);
+  flex-shrink: 0;
 }
 
 @media (max-width: 440px) {

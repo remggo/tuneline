@@ -367,6 +367,61 @@
   line-height: 1.38;
 }
 
+.tl-tut-bonus-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tl-tut-bonus-mini {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #F6F7FB;
+  border: 1px solid rgba(32, 21, 71, 0.09);
+}
+
+.tl-tut-bonus-mini-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid rgba(32, 21, 71, 0.08);
+  flex-shrink: 0;
+}
+
+.tl-tut-bonus-mini-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tl-tut-bonus-mini-copy strong {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #201547;
+}
+
+.tl-tut-bonus-mini-copy span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #5B627A;
+  line-height: 1.3;
+}
+
+@media (max-width: 520px) {
+  .tl-tut-bonus-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Step 2 Interactive Mini-Demo */
 .tl-tut-demo-stage {
   align-items: stretch;

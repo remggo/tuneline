@@ -131,6 +131,7 @@
   const DEFAULT_RULES = {
     contentType: "MUSIC",
     headlineBonusMode: "YEAR_AND_BONUS",
+    enableBonusMechanics: true,
     targetCards: 12,
     turnDurationSec: 30,
     snippetDurationSec: 30,
@@ -190,6 +191,7 @@
     return {
       contentType: normalizeContentType(r.contentType),
       headlineBonusMode: normalizeHeadlineBonusMode(r.headlineBonusMode),
+      enableBonusMechanics: r.enableBonusMechanics !== false,
       targetCards,
       turnDurationSec,
       snippetDurationSec,
@@ -359,7 +361,7 @@
         pill: "Wikipedia",
         bullets: [
           "Historische Wikipedia-Schlagzeilen nach Jahr sortieren.",
-          "Kein Ton nötig – plus Monat- & Kategorie-Bonus."
+          "Kein Ton nötig – optional mit Exaktes-Jahr-Bonus."
         ],
         svg: icons && icons.SVG_CONTENT_HEADLINES ? icons.SVG_CONTENT_HEADLINES : ""
       }
@@ -993,11 +995,12 @@
       if (isHeadline) {
         rows.push(makeInfoRow(
           "Bonus-Wertung",
-          rules.headlineBonusMode === "YEAR_ONLY" ? "Nur Jahr" : "Jahr + Monat & Kategorie"
+          rules.headlineBonusMode === "YEAR_ONLY" ? "Nur Einordnen" : "Exaktes Jahr (+1)"
         ));
       } else {
         rows.push(makeInfoRow("Hörproben-Länge", `${rules.snippetDurationSec} Sekunden`));
       }
+      rows.push(makeInfoRow("Nadelöhr & Sicher!-Chips", rules.enableBonusMechanics ? "Aktiv" : "Aus"));
       rows.push(makeInfoRow("Jahrzehnte-Filter", decades === "Alle" ? "Alle Jahrzehnte" : decades));
       rows.push(makeInfoRow("Extrapunkte & Moduswechsel bestätigen", rules.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"));
       if (!isHeadline) {
@@ -1069,27 +1072,28 @@
 
     const thirdCard = isHeadline
       ? el("div", { className: "tl-section-card tl-rules-group-card tl-bonus-mode-card" }, [
-          makeCategoryTitle(icons ? icons.SVG_BONUS_YEAR_ONLY : SVG_CAT_CARDS, "Bonus-Wertung"),
-          el("div", { className: "tl-bonus-mode-grid", role: "radiogroup", "aria-label": "Bonus-Wertung" }, [
-            {
-              value: "YEAR_AND_BONUS",
-              label: "Jahr + Monat & Kategorie",
-              sub: "Bis zu +3 Extrapunkte",
-              iconHtml: icons ? icons.SVG_BONUS_MONTH : ""
-            },
+          makeCategoryTitle(icons ? (icons.SVG_EXACT_YEAR || icons.SVG_BONUS_YEAR_ONLY) : SVG_CAT_CARDS, "Wissens-Bonus"),
+          el("div", { className: "tl-bonus-mode-grid", role: "radiogroup", "aria-label": "Wissens-Bonus" }, [
             {
               value: "YEAR_ONLY",
-              label: "Nur Jahr",
-              sub: "Schnell ohne Extrapunkte",
-              iconHtml: icons ? icons.SVG_BONUS_YEAR_ONLY : ""
+              label: "Nur Einordnen",
+              sub: "Schnell ohne manuelle Abfrage",
+              iconHtml: icons ? (icons.SVG_EXACT_YEAR || icons.SVG_BONUS_YEAR_ONLY) : ""
+            },
+            {
+              value: "YEAR_AND_BONUS",
+              label: "Exaktes Jahr (+1)",
+              sub: "Extra-Stern fürs genaue Jahr",
+              iconHtml: icons ? (icons.SVG_EXACT_YEAR || icons.SVG_BONUS_YEAR_ONLY) : ""
             }
           ].map((opt) => {
             const isSel = rules.headlineBonusMode === opt.value;
             return el("button", {
               type: "button",
               role: "radio",
-              className: "tl-bonus-mode-btn" + (isSel ? " active" : ""),
+              className: "tl-bonus-mode-btn" + (isSel ? " active is-active" : ""),
               "aria-checked": isSel ? "true" : "false",
+              "data-headline-bonus-mode": opt.value,
               onclick: () => onChange({ headlineBonusMode: opt.value })
             }, [
               el("span", { className: "tl-bonus-mode-icon", "aria-hidden": "true", html: opt.iconHtml }),
@@ -1126,6 +1130,23 @@
       thirdCard
     ]);
     container.appendChild(fineTuneGrid);
+
+    // 2b. Compact Bonus-Mechanics Switch (Musik & Headlines): Nadelöhr & Sicher!-Chips
+    const needleSvg = icons && icons.SVG_NEEDLE ? icons.SVG_NEEDLE : "";
+    const sureSvg = icons && icons.SVG_SURE_CHIP ? icons.SVG_SURE_CHIP : "";
+    const bonusSwitchRow = makeSwitchRow(
+      "Nadelöhr & Sicher!-Chips",
+      rules.enableBonusMechanics,
+      (val) => onChange({ enableBonusMechanics: val }),
+      "+1 für enge Lücken (≤ 2 J.) & 2 Risiko-Chips"
+    );
+    bonusSwitchRow.setAttribute("data-rule-toggle", "bonus-mechanics");
+    container.appendChild(el("div", { className: "tl-section-card tl-bonus-mechanics-card" }, [
+      el("div", { className: "tl-bonus-mechanics-inner" }, [
+        el("span", { className: "tl-bonus-mechanics-icons", "aria-hidden": "true", html: `${needleSvg}${sureSvg}` }),
+        bonusSwitchRow
+      ])
+    ]));
 
     const makeChevronIcon = (isOpen) => {
       const span = el("span", {

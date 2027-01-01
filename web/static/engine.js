@@ -12,6 +12,7 @@
     "#8B5CF6", "#EC4899", "#0EA5E9", "#F97316"
   ];
   const DEFAULT_EMOJIS = ["🎧", "🎸", "🎤", "🎹", "🥁", "🎺", "💿", "⭐"];
+  const SURE_CHIPS_PER_GAME = 2;
 
   function eraHexForYear(year) {
     if (year < 1950) return "#E06D53";
@@ -37,11 +38,36 @@
     return "2020er";
   }
 
-  function computeRevealBonusPoints(reveal) {
+  function isNeedleEyeSlot(timeline, slotIndex) {
+    if (!Array.isArray(timeline) || slotIndex == null) return false;
+    const idx = Number(slotIndex);
+    if (!Number.isInteger(idx) || idx <= 0 || idx >= timeline.length) return false;
+    const leftYear = Number(timeline[idx - 1] && timeline[idx - 1].year);
+    const rightYear = Number(timeline[idx] && timeline[idx].year);
+    if (!Number.isFinite(leftYear) || !Number.isFinite(rightYear)) return false;
+    const diff = rightYear - leftYear;
+    return diff >= 0 && diff <= 2;
+  }
+
+  function computeAutoBonusPoints(record) {
+    if (!record) return 0;
+    return (record.needleBonusAwarded ? 1 : 0) + (record.sureBonusAwarded ? 1 : 0);
+  }
+
+  function computeManualBonusPoints(reveal) {
     if (!reveal) return 0;
+    const isHl = !!(reveal.song && String(reveal.song.contentType || "").toUpperCase() === "HEADLINES");
+    if (isHl) {
+      return reveal.titleBonusAwarded ? 1 : 0;
+    }
     return (reveal.titleBonusAwarded ? 1 : 0) +
       (reveal.artistBonusAwarded ? 1 : 0) +
       (reveal.titleBonusAwarded && reveal.artistBonusAwarded ? 1 : 0);
+  }
+
+  function computeRevealBonusPoints(reveal) {
+    if (!reveal) return 0;
+    return computeAutoBonusPoints(reveal) + computeManualBonusPoints(reveal);
   }
 
   function computeBattleSpeedBonuses(playerCount) {
@@ -106,6 +132,9 @@
       base.wikiTitle = song.wikiTitle || "";
       base.wikiUrl = song.wikiUrl || "";
     }
+    if (typeof song.summary === "string" && song.summary.trim()) {
+      base.summary = song.summary.trim();
+    }
     return base;
   }
 
@@ -114,6 +143,7 @@
       gameMode: "CLASSIC",
       contentType: "MUSIC",
       headlineBonusMode: "YEAR_AND_BONUS",
+      enableBonusMechanics: true,
       targetCards: 10,
       turnDurationSec: 45,
       snippetDurationSec: 30,
@@ -151,6 +181,7 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        sureActiveByPlayer: {},
         timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
         settings: Object.assign(defaultSettings(), options.initialSettings || {}),
         winnerIds: [],
@@ -304,6 +335,7 @@
         missedCards: [],
         bonusPoints: 0,
         correctPlacements: 0,
+        sureChipsRemaining: SURE_CHIPS_PER_GAME,
         connected: true
       };
 
@@ -329,6 +361,8 @@
       const remaining = this.state.players.filter((p) => p.id !== playerId);
       const remainingSubs = Object.assign({}, this.state.battleSubmissions);
       delete remainingSubs[playerId];
+      const remainingSure = Object.assign({}, this.state.sureActiveByPlayer);
+      delete remainingSure[playerId];
 
       if (remaining.length === 0) {
         this._stopTimer();
@@ -341,6 +375,7 @@
           reveal: null,
           battleSubmissions: {},
           battleReveal: null,
+          sureActiveByPlayer: {},
           timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
           winnerIds: [],
           wonByTieBreaker: false,
@@ -358,7 +393,8 @@
       this._commit({
         players: remaining,
         activePlayerIndex: newActiveIdx,
-        battleSubmissions: remainingSubs
+        battleSubmissions: remainingSubs,
+        sureActiveByPlayer: remainingSure
       });
 
       if (
@@ -401,7 +437,8 @@
           timeline: [sharedStarter],
           missedCards: [],
           bonusPoints: 0,
-          correctPlacements: 0
+          correctPlacements: 0,
+          sureChipsRemaining: SURE_CHIPS_PER_GAME
         }));
         bannerText = `Battle-Modus! Alle starten mit ${sharedStarter.year} – sortiert gleichzeitig ein!`;
         totalPoolCount = pool.length + 1;
@@ -412,7 +449,8 @@
             timeline: [starter],
             missedCards: [],
             bonusPoints: 0,
-            correctPlacements: 0
+            correctPlacements: 0,
+            sureChipsRemaining: SURE_CHIPS_PER_GAME
           });
         });
         const earliestYear = Math.min.apply(null, initialized.map((p) => p.timeline[0].year));
@@ -448,6 +486,7 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         totalSongsInDeck: totalPoolCount,
         timer: timerState,
@@ -500,13 +539,60 @@
       this._commit({ pendingSlotIndex: clamped });
     }
 
-    placeCard(playerId, slotIndex) {
+    setSureChip(playerId, active) {
+      if (this.state.phase !== "TURN_ACTIVE") {
+        return { ok: false, error: "Sicher!-Chip kann nur während eines aktiven Zugs gewählt werden." };
+      }
+      if (this.state.settings.enableBonusMechanics === false) {
+        return { ok: false, error: "Nadelöhr- & Sicher!-Boni sind in den Spielregeln deaktiviert." };
+      }
+      const player = this.state.players.find((p) => p.id === playerId);
+      if (!player) {
+        return { ok: false, error: "Spieler nicht gefunden." };
+      }
+      if (this.state.settings.gameMode === "BATTLE") {
+        if (this.state.battleSubmissions[playerId]) {
+          return { ok: false, error: "Nach dem Einloggen kann der Sicher!-Chip nicht mehr geändert werden." };
+        }
+      } else {
+        const activePlayer = this.getActivePlayer();
+        if (!activePlayer || activePlayer.id !== playerId) {
+          return { ok: false, error: `Nur ${activePlayer ? activePlayer.name : "der aktive Spieler"} kann den Sicher!-Chip setzen.` };
+        }
+      }
+      const desired = !!active;
+      const remaining = typeof player.sureChipsRemaining === "number" ? player.sureChipsRemaining : SURE_CHIPS_PER_GAME;
+      if (desired && remaining <= 0) {
+        return { ok: false, error: "Keine Sicher!-Chips mehr verfügbar." };
+      }
+      const current = !!this.state.sureActiveByPlayer[playerId];
+      if (current === desired) {
+        return { ok: true, active: desired, sureChipsRemaining: remaining };
+      }
+      const nextMap = Object.assign({}, this.state.sureActiveByPlayer);
+      if (desired) nextMap[playerId] = true;
+      else delete nextMap[playerId];
+      this._commit({ sureActiveByPlayer: nextMap });
+      return { ok: true, active: desired, sureChipsRemaining: remaining };
+    }
+
+    placeCard(playerId, slotIndex, sureActive = undefined) {
       if (this.state.phase !== "TURN_ACTIVE") {
         return { ok: false, error: "Aktuell kann keine Karte eingeordnet werden." };
       }
       const song = this.state.currentMysterySong;
       if (!song) {
         return { ok: false, error: "Keine aktive Karte." };
+      }
+
+      if (typeof sureActive === "boolean" && this.state.settings.enableBonusMechanics !== false) {
+        const canApplySure = this.state.settings.gameMode !== "BATTLE" || !this.state.battleSubmissions[playerId];
+        if (canApplySure) {
+          const sureRes = this.setSureChip(playerId, sureActive);
+          if (!sureRes.ok && sureActive) {
+            return sureRes;
+          }
+        }
       }
 
       if (this.state.settings.gameMode === "BATTLE") {
@@ -568,14 +654,15 @@
         }
       }
 
-      if (this.isHeadlineMode() && normalizeHeadlineBonusMode(this.state.settings.headlineBonusMode) === "YEAR_ONLY") {
-        return { ok: false, error: "Extrapunkte sind im Modus „Nur Jahr“ deaktiviert." };
+      const isHl = this.isHeadlineMode() || (reveal.song && String(reveal.song.contentType || "").toUpperCase() === "HEADLINES");
+      if (isHl && normalizeHeadlineBonusMode(this.state.settings.headlineBonusMode) === "YEAR_ONLY") {
+        return { ok: false, error: "Extrapunkte sind im Modus „Nur Einordnen“ deaktiviert." };
       }
 
       const prevPoints = computeRevealBonusPoints(reveal);
       const updatedReveal = Object.assign({}, reveal, {
         titleBonusAwarded: !!titleGuessed,
-        artistBonusAwarded: !!artistGuessed
+        artistBonusAwarded: isHl ? false : !!artistGuessed
       });
       const nextPoints = computeRevealBonusPoints(updatedReveal);
       const delta = nextPoints - prevPoints;
@@ -628,6 +715,7 @@
           currentMysterySong: null,
           pendingSlotIndex: null,
           battleSubmissions: {},
+          sureActiveByPlayer: {},
           timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
           winnerIds: winners,
           wonByTieBreaker: decidedByTie,
@@ -665,6 +753,7 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         timer: timerState,
         statusBanner: finalRoundBanner
@@ -700,6 +789,7 @@
         currentMysterySong: drawn,
         pendingSlotIndex: null,
         battleSubmissions: {},
+        sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         timer: timerState,
         statusBanner: reason || this.state.statusBanner
@@ -721,7 +811,8 @@
         timeline: [],
         missedCards: [],
         bonusPoints: 0,
-        correctPlacements: 0
+        correctPlacements: 0,
+        sureChipsRemaining: SURE_CHIPS_PER_GAME
       }));
       const filteredCount = this.activeDeck
         ? filterSongsByDecades(this.activeDeck.songs || [], this.state.settings.selectedDecades).length
@@ -737,6 +828,7 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        sureActiveByPlayer: {},
         remainingSongsInDeck: filteredCount,
         timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
         winnerIds: [],
@@ -778,17 +870,50 @@
       const song = this.state.currentMysterySong;
       if (!song) return;
 
+      const bonusMechanicsOn = this.state.settings.enableBonusMechanics !== false;
+      const sureMap = this.state.sureActiveByPlayer || {};
+
       const evals = this.state.players.map((player, idx) => {
         const sub = submissions[player.id];
+        const chipsBefore = typeof player.sureChipsRemaining === "number" ? player.sureChipsRemaining : SURE_CHIPS_PER_GAME;
+        const sureChipUsed = bonusMechanicsOn && !!sureMap[player.id] && chipsBefore > 0;
         if (!sub) {
-          return { player, slotIndex: null, correct: false, timedOut: timedOutMissing, elapsedMs: null, orderIdx: idx };
+          return {
+            player,
+            slotIndex: null,
+            correct: false,
+            timedOut: timedOutMissing,
+            elapsedMs: null,
+            orderIdx: idx,
+            needleBonusAwarded: false,
+            sureChipUsed,
+            sureBonusAwarded: false,
+            sureChipConsumed: sureChipUsed,
+            nextSureChips: sureChipUsed ? Math.max(0, chipsBefore - 1) : chipsBefore
+          };
         }
         const tl = player.timeline;
         const slot = Math.max(0, Math.min(sub.slotIndex, tl.length));
         const prevYear = slot > 0 ? tl[slot - 1].year : -Infinity;
         const nextYear = slot < tl.length ? tl[slot].year : Infinity;
         const ok = song.year >= prevYear && song.year <= nextYear;
-        return { player, slotIndex: slot, correct: ok, timedOut: false, elapsedMs: sub.elapsedMs, orderIdx: idx };
+        const needleBonusAwarded = bonusMechanicsOn && ok && isNeedleEyeSlot(tl, slot);
+        const sureBonusAwarded = sureChipUsed && ok;
+        const sureChipConsumed = sureChipUsed && !ok;
+        const nextSureChips = sureChipConsumed ? Math.max(0, chipsBefore - 1) : chipsBefore;
+        return {
+          player,
+          slotIndex: slot,
+          correct: ok,
+          timedOut: false,
+          elapsedMs: sub.elapsedMs,
+          orderIdx: idx,
+          needleBonusAwarded,
+          sureChipUsed,
+          sureBonusAwarded,
+          sureChipConsumed,
+          nextSureChips
+        };
       });
 
       const bonusTable = computeBattleSpeedBonuses(this.state.players.length);
@@ -797,25 +922,33 @@
         .sort((a, b) => ((a.elapsedMs ?? Infinity) - (b.elapsedMs ?? Infinity)) || (a.orderIdx - b.orderIdx));
 
       const speedRankByPlayer = {};
-      const bonusByPlayer = {};
+      const speedBonusByPlayer = {};
       correctSorted.forEach((ev, rankIdx) => {
         speedRankByPlayer[ev.player.id] = rankIdx + 1;
-        bonusByPlayer[ev.player.id] = bonusTable[rankIdx] || 0;
+        speedBonusByPlayer[ev.player.id] = bonusTable[rankIdx] || 0;
       });
+
+      const totalBonusFor = (ev) =>
+        (speedBonusByPlayer[ev.player.id] || 0) +
+        (ev.needleBonusAwarded ? 1 : 0) +
+        (ev.sureBonusAwarded ? 1 : 0);
 
       const updatedPlayers = evals.map((ev) => {
         const p = ev.player;
+        const earned = totalBonusFor(ev);
         if (ev.correct && ev.slotIndex != null) {
           const nextTl = p.timeline.slice();
           nextTl.splice(ev.slotIndex, 0, song);
           return Object.assign({}, p, {
             timeline: nextTl,
             correctPlacements: p.correctPlacements + 1,
-            bonusPoints: p.bonusPoints + (bonusByPlayer[p.id] || 0)
+            bonusPoints: p.bonusPoints + earned,
+            sureChipsRemaining: ev.nextSureChips
           });
         }
         return Object.assign({}, p, {
-          missedCards: p.missedCards.concat([song])
+          missedCards: p.missedCards.concat([song]),
+          sureChipsRemaining: ev.nextSureChips
         });
       });
 
@@ -830,7 +963,13 @@
           timedOut: ev.timedOut,
           elapsedMs: ev.elapsedMs,
           speedRank: speedRankByPlayer[ev.player.id] ?? null,
-          bonusPointsEarned: bonusByPlayer[ev.player.id] || 0
+          speedBonusPoints: speedBonusByPlayer[ev.player.id] || 0,
+          needleBonusAwarded: ev.needleBonusAwarded,
+          sureChipUsed: ev.sureChipUsed,
+          sureBonusAwarded: ev.sureBonusAwarded,
+          sureChipConsumed: ev.sureChipConsumed,
+          sureChipsRemaining: ev.nextSureChips,
+          bonusPointsEarned: totalBonusFor(ev)
         }))
         .sort((a, b) => {
           if (a.correctPlacement !== b.correctPlacement) return a.correctPlacement ? -1 : 1;
@@ -846,6 +985,7 @@
         pendingSlotIndex: null,
         reveal: null,
         battleSubmissions: {},
+        sureActiveByPlayer: {},
         battleReveal: { song, outcomes },
         timer: Object.assign({}, this.state.timer, { remainingMs: 0, running: false })
       });
@@ -861,6 +1001,15 @@
         isCorrect = song.year >= prevYear && song.year <= nextYear;
       }
 
+      const bonusMechanicsOn = this.state.settings.enableBonusMechanics !== false;
+      const chipsBefore = typeof activePlayer.sureChipsRemaining === "number" ? activePlayer.sureChipsRemaining : SURE_CHIPS_PER_GAME;
+      const needleBonusAwarded = bonusMechanicsOn && isCorrect && isNeedleEyeSlot(tl, clamped);
+      const sureChipUsed = bonusMechanicsOn && !!(this.state.sureActiveByPlayer && this.state.sureActiveByPlayer[activePlayer.id]) && chipsBefore > 0;
+      const sureBonusAwarded = sureChipUsed && isCorrect;
+      const sureChipConsumed = sureChipUsed && !isCorrect;
+      const autoBonusPoints = (needleBonusAwarded ? 1 : 0) + (sureBonusAwarded ? 1 : 0);
+      const nextSureChips = sureChipConsumed ? Math.max(0, chipsBefore - 1) : chipsBefore;
+
       const updatedTl = (isCorrect && clamped != null)
         ? tl.slice(0, clamped).concat([song], tl.slice(clamped))
         : tl;
@@ -874,6 +1023,10 @@
         timedOut: timedOut && clamped == null,
         titleBonusAwarded: false,
         artistBonusAwarded: false,
+        needleBonusAwarded,
+        sureChipUsed,
+        sureBonusAwarded,
+        sureChipConsumed,
         insertedAtIndex: isCorrect ? clamped : null
       };
 
@@ -882,7 +1035,9 @@
           return Object.assign({}, p, {
             timeline: updatedTl,
             missedCards: isCorrect ? p.missedCards : p.missedCards.concat([song]),
-            correctPlacements: p.correctPlacements + (isCorrect ? 1 : 0)
+            correctPlacements: p.correctPlacements + (isCorrect ? 1 : 0),
+            bonusPoints: p.bonusPoints + autoBonusPoints,
+            sureChipsRemaining: nextSureChips
           });
         }
         return p;
@@ -894,6 +1049,7 @@
         pendingSlotIndex: null,
         reveal,
         battleReveal: null,
+        sureActiveByPlayer: {},
         timer: Object.assign({}, this.state.timer, { remainingMs: 0, running: false })
       });
     }
@@ -980,6 +1136,7 @@
           gameMode: st.settings.gameMode,
           contentType,
           headlineBonusMode,
+          enableBonusMechanics: st.settings.enableBonusMechanics !== false,
           targetCards: st.settings.targetCards,
           turnDurationSec: st.settings.turnDurationSec,
           snippetDurationSec: st.settings.snippetDurationSec,
@@ -993,7 +1150,8 @@
           totalPlayers: st.players.length,
           mySubmitted: mySub != null,
           mySubmittedSlot: mySub ? mySub.slotIndex : null,
-          myElapsedMs: mySub ? mySub.elapsedMs : null
+          myElapsedMs: mySub ? mySub.elapsedMs : null,
+          mySureActive: st.phase === "TURN_ACTIVE" && viewerPlayerId ? !!(st.sureActiveByPlayer && st.sureActiveByPlayer[viewerPlayerId]) : false
         },
         timer: {
           enabled: st.timer.enabled,
@@ -1023,21 +1181,31 @@
               trackToken: Number(audio.trackToken) || 0,
               replaySeq: Number(audio.replaySeq) || 0
             },
-        players: st.players.map((p) => ({
-          id: p.id,
-          name: p.name,
-          avatarColor: p.avatarColor,
-          avatarEmoji: p.avatarEmoji,
-          bonusPoints: p.bonusPoints,
-          cardCount: p.timeline.length,
-          missedCount: p.missedCards.length,
-          connected: p.connected,
-          isActive: st.settings.gameMode === "CLASSIC" && active != null && p.id === active.id,
-          battleSubmitted: !!st.battleSubmissions[p.id],
-          isMe: p.id === viewerPlayerId,
-          timeline: p.timeline.map(songToClientJson),
-          missedCards: st.phase === "GAME_OVER" ? p.missedCards.map(songToClientJson) : []
-        })),
+        players: st.players.map((p) => {
+          const isOwnSure = !!(st.sureActiveByPlayer && st.sureActiveByPlayer[p.id]);
+          const visibleSureActive = st.phase !== "TURN_ACTIVE"
+            ? false
+            : (st.settings.gameMode === "BATTLE"
+                ? (p.id === viewerPlayerId ? isOwnSure : false)
+                : (active != null && p.id === active.id ? isOwnSure : false));
+          return {
+            id: p.id,
+            name: p.name,
+            avatarColor: p.avatarColor,
+            avatarEmoji: p.avatarEmoji,
+            bonusPoints: p.bonusPoints,
+            sureChipsRemaining: typeof p.sureChipsRemaining === "number" ? p.sureChipsRemaining : SURE_CHIPS_PER_GAME,
+            sureActive: visibleSureActive,
+            cardCount: p.timeline.length,
+            missedCount: p.missedCards.length,
+            connected: p.connected,
+            isActive: st.settings.gameMode === "CLASSIC" && active != null && p.id === active.id,
+            battleSubmitted: !!st.battleSubmissions[p.id],
+            isMe: p.id === viewerPlayerId,
+            timeline: p.timeline.map(songToClientJson),
+            missedCards: st.phase === "GAME_OVER" ? p.missedCards.map(songToClientJson) : []
+          };
+        }),
         leaderboardOrder: this.sortLeaderboard(st.players).map((p) => p.id),
         winnerIds: st.winnerIds.slice(),
         reveal: (st.phase === "TURN_REVEALED" && st.reveal) ? {
@@ -1049,6 +1217,12 @@
           timedOut: st.reveal.timedOut,
           titleBonusAwarded: st.reveal.titleBonusAwarded,
           artistBonusAwarded: st.reveal.artistBonusAwarded,
+          needleBonusAwarded: !!st.reveal.needleBonusAwarded,
+          sureChipUsed: !!st.reveal.sureChipUsed,
+          sureBonusAwarded: !!st.reveal.sureBonusAwarded,
+          sureChipConsumed: !!st.reveal.sureChipConsumed,
+          autoBonusPoints: computeAutoBonusPoints(st.reveal),
+          manualBonusPoints: computeManualBonusPoints(st.reveal),
           bonusPointsEarned: computeRevealBonusPoints(st.reveal),
           insertedAtIndex: st.reveal.insertedAtIndex
         } : null,
@@ -1079,8 +1253,14 @@
         case "/api/preview":
           if (req.playerId) this.previewSlot(req.playerId, req.slotIndex);
           return { ok: true };
+        case "/api/sure":
+          return this.setSureChip(req.playerId, !!req.active);
         case "/api/place":
-          return this.placeCard(req.playerId, req.slotIndex);
+          return this.placeCard(
+            req.playerId,
+            req.slotIndex,
+            typeof req.sureActive === "boolean" ? req.sureActive : undefined
+          );
         case "/api/unplace":
           return this.unplaceBattleCard(req.playerId);
         case "/api/bonus":
@@ -1110,6 +1290,8 @@
 
   const exported = {
     WebGameEngine,
+    SURE_CHIPS_PER_GAME,
+    isNeedleEyeSlot,
     eraHexForYear,
     eraLabelForYear,
     computeBattleSpeedBonuses,

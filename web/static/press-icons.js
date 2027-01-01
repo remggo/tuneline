@@ -119,6 +119,59 @@
   <line x1="7.4" y1="6.7" x2="12.6" y2="6.7" stroke="#FFC814" stroke-width="2.2" stroke-linecap="round" />
 </svg>`;
 
+  // 3b. Nadelöhr, Sicher!-Chip (static & animated), Exaktes Jahr & Summary Icons
+  const SVG_NEEDLE = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <line x1="2.4" y1="10" x2="17.6" y2="10" stroke="#1DC2E8" stroke-width="1.9" stroke-linecap="round" />
+  <line x1="5.8" y1="4.2" x2="5.8" y2="15.8" stroke="#201547" stroke-width="2.1" stroke-linecap="round" />
+  <line x1="14.2" y1="4.2" x2="14.2" y2="15.8" stroke="#201547" stroke-width="2.1" stroke-linecap="round" />
+  <circle cx="10" cy="10" r="2.7" fill="#FFC814" stroke="#201547" stroke-width="1.6" />
+</svg>`;
+
+  const SVG_SURE_CHIP = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <polygon points="10,2.4 17.2,10 10,17.6 2.8,10" fill="#F8245B" stroke="#201547" stroke-width="1.7" stroke-linejoin="round" />
+  <polyline points="6.2,10 10,6.2 13.8,10" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="10" y1="6.2" x2="10" y2="13.8" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" opacity="0.85" />
+</svg>`;
+
+  const SVG_SURE_CHIP_ANIM = `<svg id="svg-sure-chip-anim" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <style>
+    #svg-sure-chip-anim .sure-gem {
+      transform-origin: 10px 10px;
+      animation: tlSurePulse 1.5s ease-in-out infinite;
+    }
+    #svg-sure-chip-anim .sure-spark {
+      transform-origin: 16.2px 4px;
+      animation: tlSureSpark 1.5s ease-in-out infinite;
+    }
+    @keyframes tlSurePulse {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.1); }
+    }
+    @keyframes tlSureSpark {
+      0%, 100% { transform: scale(0.65); opacity: 0.45; }
+      50%      { transform: scale(1.15); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-sure-chip-anim .sure-gem,
+      #svg-sure-chip-anim .sure-spark { animation: none !important; opacity: 1; transform: none; }
+    }
+  </style>
+  <g class="sure-gem">
+    <polygon points="10,2.4 17.2,10 10,17.6 2.8,10" fill="#FFC814" stroke="#201547" stroke-width="1.7" stroke-linejoin="round" />
+    <polyline points="6.2,10 10,6.2 13.8,10" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <path class="sure-spark" d="M 16.2 1.8 L 16.8 3.4 L 18.4 4 L 16.8 4.6 L 16.2 6.2 L 15.6 4.6 L 14 4 L 15.6 3.4 Z" fill="#FFFFFF" />
+</svg>`;
+
+  const SVG_EXACT_YEAR = SVG_BONUS_YEAR_ONLY;
+
+  const SVG_SUMMARY = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+  <rect x="2.6" y="3.2" width="14.8" height="13.6" rx="3" fill="#FFFFFF" stroke="#201547" stroke-width="1.6" />
+  <line x1="5.6" y1="7" x2="11.2" y2="7" stroke="#6E1B8E" stroke-width="2" stroke-linecap="round" />
+  <line x1="5.6" y1="10.4" x2="14.4" y2="10.4" stroke="#201547" stroke-width="1.6" stroke-linecap="round" />
+  <line x1="5.6" y1="13.4" x2="12.6" y2="13.4" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" />
+</svg>`;
+
   // 4. Wikipedia Source, External Link, Refresh Spinner & Offline Cloud
   const SVG_WIKI_SOURCE = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
   <circle cx="10" cy="10" r="7.6" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
@@ -886,6 +939,11 @@
     SVG_BONUS_MONTH,
     SVG_BONUS_CATEGORY,
     SVG_BONUS_YEAR_ONLY,
+    SVG_NEEDLE,
+    SVG_SURE_CHIP,
+    SVG_SURE_CHIP_ANIM,
+    SVG_EXACT_YEAR,
+    SVG_SUMMARY,
     SVG_WIKI_SOURCE,
     SVG_EXT_LINK,
     SVG_WIKI_REFRESH,

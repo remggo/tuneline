@@ -64,8 +64,8 @@
     {
       id: "bonus",
       label: "Extrapunkte",
-      title: "Bonus-Pills beim Aufdecken",
-      text: "Nach dem Einordnen kannst du Titel (+1) und Interpret (+1) abhaken. Wer beides richtig nennt, kassiert sogar +3 Extrapunkte!"
+      title: "Boni, Nadelöhr & Sicher!-Chips",
+      text: "Enge Lücken (≤ 2 Jahre) geben automatisch Nadelöhr +1, und mit 2 Sicher!-Chips riskierst du +1 Extra (bei Treffer bleibt der Chip!). Dazu gibt es im Klassisch-Modus Punkte für Titel & Interpret (Musik) oder das exakte Jahr (Headlines)."
     }
   ];
 
@@ -445,6 +445,31 @@
       { badge: "3", color: "green", title: "Treffer behalten", body: "Stimmt das Jahr, bleibt die Karte liegen. Wer zuerst das Ziel erreicht, gewinnt!" }
     ];
 
+    const icons = root.TuneLinePressIcons || null;
+    const needleSvg = icons && icons.SVG_NEEDLE
+      ? icons.SVG_NEEDLE
+      : `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><line x1="2.4" y1="10" x2="17.6" y2="10" stroke="#1DC2E8" stroke-width="1.9" stroke-linecap="round"/><line x1="5.8" y1="4.2" x2="5.8" y2="15.8" stroke="#201547" stroke-width="2.1" stroke-linecap="round"/><line x1="14.2" y1="4.2" x2="14.2" y2="15.8" stroke="#201547" stroke-width="2.1" stroke-linecap="round"/><circle cx="10" cy="10" r="2.7" fill="#FFC814" stroke="#201547" stroke-width="1.6"/></svg>`;
+    const sureSvg = icons && icons.SVG_SURE_CHIP
+      ? icons.SVG_SURE_CHIP
+      : `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><polygon points="10,2.4 17.2,10 10,17.6 2.8,10" fill="#F8245B" stroke="#201547" stroke-width="1.7" stroke-linejoin="round"/><polyline points="6.2,10 10,6.2 13.8,10" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+    const bonusMechanics = el("div", { className: "tl-tut-bonus-strip" }, [
+      el("div", { className: "tl-tut-bonus-mini" }, [
+        el("span", { className: "tl-tut-bonus-mini-ic", "aria-hidden": "true", html: needleSvg }),
+        el("div", { className: "tl-tut-bonus-mini-copy" }, [
+          el("strong", { text: "Nadelöhr (+1)" }),
+          el("span", { text: "Treffer zwischen zwei Karten mit ≤ 2 Jahren Abstand bringen automatisch +1 Extra." })
+        ])
+      ]),
+      el("div", { className: "tl-tut-bonus-mini" }, [
+        el("span", { className: "tl-tut-bonus-mini-ic", "aria-hidden": "true", html: sureSvg }),
+        el("div", { className: "tl-tut-bonus-mini-copy" }, [
+          el("strong", { text: "Sicher!-Chips (2 pro Spiel)" }),
+          el("span", { text: "Vor dem Ablegen antippen: +1 bei Treffer & Rückerstattung – nur bei Fehler ist 1 Chip weg." })
+        ])
+      ])
+    ]);
+
     const copy = el("div", { className: "tl-tut-copy-col" }, [
       el("ul", { className: "tl-tut-point-list" }, points.map((pt) =>
         el("li", { className: "tl-tut-point" }, [
@@ -454,7 +479,8 @@
             el("span", { text: pt.body })
           ])
         ])
-      ))
+      )),
+      bonusMechanics
     ]);
 
     return el("div", { className: "tl-tut-grid" }, [visual, copy]);
@@ -900,7 +926,7 @@
 
     const contentHint = el("p", {
       className: "tl-tut-content-note",
-      text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit dem umschaltbaren Wikipedia-Headlines-Modus (ohne Audio, mit Monat/Kategorie-Bonus)."
+      text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer inklusive Nadelöhr (+1) und Sicher!-Chips."
     });
 
     return el("div", { className: "tl-tut-modes-wrap" }, [cards, contentHint]);

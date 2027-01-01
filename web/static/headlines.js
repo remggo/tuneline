@@ -13,6 +13,8 @@
   const DEFAULT_MIN_YEAR = 1950;
   const MAX_HEADLINE_LEN = 165;
   const MIN_HEADLINE_LEN = 22;
+  const MAX_SUMMARY_LEN = 170;
+  const MIN_SUMMARY_LEN = 18;
 
   const DECK_ORDER = ["WORLD", "POLITICS", "SCIENCE", "CULTURE", "SPORT"];
 
@@ -148,6 +150,104 @@
     return text;
   }
 
+  const SUMMARY_ABBREV_RE = /(?:\b(?:z\.\s*B|u\.\s*a|d\.\s*h|v\.\s*Chr|n\.\s*Chr|K\.\s*o|bzw|ca|Dr|Prof|Nr|St|Mio|Mrd|Jh|usw|inkl|max|min|geb|gest|engl|franz|lat|dt|Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez|S|V|II|III|IV|VI|VII|VIII|IX|XI|XII|XIII|XIV|XV|XVI|XVII|XVIII|XIX|XX|XXI)|(?:\b\d{1,3}))\.$/i;
+  const SUMMARY_INITIAL_RE = /(?:^|[\s(])[A-ZÄÖÜ]\.$/;
+
+  function decodeBasicEntities(str) {
+    return str
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&ndash;/gi, "–")
+      .replace(/&mdash;/gi, "—");
+  }
+
+  /**
+   * Produces a clean, concise 1-sentence plain-text summary (max 170 chars) for the Reveal Modal.
+   * Strips HTML, Wikipedia IPA/birth-death parentheticals, and avoids repeating the headline verbatim.
+   */
+  function sanitizeSummary(rawExtract, headline = "") {
+    if (typeof rawExtract !== "string") return "";
+    let text = decodeBasicEntities(rawExtract.replace(/<[^>]*>/g, " "))
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!text) return "";
+
+    // Remove square-bracket pronunciation / IPA notes like "[kaˈsiːni]"
+    text = text.replace(/\s*\[[^\]]{1,80}\]/g, "");
+
+    // Strip typical Wikipedia leading parentheticals (birth/death dates, IPA, language notes, official aliases)
+    for (let pass = 0; pass < 3; pass++) {
+      const next = text.replace(
+        /\s*\(([^()]{1,120})\)/g,
+        (match, inner, offset) => {
+          if (offset > 95) return match;
+          const looksMeta = /[*†/]|geb\.|gest\.|engl\.|englisch|franz\.|französisch|lat\.|lateinisch|altgr\.|griech\.|dt\.|deutsch|kurz|abgekürzt|Aussprache|offiziell|span\.|ital\.|russ\.|arab\.|chin\.|jap\./i.test(inner);
+          return looksMeta ? "" : match;
+        }
+      );
+      if (next === text) break;
+      text = next;
+    }
+
+    text = text
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,.;:!?])/g, "$1")
+      .replace(/\(\s*\)/g, "")
+      .trim();
+
+    if (!text) return "";
+
+    // Extract first complete sentence while respecting German abbreviations, initials & ordinal dates
+    let firstSentence = text;
+    const endRe = /([.!?])(?:\s+|$)/g;
+    let m;
+    while ((m = endRe.exec(text)) !== null) {
+      const endIdx = m.index + 1;
+      const prefix = text.slice(0, endIdx);
+      const after = text.slice(endIdx).trimStart();
+      if (m[1] === "." && (SUMMARY_ABBREV_RE.test(prefix) || (after.length > 0 && SUMMARY_INITIAL_RE.test(prefix)))) {
+        continue;
+      }
+      // Also guard ordinal month dates like "9. November" or "113. Minute"
+      if (m[1] === "." && /\b\d{1,3}\.$/.test(prefix) && /^(?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jahrhundert|Jh\.|Platz|Rang|Weltkrieg|Staffel|Teil|Minute)\b/i.test(after)) {
+        continue;
+      }
+      if (prefix.length >= MIN_SUMMARY_LEN) {
+        firstSentence = prefix;
+        break;
+      }
+    }
+
+    firstSentence = firstSentence.trim();
+    if (firstSentence.length > MAX_SUMMARY_LEN) {
+      const cut = firstSentence.slice(0, MAX_SUMMARY_LEN - 5); // <= 165 chars before ellipsis
+      const lastSpace = cut.lastIndexOf(" ");
+      firstSentence = (lastSpace > 60 ? cut.slice(0, lastSpace) : cut)
+        .replace(/[,;:–—-]+$/, "")
+        .trim() + "…";
+    }
+
+    if (firstSentence.length < MIN_SUMMARY_LEN) return "";
+
+    // Suppress summary if it essentially just repeats the headline text
+    if (headline) {
+      const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9äöüß]+/g, "");
+      const nh = norm(headline);
+      const ns = norm(firstSentence);
+      if (nh && ns && (ns === nh || (ns.length <= nh.length + 12 && (ns.includes(nh) || nh.includes(ns))))) {
+        return "";
+      }
+    }
+
+    return firstSentence;
+  }
+
   function classifyHeadlineCategory(text, pages) {
     const pageTitles = Array.isArray(pages)
       ? pages.map((p) => String((p && (p.normalizedtitle || p.title || p.extract)) || "")).join(" ")
@@ -187,10 +287,12 @@
     const category = normalizeCategory(raw.c != null ? raw.c : raw.category);
     const wikiTitle = String(raw.w != null ? raw.w : (raw.wikiTitle || "")).trim();
     const wikiUrl = validateWikiUrl(raw.u != null ? raw.u : (raw.wikiUrl || ""));
+    const rawSummary = raw.s != null ? raw.s : (raw.summary != null ? raw.summary : "");
+    const summary = sanitizeSummary(rawSummary, headline);
 
     const id = String(raw.id || `hl_${year}_${month}_${headline.slice(0, 12).replace(/[^a-z0-9]/gi, "").toLowerCase()}`);
 
-    return {
+    const item = {
       id,
       contentType: "HEADLINES",
       headline,
@@ -204,6 +306,8 @@
       wikiUrl,
       source
     };
+    if (summary) item.summary = summary;
+    return item;
   }
 
   function dedupeHeadlines(items) {
@@ -278,9 +382,24 @@
         : "";
       const wikiUrl = validateWikiUrl(rawUrl);
       const wikiTitle = firstPage ? String(firstPage.normalizedtitle || firstPage.title || "").trim() : "";
+      let summary = sanitizeSummary((firstPage && firstPage.extract) || "", cleanText);
+      if (!summary && pages.length > 1) {
+        for (let pi = 0; pi < pages.length && !summary; pi++) {
+          const cand = pages[pi];
+          if (cand && cand !== firstPage && cand.extract) {
+            summary = sanitizeSummary(cand.extract, cleanText);
+          }
+        }
+      }
+      if (!summary && firstPage && firstPage.description) {
+        const desc = String(firstPage.description).trim();
+        if (desc.length >= 12) {
+          summary = sanitizeSummary(wikiTitle ? `${wikiTitle}: ${desc}.` : `${desc}.`, cleanText);
+        }
+      }
       const category = classifyHeadlineCategory(ev.text || cleanText, pages);
 
-      results.push({
+      const entry = {
         id: `wiki_${month}_${year}_${i}`,
         contentType: "HEADLINES",
         headline: cleanText,
@@ -293,7 +412,9 @@
         wikiTitle,
         wikiUrl,
         source: "live"
-      });
+      };
+      if (summary) entry.summary = summary;
+      results.push(entry);
     }
     return results;
   }
@@ -434,6 +555,7 @@
     CACHE_KEY,
     DECK_ORDER,
     sanitizeHeadline,
+    sanitizeSummary,
     classifyHeadlineCategory,
     normalizeHeadlineItem,
     dedupeHeadlines,

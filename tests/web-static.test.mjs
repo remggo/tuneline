@@ -1462,7 +1462,10 @@ test("WebGameEngine runs Headline mode with anti-spoiler state, disabled audio, 
 
     const bonusRes = engine.setBonusConfirmation(activePlayerId, true, true);
     assert.equal(bonusRes.ok, true);
-    assert.equal(engine.buildClientState(activePlayerId).reveal.bonusPointsEarned, 3, "Both Monat and Kategorie right should grant +3 combo bonus");
+    const revealedAfterBonus = engine.buildClientState(activePlayerId).reveal;
+    assert.equal(revealedAfterBonus.bonusPointsEarned, 1, "Headline Exaktes Jahr grants +1 (category bonus removed)");
+    assert.equal(revealedAfterBonus.titleBonusAwarded, true);
+    assert.equal(revealedAfterBonus.artistBonusAwarded, false, "Headline category bonus must always stay false");
 
     // YEAR_ONLY mode rejects manual bonus confirmations
     engine.updateSettings({ headlineBonusMode: "YEAR_ONLY" });
@@ -1666,4 +1669,381 @@ test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Pre
   assert.match(mainCss, /\.era-card-title\.is-headline-title\.is-xl-text\s*\{/);
   assert.match(mainCss, /\.reveal-song-title\.is-xl-text/);
 });
+
+test("Nadelöhr-Bonus awards +1 automatically for <=2-year interior gaps only (Music & Headlines, Classic & Battle)", () => {
+  const { WebGameEngine, isNeedleEyeSlot } = require("../web/static/engine.js");
+
+  // Pure helper boundary checks
+  const tl = [{ year: 1980 }, { year: 1982 }, { year: 1982 }, { year: 1985 }, { year: 1989 }];
+  assert.equal(isNeedleEyeSlot(tl, 0), false, "Left outer edge must never trigger Nadelöhr");
+  assert.equal(isNeedleEyeSlot(tl, tl.length), false, "Right outer edge must never trigger Nadelöhr");
+  assert.equal(isNeedleEyeSlot(tl, 1), true, "diff === 2 (1980-1982) qualifies");
+  assert.equal(isNeedleEyeSlot(tl, 2), true, "diff === 0 (1982-1982) qualifies");
+  assert.equal(isNeedleEyeSlot(tl, 3), false, "diff === 3 (1982-1985) must NOT qualify");
+  assert.equal(isNeedleEyeSlot(tl, 4), false, "diff === 4 (1985-1989) must NOT qualify");
+
+  // Classic engine verification (Music)
+  const engine = new WebGameEngine();
+  try {
+    const songs = [
+      { id: "m1", title: "A", artist: "X", year: 1989 },
+      { id: "m2", title: "B", artist: "Y", year: 1991 },
+      { id: "m3", title: "C", artist: "Z", year: 1990 },
+      { id: "m4", title: "D", artist: "W", year: 1995 },
+      { id: "m5", title: "E", artist: "V", year: 1994 },
+      { id: "m6", title: "F", artist: "U", year: 1988 }
+    ];
+    engine.setActiveDeck({ id: "needle", name: "Needle Deck", songs });
+    engine.joinPlayer("Alice", "#FF4D6D", "🎧");
+    assert.equal(engine.startGame().ok, true);
+
+    // Force deterministic timeline [1989, 1991] and current song 1990
+    const ap = engine.getActivePlayer();
+    ap.timeline = [
+      { id: "m1", title: "A", artist: "X", year: 1989 },
+      { id: "m2", title: "B", artist: "Y", year: 1991 }
+    ];
+    engine.state.currentMysterySong = { id: "m3", title: "C", artist: "Z", year: 1990 };
+    engine.state.phase = "TURN_ACTIVE";
+
+    // Correct placement into interior 1989-1991 gap (slot 1) -> Nadelöhr +1
+    const resOk = engine.placeCard(ap.id, 1);
+    assert.equal(resOk.ok, true);
+    const revOk = engine.buildClientState(ap.id).reveal;
+    assert.equal(revOk.correctPlacement, true);
+    assert.equal(revOk.needleBonusAwarded, true);
+    assert.equal(revOk.autoBonusPoints, 1);
+    assert.equal(revOk.bonusPointsEarned, 1);
+    assert.equal(engine.state.players.find((p) => p.id === ap.id).bonusPoints, 1);
+
+    // Wrong placement into same 2-year gap must NOT award Nadelöhr
+    engine.nextTurn();
+    const apRetry = engine.getActivePlayer();
+    apRetry.timeline = [
+      { id: "m1", title: "A", artist: "X", year: 1989 },
+      { id: "m2", title: "B", artist: "Y", year: 1991 }
+    ];
+    engine.state.currentMysterySong = { id: "m4", title: "D", artist: "W", year: 1995 };
+    engine.state.phase = "TURN_ACTIVE";
+    const resWrong = engine.placeCard(apRetry.id, 1);
+    assert.equal(resWrong.ok, true);
+    const revWrong = engine.buildClientState(apRetry.id).reveal;
+    assert.equal(revWrong.correctPlacement, false);
+    assert.equal(revWrong.needleBonusAwarded, false);
+    assert.equal(revWrong.bonusPointsEarned, 0);
+
+    // Disabling enableBonusMechanics suppresses Nadelöhr
+    engine.nextTurn();
+    engine.updateSettings({ enableBonusMechanics: false });
+    const apOff = engine.getActivePlayer();
+    apOff.timeline = [
+      { id: "m1", title: "A", artist: "X", year: 1989 },
+      { id: "m2", title: "B", artist: "Y", year: 1991 }
+    ];
+    engine.state.currentMysterySong = { id: "m3", title: "C", artist: "Z", year: 1990 };
+    engine.state.phase = "TURN_ACTIVE";
+    engine.placeCard(apOff.id, 1);
+    assert.equal(engine.buildClientState(apOff.id).reveal.needleBonusAwarded, false);
+  } finally {
+    engine.returnToLobby();
+    if (typeof engine._clearTurnTimer === "function") engine._clearTurnTimer();
+  }
+});
+
+test("Sicher!-Konfidenz-Chip: 2 chips per game, refund on hit, consume on miss, secret in Battle, stacks with Nadelöhr & manual bonus", () => {
+  const { WebGameEngine, SURE_CHIPS_PER_GAME } = require("../web/static/engine.js");
+  assert.equal(SURE_CHIPS_PER_GAME, 2);
+
+  const engine = new WebGameEngine();
+  try {
+    const songs = Array.from({ length: 12 }, (_, i) => ({
+      id: `s${i}`,
+      title: `Song ${i}`,
+      artist: `Artist ${i}`,
+      year: 1980 + i * 2
+    }));
+    engine.setActiveDeck({ id: "sure", name: "Sure Deck", songs });
+    const p1 = engine.joinPlayer("Alice", "#FF4D6D", "🎧");
+    const p2 = engine.joinPlayer("Bob", "#0EA5E9", "🚀");
+    assert.equal(p1.sureChipsRemaining, 2);
+    assert.equal(engine.startGame().ok, true);
+
+    // Active player toggles Sicher! ON and places accurately into a Nadelöhr slot -> +1 Nadelöhr +1 Sicher! (+refund) +3 Music combo = +5!
+    const ap = engine.getActivePlayer();
+    ap.timeline = [
+      { id: "t1", title: "T1", artist: "A1", year: 1990 },
+      { id: "t2", title: "T2", artist: "A2", year: 1992 }
+    ];
+    engine.state.currentMysterySong = { id: "t3", title: "T3", artist: "A3", year: 1991 };
+    engine.state.phase = "TURN_ACTIVE";
+
+    const sureOn = engine.handleRpc("/api/sure", { playerId: ap.id, active: true });
+    assert.equal(sureOn.ok, true);
+    assert.equal(engine.buildClientState(ap.id).players.find((p) => p.id === ap.id).sureActive, true);
+
+    const placeHit = engine.placeCard(ap.id, 1);
+    assert.equal(placeHit.ok, true);
+    const getP = (id) => engine.state.players.find((p) => p.id === id);
+    const revHit = engine.buildClientState(ap.id).reveal;
+    assert.equal(revHit.correctPlacement, true);
+    assert.equal(revHit.needleBonusAwarded, true);
+    assert.equal(revHit.sureBonusAwarded, true);
+    assert.equal(revHit.sureChipConsumed, false);
+    assert.equal(revHit.autoBonusPoints, 2);
+    assert.equal(getP(ap.id).sureChipsRemaining, 2, "Chip must be refunded on hit");
+
+    // Manual Title + Artist combo (+3) stacks on top of autoBonusPoints (+2) => +5 total
+    engine.setBonusConfirmation(ap.id, true, true);
+    assert.equal(engine.buildClientState(ap.id).reveal.bonusPointsEarned, 5);
+    assert.equal(getP(ap.id).bonusPoints, 5);
+
+    // Next turn: test wrong placement consumes 1 chip (2 -> 1), then second wrong consumes (1 -> 0), then activating at 0 fails
+    engine.nextTurn();
+    const ap2 = engine.getActivePlayer();
+    ap2.timeline = [{ id: "t1", title: "T1", artist: "A1", year: 1990 }];
+    engine.state.currentMysterySong = { id: "t4", title: "T4", artist: "A4", year: 2005 };
+    engine.setSureChip(ap2.id, true);
+    engine.placeCard(ap2.id, 0); // Wrong (2005 before 1990)
+    const revMiss1 = engine.buildClientState(ap2.id).reveal;
+    assert.equal(revMiss1.correctPlacement, false);
+    assert.equal(revMiss1.sureBonusAwarded, false);
+    assert.equal(revMiss1.sureChipConsumed, true);
+    assert.equal(getP(ap2.id).sureChipsRemaining, 1);
+
+    // Force same player to miss a second time -> 0 chips left
+    engine.nextTurn();
+    engine.state.activePlayerIndex = engine.state.players.findIndex((p) => p.id === ap2.id);
+    engine.state.currentMysterySong = { id: "t5", title: "T5", artist: "A5", year: 2010 };
+    engine.setSureChip(ap2.id, true);
+    engine.placeCard(ap2.id, 0);
+    assert.equal(getP(ap2.id).sureChipsRemaining, 0);
+
+    // Activating at 0 chips must be rejected and stay non-negative
+    engine.nextTurn();
+    engine.state.activePlayerIndex = engine.state.players.findIndex((p) => p.id === ap2.id);
+    const rejectedZero = engine.setSureChip(ap2.id, true);
+    assert.equal(rejectedZero.ok, false);
+    assert.equal(getP(ap2.id).sureChipsRemaining, 0);
+
+    // Battle mode secrecy & lockout checks
+    engine.returnToLobby();
+    assert.equal(getP(p1.id).sureChipsRemaining, 2, "returnToLobby resets chips to 2");
+    assert.equal(getP(p2.id).sureChipsRemaining, 2);
+    engine.setGameMode("BATTLE");
+    assert.equal(engine.startGame().ok, true);
+
+    getP(p1.id).timeline = [
+      { id: "b1", title: "B1", artist: "A", year: 1985 },
+      { id: "b2", title: "B2", artist: "A", year: 1986 }
+    ];
+    getP(p2.id).timeline = [
+      { id: "b1", title: "B1", artist: "A", year: 1985 },
+      { id: "b2", title: "B2", artist: "A", year: 1986 }
+    ];
+    engine.state.currentMysterySong = { id: "b3", title: "B3", artist: "A", year: 1986 };
+    engine.state.phase = "TURN_ACTIVE";
+
+    assert.equal(engine.setSureChip(p1.id, true).ok, true);
+    // p1 sees own sureActive = true, p2 MUST NOT see p1's sureActive during TURN_ACTIVE
+    const viewP1 = engine.buildClientState(p1.id);
+    const viewP2 = engine.buildClientState(p2.id);
+    assert.equal(viewP1.battle.mySureActive, true);
+    assert.equal(viewP1.players.find((p) => p.id === p1.id).sureActive, true);
+    assert.equal(viewP2.battle.mySureActive, false);
+    assert.equal(viewP2.players.find((p) => p.id === p1.id).sureActive, false, "Battle Sicher! choice MUST stay secret from opponents during TURN_ACTIVE");
+
+    // Once p1 submits, toggling Sicher! is locked out until unplaced
+    assert.equal(engine.placeCard(p1.id, 1).ok, true);
+    assert.equal(engine.setSureChip(p1.id, false).ok, false, "Cannot toggle Sicher! while Battle card is locked");
+    assert.equal(engine.unplaceBattleCard(p1.id).ok, true);
+    assert.equal(engine.setSureChip(p1.id, true).ok, true);
+    assert.equal(engine.placeCard(p1.id, 1).ok, true); // Hit (Nadelöhr + Sicher!)
+
+    // p2 activates Sicher! and places wrongly -> chip consumed
+    assert.equal(engine.setSureChip(p2.id, true).ok, true);
+    assert.equal(engine.placeCard(p2.id, 0).ok, true); // Wrong (1986 before 1985)
+
+    // Battle resolves -> battleReveal exposes both outcomes
+    const battleRev = engine.buildClientState(p2.id).battleReveal;
+    assert.ok(battleRev && Array.isArray(battleRev.outcomes));
+    const r1 = battleRev.outcomes.find((r) => r.playerId === p1.id);
+    const r2 = battleRev.outcomes.find((r) => r.playerId === p2.id);
+    assert.equal(r1.correctPlacement, true);
+    assert.equal(r1.needleBonusAwarded, true);
+    assert.equal(r1.sureBonusAwarded, true);
+    assert.equal(r1.sureChipConsumed, false);
+    assert.equal(getP(p1.id).sureChipsRemaining, 2);
+    assert.equal(r2.correctPlacement, false);
+    assert.equal(r2.sureBonusAwarded, false);
+    assert.equal(r2.sureChipConsumed, true);
+    assert.equal(getP(p2.id).sureChipsRemaining, 1);
+  } finally {
+    engine.returnToLobby();
+    if (typeof engine._clearTurnTimer === "function") engine._clearTurnTimer();
+  }
+});
+
+test("Compact Reveal Summary: sanitizeSummary, Wikipedia extract parsing, curated deck entries, anti-spoiler, and graceful hiding", () => {
+  const headlines = require("../web/static/headlines.js");
+  const { WebGameEngine } = require("../web/static/engine.js");
+
+  // 1. sanitizeSummary cleans HTML, IPA, birth/death parentheticals, abbreviations, and caps at <=170 chars
+  assert.equal(typeof headlines.sanitizeSummary, "function");
+  const cleaned = headlines.sanitizeSummary(
+    "<p>Die <b>Berliner Mauer</b> (auch <i>Antifaschistischer Schutzwall</i>) [bɛʁˈliːnɐ ˈmaʊ̯ɐ] fiel am 9. Nov. 1989 nach friedlichen Protesten in der DDR. Zweiter Satz wird ignoriert.</p>",
+    "Fall der Berliner Mauer"
+  );
+  assert.ok(cleaned.length >= 20 && cleaned.length <= 170, `Unexpected summary length: ${cleaned.length}`);
+  assert.equal(cleaned.includes("<"), false, "Must strip HTML tags");
+  assert.equal(cleaned.includes("["), false, "Must strip IPA brackets");
+  assert.equal(cleaned.includes("Zweiter Satz"), false, "Must keep only the first concise sentence");
+  assert.ok(cleaned.includes("9. Nov. 1989"), "Must preserve German ordinal & abbreviation periods");
+
+  // Duplicate suppression
+  assert.equal(headlines.sanitizeSummary("Fall der Berliner Mauer.", "Fall der Berliner Mauer"), "");
+  assert.equal(headlines.sanitizeSummary("Kurz.", "Titel"), "");
+
+  // Long extract truncated cleanly at word boundary <= 170 chars with ellipsis
+  const longText = "Dieses historische Ereignis veränderte die gesamte internationale Politik und Wirtschaft nachhaltig über Jahrzehnte hinweg und prägte zahlreiche nachfolgende Generationen von Menschen auf allen Kontinenten der Welt.";
+  const truncated = headlines.sanitizeSummary(longText, "Anderer Titel");
+  assert.ok(truncated.length <= 170 && truncated.endsWith("…"));
+
+  // Preserves author initials and 3-digit German ordinals
+  const withInitials = headlines.sanitizeSummary(
+    "Peter Jacksons Verfilmung von J. R. R. Tolkiens Epos feierte in der 113. Minute einen Höhepunkt. Noch ein Satz.",
+    "Der Herr der Ringe startet im Kino"
+  );
+  assert.equal(withInitials, "Peter Jacksons Verfilmung von J. R. R. Tolkiens Epos feierte in der 113. Minute einen Höhepunkt.");
+
+  // 2. parseOnThisDayPayload reads pages[0].extract and falls back to secondary page extract or description
+  const parsed = headlines.parseOnThisDayPayload({
+    events: [
+      {
+        year: 1969,
+        text: "Apollo 11 landet auf dem Mond",
+        pages: [
+          {
+            title: "Apollo 11",
+            description: "Raumfahrtmission",
+            extract: "Apollo 11 war die erste bemannte Raumfahrtmission mit einer Mondlandung. Sie startete im Juli 1969.",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Apollo_11" } }
+          }
+        ]
+      },
+      {
+        year: 1989,
+        text: "Öffnung der innerdeutschen Grenze in Berlin",
+        pages: [
+          {
+            title: "Mauerfall",
+            description: "Historisches Ereignis in Deutschland",
+            extract: "",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Mauerfall" } }
+          },
+          {
+            title: "Berliner Mauer",
+            extract: "Die Berliner Mauer teilte die Stadt 28 Jahre lang zwischen Ost und West.",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Berliner_Mauer" } }
+          }
+        ]
+      },
+      {
+        year: 1991,
+        text: "Start des ersten Webservers am Forschungszentrum CERN",
+        pages: [
+          {
+            title: "World Wide Web",
+            description: "Weltweites Hypertext-Informationssystem über das Internet",
+            extract: "",
+            content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/World_Wide_Web" } }
+          }
+        ]
+      }
+    ]
+  }, 7);
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].summary, "Apollo 11 war die erste bemannte Raumfahrtmission mit einer Mondlandung.");
+  assert.equal(parsed[1].summary, "Die Berliner Mauer teilte die Stadt 28 Jahre lang zwischen Ost und West.");
+  assert.equal(parsed[2].summary, "World Wide Web: Weltweites Hypertext-Informationssystem über das Internet.");
+
+  // 3. Every single bundled headline MUST have a valid, concise, non-truncated summary
+  const deckRaw = JSON.parse(fs.readFileSync(path.resolve("web/decks/headlines_de.json"), "utf8"));
+  assert.ok(Array.isArray(deckRaw) && deckRaw.length >= 350);
+  for (const item of deckRaw) {
+    assert.ok(typeof item.s === "string" && item.s.trim().length >= 30, `Missing/short raw summary on ${item.id}`);
+    const norm = headlines.normalizeHeadlineItem(item);
+    assert.ok(norm, `Failed to normalize bundled headline ${item.id}`);
+    assert.ok(
+      typeof norm.summary === "string" && norm.summary.length >= 30 && norm.summary.length <= 170 && !norm.summary.endsWith("…"),
+      `Unexpected normalized summary on ${item.id}: "${norm.summary}"`
+    );
+  }
+
+  // 4. Anti-spoiler: summary MUST NOT appear in TURN_ACTIVE, MUST appear in TURN_REVEALED
+  const engine = new WebGameEngine();
+  try {
+    const songs = [
+      headlines.normalizeHeadlineItem({ id: "h1", y: 1969, m: 7, h: "Erste bemannte Mondlandung", c: "SCIENCE", s: "Neil Armstrong betritt als erster Mensch den Mond.", u: "https://de.wikipedia.org/wiki/Apollo_11" }),
+      headlines.normalizeHeadlineItem({ id: "h2", y: 1989, m: 11, h: "Mauerfall in Berlin", c: "POLITICS", s: "Die Berliner Mauer öffnet sich nach 28 Jahren.", u: "https://de.wikipedia.org/wiki/Mauerfall" }),
+      headlines.normalizeHeadlineItem({ id: "h3", y: 2007, m: 1, h: "Vorstellung des ersten iPhone", c: "SCIENCE", u: "https://de.wikipedia.org/wiki/IPhone" }),
+      headlines.normalizeHeadlineItem({ id: "h4", y: 1990, m: 10, h: "Deutsche Wiedervereinigung", c: "POLITICS", u: "https://de.wikipedia.org/wiki/Deutsche_Wiedervereinigung" })
+    ].filter(Boolean);
+    engine.setContentType("HEADLINES");
+    engine.setActiveDeck({ id: "summary_test", name: "Summary Test", contentType: "HEADLINES", songs });
+    const p1 = engine.joinPlayer("Alice", "#FF4D6D", "🎧");
+    assert.equal(engine.startGame().ok, true);
+
+    engine.state.currentMysterySong = songs[0];
+    const activeClient = engine.buildClientState(p1.id);
+    assert.equal(activeClient.mysteryCard.summary, undefined, "Summary MUST NEVER leak in mysteryCard during TURN_ACTIVE");
+    assert.equal(JSON.stringify(activeClient.mysteryCard).includes("Neil Armstrong"), false);
+
+    engine.placeCard(p1.id, 0);
+    const revClient = engine.buildClientState(p1.id);
+    assert.equal(revClient.reveal.song.summary, "Neil Armstrong betritt als erster Mensch den Mond.");
+  } finally {
+    engine.returnToLobby();
+    if (typeof engine._clearTurnTimer === "function") engine._clearTurnTimer();
+  }
+});
+
+test("New SVGs, removed Headline category-bonus UI copy, and compact landscape CSS rules are wired cleanly", () => {
+  const icons = require("../web/static/press-icons.js");
+  const indexHtml = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const tutorialJs = fs.readFileSync(path.resolve("web/static/tutorial.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // Required new TuneLine Press SVGs
+  for (const key of ["SVG_NEEDLE", "SVG_SURE_CHIP", "SVG_SURE_CHIP_ANIM", "SVG_EXACT_YEAR", "SVG_SUMMARY", "SVG_EXT_LINK"]) {
+    assert.equal(typeof icons[key], "string", `Missing ${key} export`);
+    assert.ok(icons[key].includes("<svg"), `${key} must be valid inline SVG`);
+  }
+  assert.ok(icons.SVG_SURE_CHIP_ANIM.includes('id="svg-sure-chip-anim"'));
+  assert.ok(icons.SVG_SURE_CHIP_ANIM.includes("prefers-reduced-motion"));
+
+  // Category bonus completely removed from Headline rules, lobby summary, tutorial, and reveal UI
+  assert.equal(wizardJs.includes("Monat & Kategorie"), false, "Headline rules must not offer Monat & Kategorie");
+  assert.equal(appJs.includes("Monat/Kat."), false, "Lobby rules chip must not mention Monat/Kat.");
+  assert.equal(tutorialJs.includes("Monat/Kategorie"), false, "Tutorial must not mention Monat/Kategorie");
+  assert.ok(wizardJs.includes("Exaktes Jahr (+1)"));
+  assert.ok(wizardJs.includes("Nur Einordnen"));
+  assert.ok(wizardJs.includes("Nadelöhr & Sicher!-Chips"));
+
+  // HTML + CSS hooks for Sicher!-Chip, Nadelöhr, Reveal Context Summary, Auto-Bonus Bar, and Landscape fit
+  for (const id of ["btnSureChip", "revealContextBox", "revealSummaryRow", "revealAutoBonusBar", "icon-needle", "icon-sure-chip", "icon-exact-year", "icon-summary"]) {
+    assert.ok(indexHtml.includes(`id="${id}"`), `Missing #${id} in web/index.html`);
+  }
+  assert.match(mainCss, /\.sure-chip-btn\.is-active\s*\{[^}]*background:\s*#F8245B;/);
+  assert.match(mainCss, /\.slot-caption\.is-needle\s*\{/);
+  assert.match(mainCss, /\.auto-bonus-pill\.is-needle\s*\{/);
+  assert.match(mainCss, /\.auto-bonus-pill\.is-sure-ok\s*\{/);
+  assert.match(mainCss, /\.auto-bonus-pill\.is-sure-lost\s*\{/);
+  assert.match(mainCss, /\.reveal-context-box\s*\{/);
+  assert.match(mainCss, /\.reveal-context-text\s*\{[\s\S]*?-webkit-line-clamp:\s*2;/);
+  assert.match(mainCss, /\.bonus-toggle-row\.is-single-pill\s*\{\s*grid-template-columns:\s*1fr;\s*\}/);
+  assert.match(mainCss, /@media\s*\(max-height:\s*460px\)[\s\S]*?\.reveal-context-box\s*\{/);
+});
+
 
