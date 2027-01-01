@@ -1765,11 +1765,12 @@ html, body {
   bottom: 0;
   background: rgba(15, 20, 36, 0.78);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 14px;
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   z-index: 100;
 }
 
@@ -2551,6 +2552,17 @@ body.is-lobby-view .toast {
     padding: 10px;
   }
 
+  .deck-dock.is-headline-dock {
+    width: 214px;
+  }
+
+  .deck-dock.is-headline-dock .deck-stack-wrapper,
+  .deck-dock.is-headline-dock .playing-card.mystery-card.is-headline-card {
+    width: 188px;
+    min-height: 176px;
+    height: auto;
+  }
+
   .personal-board {
     flex: 1;
     padding: 10px 12px;
@@ -3130,3 +3142,699 @@ body.ios-focus-mode .board-header {
   }
 }
 
+
+
+/* ==========================================================================
+   TuneLine Press / Headline Mode Styles & Icon Keyframes
+   ========================================================================== */
+@keyframes tlWikiSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.tl-wiki-refresh-svg .refresh-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tl-wiki-refresh-svg.is-loading .refresh-spin {
+  animation: tlWikiSpin 0.9s linear infinite;
+}
+
+@keyframes tlPressPulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50%      { transform: scale(1.65); opacity: 0; }
+}
+
+.tl-press-header-svg {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+}
+
+.tl-press-header-svg .press-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tlPressPulse 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-wiki-refresh-svg.is-loading .refresh-spin,
+  .tl-press-header-svg .press-pulse {
+    animation: none !important;
+  }
+}
+
+/* Topbar Wikipedia / Topic Pill in Headline Mode */
+.topbar-headline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: min(220px, 42vw);
+  padding: 5px 11px 5px 8px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.5px solid #DDE2EE;
+  box-shadow: 0 3px 10px rgba(32, 21, 71, 0.08);
+  color: #201547;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.topbar-headline-pill svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.headline-source-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-content-switch-mount {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.lobby-content-switch-mount:empty {
+  display: none;
+  margin-bottom: 0;
+}
+
+/* Editorial Paper Mystery Card (Active Draw Deck, Locked Battle Card, Spectator Preview) */
+.deck-dock.is-headline-dock .deck-stack-wrapper {
+  width: min(304px, 100%);
+  height: auto;
+  min-height: 138px;
+}
+
+.playing-card.mystery-card.is-headline-card {
+  width: 100%;
+  min-height: 138px;
+  height: auto;
+  background: linear-gradient(165deg, #FFFFFF 0%, #F7F8FC 100%);
+  border: 2.5px solid #201547;
+  color: #201547;
+  box-shadow: 0 12px 26px rgba(32, 21, 71, 0.16), 0 0 0 1px rgba(110, 27, 142, 0.08);
+}
+
+.playing-card.mystery-card.is-headline-card::before,
+.playing-card.mystery-card.is-headline-card::after {
+  content: none;
+  animation: none;
+}
+
+.playing-card.mystery-card.is-headline-card.is-paused {
+  opacity: 1;
+  filter: none;
+}
+
+.playing-card.mystery-card.is-headline-card .card-back-inner {
+  background: transparent;
+  padding: 8px;
+}
+
+.headline-mystery-body {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 132px;
+  height: 100%;
+  padding: 11px 13px 10px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #201547;
+  background: transparent;
+}
+
+.headline-mystery-body.is-compact {
+  gap: 5px;
+  min-height: 0;
+  padding: 6px 6px 4px;
+}
+
+.headline-press-header-slot {
+  width: 100%;
+  max-width: 196px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.headline-mystery-rule {
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(110, 27, 142, 0.25), rgba(29, 194, 232, 0.55), rgba(248, 36, 91, 0.35));
+  flex-shrink: 0;
+}
+
+.headline-card-text {
+  display: block;
+  width: 100%;
+  margin: auto 0;
+  padding: 2px 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.32;
+  letter-spacing: -0.012em;
+  color: #201547;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+  text-align: center;
+}
+
+.headline-card-text.is-medium {
+  font-size: 12px;
+  line-height: 1.28;
+}
+
+.headline-card-text.is-long {
+  font-size: 11px;
+  line-height: 1.24;
+}
+
+.headline-mystery-body.is-compact .headline-card-text {
+  font-size: 10.5px;
+  line-height: 1.22;
+}
+
+.headline-card-caption {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #6E1B8E;
+  background: rgba(110, 27, 142, 0.09);
+  padding: 4px 10px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.headline-spectator-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 9px 14px 10px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, #FFFFFF 0%, #F7F8FC 100%);
+  border: 2px solid #201547;
+  box-shadow: 0 6px 16px rgba(32, 21, 71, 0.1);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.headline-spectator-header {
+  width: 100%;
+  max-width: 184px;
+  display: flex;
+  justify-content: center;
+}
+
+.headline-spectator-text {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #201547;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+/* Timeline & Game Over Headline Cards */
+.era-card.is-headline-era-card .era-card-year-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.era-card.is-headline-era-card .era-card-year {
+  line-height: 1;
+}
+
+.era-card-month {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.era-card-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  padding: 2px 7px 2px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #201547;
+  font-size: 9.5px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(32, 21, 71, 0.16);
+}
+
+.era-card-cat-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.era-card-cat-icon svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.era-card-cat-label {
+  white-space: nowrap;
+}
+
+.era-card-info.is-headline-info {
+  padding-top: 4px;
+}
+
+.era-card-title.is-headline-title {
+  font-size: 10.5px;
+  line-height: 1.24;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}
+
+/* Reveal Card & Wikipedia Source Link */
+.era-front-face.is-headline-era-card .reveal-song-title {
+  font-size: 12.5px;
+  line-height: 1.26;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.reveal-month-line {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.95);
+  text-align: center;
+  margin-top: -6px;
+}
+
+.reveal-category-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #201547;
+  font-size: 10.5px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(32, 21, 71, 0.18);
+  max-width: 92%;
+}
+
+.reveal-cat-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.reveal-cat-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.reveal-wiki-row {
+  display: flex;
+  justify-content: flex-start;
+  margin: 4px 0 6px;
+}
+
+.reveal-wiki-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: #F4F1FA;
+  border: 1.5px solid #D9CEF0;
+  color: #201547;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.reveal-wiki-link:hover {
+  background: #EAE2F8;
+  border-color: #6E1B8E;
+}
+
+.reveal-wiki-link:active {
+  transform: scale(0.98);
+}
+
+.reveal-wiki-link svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+#revealWikiLinkLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-bonus-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.tl-bonus-icon-slot svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/* Tutorial Headline Note */
+.tl-tut-modes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.tl-tut-content-note {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: #F4F1FA;
+  border: 1px solid #DFD4F2;
+  color: #201547;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+
+/* ==========================================================================
+   Animated Mode-Aware Card Backs (Musik & TuneLine Press)
+   ========================================================================== */
+.mystery-card.has-animated-back::after {
+  content: none;
+  animation: none;
+}
+
+.card-back-full {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 15px;
+  display: block;
+}
+
+.card-back-svg-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tl-card-back-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.card-back-overlay-caption {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 9px;
+  z-index: 4;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 2px 6px rgba(20, 12, 48, 0.8);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.battle-locked-card .battle-locked-time-pill,
+.battle-locked-card .battle-locked-move-hint {
+  position: relative;
+  z-index: 5;
+}
+
+.battle-locked-card.has-animated-back .battle-locked-time-pill {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.battle-locked-card.has-animated-back .battle-locked-move-hint {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.drag-ghost .mystery-card.is-dragging {
+  transform: scale(1.04) rotate(-2deg);
+  box-shadow: 0 18px 32px rgba(248, 36, 91, 0.32);
+}
+
+.drag-ghost .mystery-card.is-dragging.is-press-back {
+  box-shadow: 0 18px 32px rgba(110, 27, 142, 0.34);
+}
+
+/* --- Musik Card Back Animations --- */
+.tl-card-back-music .cm-grooves {
+  transform-origin: 120px 170px;
+  animation: tlCmSpin 7s linear infinite;
+}
+
+.tl-card-back-music .cm-play-tri {
+  transform-origin: 120px 170px;
+  animation: tlCmBeat 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tl-card-back-music .cm-sonar {
+  transform-origin: 120px 170px;
+  animation: tlCmSonar 3s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.tl-card-back-music .cm-flow {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 20 80;
+  stroke-dashoffset: 100;
+  opacity: 0.34;
+  animation: tlCmWaveFlow 2.8s linear infinite;
+}
+
+.tl-card-back-music .cm-d1 { animation-delay: 0.18s; }
+.tl-card-back-music .cm-d2 { animation-delay: 0.36s; }
+.tl-card-back-music .cm-r0 { animation-delay: 1.40s; }
+.tl-card-back-music .cm-r1 { animation-delay: 1.58s; }
+.tl-card-back-music .cm-r2 { animation-delay: 1.76s; }
+
+.tl-card-back-music .cm-dot {
+  animation: tlCmDotGlow 2.4s ease-in-out infinite;
+}
+
+.tl-card-back-music .cm-dot-2 { animation-delay: 0.4s; }
+.tl-card-back-music .cm-dot-3 { animation-delay: 0.8s; }
+
+.tl-card-back-music .cm-shimmer-band {
+  animation: tlCmShimmer 5.2s ease-in-out infinite;
+}
+
+.tl-card-back-music.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes tlCmSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes tlCmBeat {
+  0%, 100% { transform: scale(1); }
+  18%      { transform: scale(1.13); }
+  34%      { transform: scale(0.97); }
+  48%      { transform: scale(1.05); }
+}
+
+@keyframes tlCmSonar {
+  0%        { transform: scale(0.96); opacity: 0.65; }
+  55%, 100% { transform: scale(1.52); opacity: 0; }
+}
+
+@keyframes tlCmWaveFlow {
+  from { stroke-dashoffset: 100; }
+  to   { stroke-dashoffset: 0; }
+}
+
+@keyframes tlCmDotGlow {
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
+}
+
+@keyframes tlCmShimmer {
+  0%, 62% { transform: translateX(-340px); }
+  100%    { transform: translateX(340px); }
+}
+
+/* --- TuneLine Press Card Back Animations --- */
+.tl-card-back-press .cp-ticker {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-dasharray: 22 78;
+  stroke-dashoffset: 100;
+  opacity: 0.36;
+  animation: tlCpTicker 2.8s linear infinite;
+}
+
+.tl-card-back-press .cp-t2 { animation-delay: 0.25s; }
+.tl-card-back-press .cp-t3 { animation-delay: 0.50s; }
+
+.tl-card-back-press .cp-card-front {
+  transform-origin: 120px 170px;
+  animation: tlCpFloat 3.8s ease-in-out infinite;
+}
+
+.tl-card-back-press .cp-card-back {
+  transform-origin: 120px 170px;
+  animation: tlCpBackTilt 3.8s ease-in-out infinite;
+}
+
+.tl-card-back-press .cp-live-dot {
+  transform-origin: 94px 138px;
+  animation: tlCpLivePulse 1.6s ease-in-out infinite;
+}
+
+.tl-card-back-press .cp-scan-knob {
+  animation: tlCpKnobSlide 3.8s ease-in-out infinite;
+}
+
+.tl-card-back-press .cp-accent-bar {
+  animation: tlCpAccentGlow 3s ease-in-out infinite;
+}
+
+.tl-card-back-press .cp-shimmer-band {
+  animation: tlCpShimmer 5.4s ease-in-out infinite;
+}
+
+.tl-card-back-press.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes tlCpTicker {
+  from { stroke-dashoffset: 100; }
+  to   { stroke-dashoffset: 0; }
+}
+
+@keyframes tlCpFloat {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-3px); }
+}
+
+@keyframes tlCpBackTilt {
+  0%, 100% { transform: rotate(5deg) translateY(0px); }
+  50%      { transform: rotate(8.5deg) translateY(-1.5px); }
+}
+
+@keyframes tlCpLivePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.38); opacity: 0.65; }
+}
+
+@keyframes tlCpKnobSlide {
+  0%, 100% { transform: translateX(-12px); }
+  50%      { transform: translateX(12px); }
+}
+
+@keyframes tlCpAccentGlow {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1; }
+}
+
+@keyframes tlCpShimmer {
+  0%, 64% { transform: translateX(-340px); }
+  100%    { transform: translateX(340px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-card-back-music *,
+  .tl-card-back-press * {
+    animation: none !important;
+  }
+  .tl-card-back-music .cm-flow,
+  .tl-card-back-music .cm-sonar,
+  .tl-card-back-music .cm-shimmer-band,
+  .tl-card-back-press .cp-ticker,
+  .tl-card-back-press .cp-shimmer-band {
+    opacity: 0;
+  }
+  .tl-card-back-music .cm-dot {
+    opacity: 1;
+  }
+  .tl-card-back-press .cp-card-back {
+    transform: rotate(6deg);
+  }
+}

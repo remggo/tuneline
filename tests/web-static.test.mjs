@@ -1207,3 +1207,413 @@ test("Tutorial and room menu modals keep persistent shells without replaying ent
   assert.equal(renderMenuSlice.includes("if (!sheet || !titleEl || !rolePill || !tabsEl || !body)"), true);
   assert.equal(renderMenuSlice.includes("const prevScrollTop = isSameTab ? body.scrollTop : 0;"), true);
 });
+
+test("TuneLinePressIcons exports all exact Press SVGs with brand tokens and zero system emojis", () => {
+  const icons = require("../web/static/press-icons.js");
+  assert.ok(icons, "TuneLinePressIcons should be exported");
+
+  const requiredSvgs = [
+    icons.SVG_SWITCH_MUSIC,
+    icons.SVG_SWITCH_HEADLINES,
+    icons.SVG_TOPICS_48,
+    icons.SVG_TOPIC_WORLD,
+    icons.SVG_TOPIC_POLITICS,
+    icons.SVG_TOPIC_SCIENCE,
+    icons.SVG_TOPIC_CULTURE,
+    icons.SVG_TOPIC_SPORT,
+    icons.SVG_BONUS_MONTH,
+    icons.SVG_BONUS_CATEGORY,
+    icons.SVG_BONUS_YEAR_ONLY,
+    icons.SVG_WIKI_SOURCE,
+    icons.SVG_EXT_LINK,
+    icons.SVG_WIKI_REFRESH,
+    icons.SVG_OFFLINE_CLOUD,
+    icons.SVG_PRESS_HEADER
+  ];
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  for (const svg of requiredSvgs) {
+    assert.equal(typeof svg, "string");
+    assert.ok(svg.includes("<svg"), "Expected inline <svg>");
+    assert.equal(emojiRe.test(svg), false, `Unexpected emoji inside SVG: ${svg.slice(0, 60)}`);
+  }
+
+  assert.ok(icons.SVG_TOPICS_48.includes('viewBox="0 0 48 48"'));
+  assert.ok(icons.renderWikiRefreshSvg(true, "svg-wiki-refresh").includes("is-loading"));
+  assert.ok(icons.renderPressHeaderSvg("svg-press-header").includes("press-pulse"));
+  assert.equal(icons.validateWikiUrl("https://de.wikipedia.org/wiki/Mauerfall"), "https://de.wikipedia.org/wiki/Mauerfall");
+  assert.equal(icons.validateWikiUrl("http://evil.example.com/wiki/Test"), "");
+  assert.equal(icons.validateWikiUrl("javascript:alert(1)"), "");
+  assert.equal(icons.monthLabelFor(11), "November");
+  assert.equal(icons.monthLabelFor(0), "");
+
+  // Check CSS keyframes & reduced-motion guards exist
+  const css = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  assert.ok(css.includes("@keyframes tlWikiSpin"));
+  assert.ok(css.includes("@keyframes tlPressPulse"));
+  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.tl-wiki-refresh-svg\.is-loading/);
+});
+
+test("Bundled German Wikipedia headline deck passes validity, anti-spoiler, and URL checks", () => {
+  require("../web/static/press-icons.js");
+  const raw = JSON.parse(fs.readFileSync(path.resolve("web/decks/headlines_de.json"), "utf8"));
+  assert.ok(Array.isArray(raw) && raw.length >= 350, `Expected at least 350 curated headlines, got ${raw.length}`);
+
+  const monthNamesRe = /\b(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b/i;
+  const seenIds = new Set();
+  const categories = new Set();
+  const decades = new Set();
+
+  for (const item of raw) {
+    assert.ok(item.id && !seenIds.has(item.id), `Duplicate or missing id: ${item.id}`);
+    seenIds.add(item.id);
+    assert.equal(typeof item.h, "string");
+    assert.ok(item.h.length >= 20 && item.h.length <= 180, `Bad headline length (${item.h.length}) for ${item.id}`);
+    assert.ok(Number.isInteger(item.y) && item.y >= 1950 && item.y <= 2025, `Bad year ${item.y} for ${item.id}`);
+    assert.ok(Number.isInteger(item.m) && item.m >= 1 && item.m <= 12, `Bad month ${item.m} for ${item.id}`);
+    assert.ok(["POLITICS", "SCIENCE", "CULTURE", "SPORT"].includes(item.c), `Bad category ${item.c} for ${item.id}`);
+    assert.ok(typeof item.w === "string" && item.w.length > 0, `Missing wikiTitle for ${item.id}`);
+    assert.ok(typeof item.u === "string" && item.u.startsWith("https://de.wikipedia.org/"), `Invalid wikiUrl for ${item.id}: ${item.u}`);
+
+    // Anti-spoiler checks on the headline text itself
+    assert.equal(item.h.includes(String(item.y)), false, `Year spoiler in headline ${item.id}: ${item.h}`);
+    assert.equal(/\b(19\d{2}|20\d{2})\b/.test(item.h), false, `4-digit year in headline ${item.id}: ${item.h}`);
+    assert.equal(monthNamesRe.test(item.h), false, `Month name spoiler in headline ${item.id}: ${item.h}`);
+
+    categories.add(item.c);
+    decades.add(Math.floor(item.y / 10) * 10);
+  }
+
+  assert.equal(categories.size, 4, "All 4 topic categories must be populated");
+  assert.ok(decades.size >= 8, `Expected >= 8 decades covered, got ${decades.size}`);
+
+  // Headline preview card visibility guards (no shimmer over text, clean wrapping, spectator banner)
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const css = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  assert.ok(html.includes('id="headlineSpectatorBanner"'));
+  assert.ok(appJs.includes("headlineSpectatorBanner"));
+  assert.ok(appJs.includes("is-headline-dock"));
+  assert.ok(css.includes(".playing-card.mystery-card.is-headline-card::before"));
+  assert.ok(css.includes(".playing-card.mystery-card.is-headline-card::after"));
+  assert.match(css, /\.headline-mystery-body\s*\{[^}]*z-index:\s*3/s);
+  assert.match(css, /\.headline-card-text\s*\{[^}]*overflow:\s*visible/s);
+  assert.doesNotMatch(css, /\.headline-card-text\s*\{[^}]*-webkit-line-clamp/s);
+});
+
+test("TuneLineHeadlines sanitizes Wikipedia text, classifies topics, caches live events, and falls back offline", async () => {
+  globalThis.TuneLinePressIcons = require("../web/static/press-icons.js");
+  const hl = require("../web/static/headlines.js");
+  assert.ok(hl, "TuneLineHeadlines should be exported");
+
+  // Sanitizer strips HTML, years, month names, and leading date prefixes
+  const cleaned = hl.sanitizeHeadline("<b>9. November 1989:</b> In Berlin fällt die Mauer und Menschen jubeln.", 1989);
+  assert.ok(cleaned.length >= 22);
+  assert.equal(/\b1989\b/.test(cleaned), false);
+  assert.equal(/November/i.test(cleaned), false);
+  assert.equal(/<b>/i.test(cleaned), false);
+
+  // Rejects text that still leaks another 4-digit year
+  assert.equal(hl.sanitizeHeadline("Ein Ereignis mit Bezug auf 1961 und die spätere Wiedervereinigung.", 1989), "");
+
+  // Classifier routes keywords accurately
+  assert.equal(hl.classifyHeadlineCategory("Die deutsche Nationalmannschaft gewinnt das WM-Finale.", []), "SPORT");
+  assert.equal(hl.classifyHeadlineCategory("Eine Raumsonde landet sicher auf dem Mars.", []), "SCIENCE");
+  assert.equal(hl.classifyHeadlineCategory("Der Spielfilm gewinnt die Goldene Palme in Cannes.", []), "CULTURE");
+  assert.equal(hl.classifyHeadlineCategory("Das Parlament verabschiedet ein neues Grundgesetz.", []), "POLITICS");
+
+  // Live fetch mock: parses payload, caches in localStorage, handles offline fallback
+  const store = new Map();
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+
+  try {
+    let fetchCalls = 0;
+    const mockFetch = async () => {
+      fetchCalls++;
+      return {
+        ok: true,
+        json: async () => ({
+          events: [
+            {
+              year: 2004,
+              text: "Die Raumsonde Cassini erreicht die Umlaufbahn des Saturn und liefert erste Daten.",
+              pages: [
+                {
+                  normalizedtitle: "Cassini-Huygens",
+                  content_urls: { desktop: { page: "https://de.wikipedia.org/wiki/Cassini-Huygens" } }
+                }
+              ]
+            },
+            {
+              year: 1920,
+              text: "Zu altes Ereignis für das Standard-Deck.",
+              pages: []
+            }
+          ]
+        })
+      };
+    };
+
+    const res1 = await hl.fetchLiveWikipediaEvents({
+      dates: [{ month: 7, day: 1 }],
+      fetchFn: mockFetch,
+      nowMs: 1_000_000
+    });
+    assert.equal(res1.ok, true);
+    assert.equal(res1.offline, false);
+    assert.equal(fetchCalls, 1);
+    assert.equal(res1.addedItems.length, 1);
+    assert.equal(res1.addedItems[0].year, 2004);
+    assert.equal(res1.addedItems[0].month, 7);
+    assert.equal(res1.addedItems[0].category, "SCIENCE");
+
+    // Second call within 24h uses cache (zero extra network calls)
+    const res2 = await hl.fetchLiveWikipediaEvents({
+      dates: [{ month: 7, day: 1 }],
+      fetchFn: mockFetch,
+      nowMs: 1_000_000 + 60_000
+    });
+    assert.equal(res2.ok, true);
+    assert.equal(fetchCalls, 1);
+    assert.equal(res2.addedItems.length, 1);
+
+    // Offline failure with uncached date returns clean offline fallback
+    const resOffline = await hl.fetchLiveWikipediaEvents({
+      dates: [{ month: 8, day: 15 }],
+      fetchFn: async () => { throw new Error("Network down"); },
+      nowMs: 1_000_000
+    });
+    assert.equal(resOffline.ok, false);
+    assert.equal(resOffline.offline, true);
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+});
+
+test("WebGameEngine runs Headline mode with anti-spoiler state, disabled audio, immediate timer, and YEAR_ONLY bonus guard", () => {
+  globalThis.TuneLinePressIcons = require("../web/static/press-icons.js");
+  const hl = require("../web/static/headlines.js");
+  const raw = JSON.parse(fs.readFileSync(path.resolve("web/decks/headlines_de.json"), "utf8"));
+  const decks = hl.buildHeadlineDecks(raw);
+  const worldDeck = decks.find((d) => d.id === "hl_world");
+  assert.ok(worldDeck && worldDeck.songs.length >= 60);
+
+  let audioCallbacks = 0;
+  const engine = new WebGameEngine({
+    onTurnSongChanged: (song, autoPlay) => {
+      if (song !== null || autoPlay !== false) audioCallbacks++;
+    }
+  });
+  engine.setContentType("HEADLINES");
+  engine.setActiveDeck(worldDeck);
+  engine.updateSettings({
+    turnDurationSec: 30,
+    headlineBonusMode: "YEAR_AND_BONUS",
+    targetCards: 6
+  });
+  const p1 = engine.joinPlayer("Lena", "#FF4D6D", "🎧");
+  const p2 = engine.joinPlayer("Max", "#0EA5E9", "🚀");
+
+  try {
+    const startRes = engine.startGame();
+    assert.equal(startRes.ok, true);
+    assert.equal(audioCallbacks, 0, "Audio callback must never fire with a song in HEADLINES mode");
+    assert.equal(engine.state.timer.running, true, "Timer must start immediately without audio playback");
+
+    const secret = engine.state.currentMysterySong;
+    const activeState = engine.buildClientState(p1.id, {
+      status: "PLAYING",
+      previewUrl: "https://example.com/should-be-blocked.mp3",
+      trackToken: 99,
+      replaySeq: 5
+    });
+
+    // Strict anti-spoiler checks
+    assert.equal(activeState.contentType, "HEADLINES");
+    assert.equal(activeState.audio.previewUrl, null);
+    assert.equal(activeState.audio.status, "IDLE");
+    assert.ok(activeState.mysteryCard);
+    assert.equal(activeState.mysteryCard.contentType, "HEADLINES");
+    assert.equal(activeState.mysteryCard.headline, secret.headline);
+    assert.equal(activeState.mysteryCard.categoryHintHidden, true);
+    assert.equal(activeState.mysteryCard.year, undefined);
+    assert.equal(activeState.mysteryCard.month, undefined);
+    assert.equal(activeState.mysteryCard.category, undefined);
+    assert.equal(activeState.mysteryCard.wikiUrl, undefined);
+
+    const activeJson = JSON.stringify(activeState.mysteryCard);
+    assert.equal(activeJson.includes(String(secret.year)), false);
+    assert.equal(activeJson.includes(secret.wikiUrl), false);
+
+    // Place card -> TURN_REVEALED exposes full metadata + wikiUrl + Month/Category bonus
+    const activePlayerId = engine.getActivePlayer().id;
+    const placeRes = engine.placeCard(activePlayerId, 0);
+    assert.equal(placeRes.ok, true);
+    const revealedState = engine.buildClientState(activePlayerId);
+    assert.equal(revealedState.mysteryCard, null);
+    assert.equal(revealedState.reveal.song.year, secret.year);
+    assert.equal(revealedState.reveal.song.wikiUrl, secret.wikiUrl);
+
+    const bonusRes = engine.setBonusConfirmation(activePlayerId, true, true);
+    assert.equal(bonusRes.ok, true);
+    assert.equal(engine.buildClientState(activePlayerId).reveal.bonusPointsEarned, 3, "Both Monat and Kategorie right should grant +3 combo bonus");
+
+    // YEAR_ONLY mode rejects manual bonus confirmations
+    engine.updateSettings({ headlineBonusMode: "YEAR_ONLY" });
+    const rejectedBonus = engine.setBonusConfirmation(activePlayerId, true, false);
+    assert.equal(rejectedBonus.ok, false);
+
+    // Battle mode works identically on HEADLINES content
+    engine.nextTurn();
+    assert.equal(engine.state.phase, "TURN_ACTIVE");
+    engine.returnToLobby();
+    engine.setGameMode("BATTLE");
+    engine.setActiveDeck(worldDeck);
+    assert.equal(engine.startGame().ok, true);
+    assert.equal(engine.buildClientState(p1.id).contentType, "HEADLINES");
+    assert.equal(engine.buildClientState(p2.id).audio.previewUrl, null);
+    assert.equal(engine.state.timer.running, true);
+  } finally {
+    engine.returnToLobby();
+    if (typeof engine._clearTurnTimer === "function") engine._clearTurnTimer();
+  }
+});
+
+test("Animated Music and Press card backs export clean SVGs, unique IDs, CSS keyframes, and mode-aware slots", () => {
+  const icons = require("../web/static/press-icons.js");
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const css = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // Default exported canonical SVGs
+  assert.equal(typeof icons.SVG_CARD_BACK_MUSIC_ANIM, "string");
+  assert.equal(typeof icons.SVG_CARD_BACK_PRESS_ANIM, "string");
+  assert.ok(icons.SVG_CARD_BACK_MUSIC_ANIM.includes('id="svg-card-back-music-anim"'));
+  assert.ok(icons.SVG_CARD_BACK_MUSIC_ANIM.includes('viewBox="0 0 240 340"'));
+  for (const cls of ["cm-grooves", "cm-play-tri", "cm-sonar", "cm-flow", "cm-shimmer-band"]) {
+    assert.ok(icons.SVG_CARD_BACK_MUSIC_ANIM.includes(cls), `Missing ${cls} in Music card-back SVG`);
+  }
+
+  assert.ok(icons.SVG_CARD_BACK_PRESS_ANIM.includes('id="svg-card-back-press-anim"'));
+  assert.ok(icons.SVG_CARD_BACK_PRESS_ANIM.includes('viewBox="0 0 240 340"'));
+  for (const cls of ["cp-ticker", "cp-card-front", "cp-card-back", "cp-live-dot", "cp-scan-knob", "cp-shimmer-band"]) {
+    assert.ok(icons.SVG_CARD_BACK_PRESS_ANIM.includes(cls), `Missing ${cls} in Press card-back SVG`);
+  }
+
+  // Unique suffixes produce distinct gradient/clipPath IDs; paused flag adds is-paused
+  const m1 = icons.renderMusicCardBackSvg({ idAttr: "svg-m1", suffix: "deck", paused: false });
+  const m2 = icons.renderMusicCardBackSvg({ idAttr: "svg-m2", suffix: "ghost", paused: true });
+  assert.ok(m1.includes('id="tl-cm-bg-deck"'));
+  assert.ok(m2.includes('id="tl-cm-bg-ghost"'));
+  assert.ok(m1.includes('id="tl-cm-clip-deck"'));
+  assert.ok(m2.includes('id="tl-cm-clip-ghost"'));
+  assert.equal(m1.includes("is-paused"), false);
+  assert.equal(m2.includes("is-paused"), true);
+
+  const p1 = icons.renderPressCardBackSvg({ idAttr: "svg-p1", suffix: "reveal-p", paused: false });
+  const p2 = icons.renderPressCardBackSvg({ idAttr: "svg-p2", suffix: "ghost-p", paused: true });
+  assert.ok(p1.includes('id="tl-cp-bg-reveal-p"'));
+  assert.ok(p2.includes('id="tl-cp-bg-ghost-p"'));
+  assert.ok(p1.includes('id="tl-cp-clip-reveal-p"'));
+  assert.ok(p2.includes('id="tl-cp-clip-ghost-p"'));
+  assert.equal(p1.includes("is-paused"), false);
+  assert.equal(p2.includes("is-paused"), true);
+
+  // No duplicate inline <style> blocks inside rendered SVGs
+  assert.equal(m1.includes("<style"), false);
+  assert.equal(p1.includes("<style"), false);
+
+  // Zero hardcoded legacy tl-mystery-svg markup in index.html or app.js
+  assert.equal(html.includes("tl-mystery-svg"), false);
+  assert.equal(appJs.includes("tl-mystery-svg"), false);
+
+  // Required card-back mount slots wired in index.html and app.js
+  for (const slotId of ["deckCardBackSlot", "revealCardBackSlot", "dragGhostBackSlot"]) {
+    assert.ok(html.includes(`id="${slotId}"`), `Missing #${slotId} in web/index.html`);
+    assert.ok(appJs.includes(slotId), `Missing ${slotId} wiring in web/app.js`);
+  }
+
+  // Required CSS keyframes & reduced-motion guards
+  const requiredKeyframes = [
+    "tlCmSpin",
+    "tlCmBeat",
+    "tlCmSonar",
+    "tlCmWaveFlow",
+    "tlCmDotGlow",
+    "tlCmShimmer",
+    "tlCpTicker",
+    "tlCpFloat",
+    "tlCpBackTilt",
+    "tlCpLivePulse",
+    "tlCpKnobSlide",
+    "tlCpAccentGlow",
+    "tlCpShimmer"
+  ];
+  for (const kf of requiredKeyframes) {
+    assert.ok(css.includes(`@keyframes ${kf}`), `Missing @keyframes ${kf} in web/styles.css`);
+  }
+  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.tl-card-back-music/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.tl-card-back-press/);
+  assert.ok(css.includes(".is-dragging") && css.includes(".is-press-back"));
+});
+
+test("Content-type selector cards embed exact 180x124 animated SVGs and pause inactive cards", () => {
+  const icons = require("../web/static/press-icons.js");
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+
+  assert.equal(typeof icons.SVG_CONTENT_MUSIC, "string");
+  assert.equal(typeof icons.SVG_CONTENT_HEADLINES, "string");
+
+  assert.ok(icons.SVG_CONTENT_MUSIC.includes('id="svg-content-music"'));
+  assert.ok(icons.SVG_CONTENT_MUSIC.includes('viewBox="0 0 180 124"'));
+  for (const cls of ["m-grooves", "m-orbit", "m-play", "m-sonar", "m-eq1", "m-note1", "m-card-front", "m-year-dot", "prefers-reduced-motion"]) {
+    assert.ok(icons.SVG_CONTENT_MUSIC.includes(cls), `Missing ${cls} in SVG_CONTENT_MUSIC`);
+  }
+
+  assert.ok(icons.SVG_CONTENT_HEADLINES.includes('id="svg-content-headlines"'));
+  assert.ok(icons.SVG_CONTENT_HEADLINES.includes('viewBox="0 0 180 124"'));
+  for (const cls of ["tl-hl-globe-clip", "h-orbit", "h-meridian", "h-beacon-ring", "h-ticker", "h-live-dot", "h-type", "h-year-dot", "prefers-reduced-motion"]) {
+    assert.ok(icons.SVG_CONTENT_HEADLINES.includes(cls), `Missing ${cls} in SVG_CONTENT_HEADLINES`);
+  }
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  assert.equal(emojiRe.test(icons.SVG_CONTENT_MUSIC), false);
+  assert.equal(emojiRe.test(icons.SVG_CONTENT_HEADLINES), false);
+
+  assert.ok(wizardJs.includes("function renderContentTypeCards("));
+  assert.ok(wizardJs.includes("SVG_CONTENT_MUSIC"));
+  assert.ok(wizardJs.includes("SVG_CONTENT_HEADLINES"));
+  assert.ok(wizardJs.includes("content-card--music"));
+  assert.ok(wizardJs.includes("content-card--headlines"));
+
+  assert.match(hostCss, /\.content-card\s+svg\s+\*\s*\{\s*animation-play-state:\s*paused;/);
+  assert.match(hostCss, /\.content-card\[aria-checked="true"\]\s+svg\s+\*/);
+  assert.match(hostCss, /\.content-card:hover\s+svg\s+\*/);
+  assert.match(hostCss, /\.content-card:focus-visible\s+svg\s+\*/);
+  assert.match(hostCss, /prefers-reduced-motion:\s*reduce[\s\S]*\.content-card\s+svg\s+\*/);
+
+  // Dedicated 4-step wizard: content -> mode -> playlist -> rules
+  assert.ok(wizardJs.includes('const WIZARD_STEPS = ["content", "mode", "playlist", "rules"]'));
+  assert.ok(wizardJs.includes('step: "content"'));
+  assert.ok(wizardJs.includes("content-card-bullets"));
+  assert.ok(wizardJs.includes("Schritt ${stepNum} von ${WIZARD_STEPS.length}"));
+  assert.doesNotMatch(hostCss, /\.tl-wizard-segments\s*\{[^}]*repeat\(\s*3/);
+  assert.match(hostCss, /\.tl-wizard-segments\s*\{[^}]*display:\s*flex;/);
+
+  // Safe vertical scrolling (never justify-content: center on overflow-y: auto column containers)
+  assert.match(hostCss, /\.tl-mode-body\s*\{[\s\S]*?justify-content:\s*flex-start;/);
+  assert.doesNotMatch(hostCss, /\.tl-mode-body\s*\{[^}]*justify-content:\s*center;/);
+  assert.doesNotMatch(hostCss, /\.tl-wizard-body\.is-mode-step[^{]*\{[^}]*justify-content:\s*center;/);
+  assert.match(hostCss, /\.tl-content-cards-wrap\s*\{[^}]*margin:\s*auto\s+0;/);
+  assert.match(hostCss, /\.tl-mode-cards-mount\s*\{[^}]*margin:\s*auto\s+0;/);
+
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  assert.match(mainCss, /\.overlay\s*\{[^}]*align-items:\s*flex-start;/);
+});

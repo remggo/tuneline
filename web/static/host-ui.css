@@ -1007,6 +1007,8 @@
 .tl-mode-screen-overlay {
   position: fixed;
   inset: 0;
+  height: 100%;
+  height: 100dvh;
   z-index: 1260;
   background: #F6F7FB;
   display: flex;
@@ -1126,7 +1128,7 @@
   padding: 6px calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .tl-mode-body > * {
@@ -2112,12 +2114,15 @@
 
 .tl-wizard-segments {
   flex: 1;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  min-width: 0;
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 
 .tl-wizard-seg {
+  flex: 1 1 0;
+  min-width: 0;
   height: 5px;
   border-radius: 999px;
   background: #E2E6F2;
@@ -2169,10 +2174,15 @@
 .tl-wizard-body {
   justify-content: flex-start;
   gap: 12px;
-  padding-top: 4px;
+  padding-top: 6px;
 }
-.tl-wizard-body.is-mode-step {
-  justify-content: center;
+.tl-wizard-body.is-mode-step,
+.tl-wizard-body.is-content-step {
+  justify-content: flex-start;
+}
+.tl-mode-cards-mount {
+  width: 100%;
+  margin: auto 0;
 }
 
 .tl-mode-cta-btn.is-indigo {
@@ -2483,3 +2493,561 @@ body.is-lobby-view .toast {
 
 
 
+
+
+/* ==========================================================================
+   Content-Type Switch (Musik | Headlines), Topic Decks, Live Refresh & Bonus
+   ========================================================================== */
+.tl-content-switch-wrap {
+  width: 100%;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.tl-content-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 440px;
+  padding: 5px;
+  border-radius: 16px;
+  background: #EAEDF6;
+  border: 1.5px solid #DDE2EE;
+  box-sizing: border-box;
+}
+
+.tl-content-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #5B627A;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.tl-content-seg-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.tl-content-seg-btn.is-active {
+  background: #201547;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(32, 21, 71, 0.22);
+}
+
+.tl-content-seg-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.tl-content-seg-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.tl-content-seg-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.tl-content-seg-label {
+  white-space: nowrap;
+}
+
+/* Animated Content-Type Cards (Dedicated Step 1: Lieder vs. Headlines — mirrors Klassisch / Battle) */
+.tl-content-cards-wrap {
+  width: 100%;
+  margin: auto 0;
+}
+
+.tl-content-cards-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.content-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  border: 2px solid #E2E6F2;
+  border-radius: 20px;
+  padding: 12px 14px 14px;
+  box-shadow: 0 8px 22px rgba(32, 21, 71, 0.06);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease;
+}
+
+.content-card.is-readonly {
+  cursor: default;
+}
+
+.content-card:active:not(.is-readonly) {
+  transform: scale(0.985);
+}
+
+.content-card:focus-visible {
+  box-shadow: 0 0 0 3px rgba(32, 21, 71, 0.25), 0 10px 24px rgba(32, 21, 71, 0.1);
+}
+
+.content-card--music[aria-checked="true"] {
+  border-color: #F8245B;
+  box-shadow: 0 12px 28px rgba(248, 36, 91, 0.16), 0 0 0 3px rgba(248, 36, 91, 0.1);
+}
+
+.content-card--headlines[aria-checked="true"] {
+  border-color: #6E1B8E;
+  box-shadow: 0 12px 28px rgba(110, 27, 142, 0.18), 0 0 0 3px rgba(110, 27, 142, 0.1);
+}
+
+.content-card-stage {
+  width: 100%;
+  height: clamp(98px, 14.8dvh, 144px);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.content-card--music .content-card-stage {
+  background: linear-gradient(135deg, rgba(248, 36, 91, 0.07) 0%, rgba(29, 194, 232, 0.1) 100%);
+  border: 1px solid rgba(248, 36, 91, 0.14);
+}
+
+.content-card--headlines .content-card-stage {
+  background: linear-gradient(135deg, rgba(110, 27, 142, 0.08) 0%, rgba(255, 200, 20, 0.12) 100%);
+  border: 1px solid rgba(110, 27, 142, 0.15);
+}
+
+.content-card-stage svg {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  display: block;
+}
+
+/* Pause SVG animations on inactive cards; play only on selected / hovered / focused card */
+.content-card svg * {
+  animation-play-state: paused;
+}
+
+.content-card[aria-checked="true"] svg *,
+.content-card:hover svg *,
+.content-card:focus-visible svg * {
+  animation-play-state: running;
+}
+
+.content-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.content-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.content-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.content-card-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #201547;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.content-card-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.content-card--music .content-card-pill {
+  background: rgba(248, 36, 91, 0.11);
+  color: #C81346;
+}
+
+.content-card--headlines .content-card-pill {
+  background: rgba(110, 27, 142, 0.12);
+  color: #6E1B8E;
+}
+
+.content-check-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #CBD3E6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+  background: #FFFFFF;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.content-check-circle svg {
+  opacity: 0;
+  transform: scale(0.65);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.content-card--music[aria-checked="true"] .content-check-circle {
+  background: #F8245B;
+  border-color: #F8245B;
+  transform: scale(1.04);
+}
+
+.content-card--headlines[aria-checked="true"] .content-check-circle {
+  background: #6E1B8E;
+  border-color: #6E1B8E;
+  transform: scale(1.04);
+}
+
+.content-card[aria-checked="true"] .content-check-circle svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.content-card-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.content-card-bullets li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  line-height: 1.34;
+  color: #454B66;
+}
+
+.content-card-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.48em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #F8245B;
+}
+
+.content-card--headlines .content-card-bullets li::before {
+  background: #6E1B8E;
+}
+
+@media (min-width: 640px) {
+  .tl-content-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .content-card {
+    padding: 16px 18px 18px;
+  }
+
+  .content-card-stage {
+    height: clamp(128px, 24dvh, 172px);
+    margin-bottom: 14px;
+  }
+
+  .content-card-title {
+    font-size: 1.18rem;
+  }
+
+  .content-card-bullets li {
+    font-size: 0.86rem;
+  }
+}
+
+@media (min-width: 640px) and (max-height: 480px) {
+  .content-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 16px;
+  }
+
+  .content-card-stage {
+    width: 118px;
+    height: 92px;
+    flex-shrink: 0;
+    margin-bottom: 0;
+    padding: 4px 6px;
+  }
+
+  .content-card-title {
+    font-size: 0.98rem;
+  }
+
+  .content-card-bullets li {
+    font-size: 0.75rem;
+    line-height: 1.28;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-card svg * {
+    animation: none !important;
+  }
+}
+
+/* Topic Deck List Rows */
+.tl-topic-item {
+  align-items: center;
+}
+
+.tl-topic-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #F4F5FA;
+  border: 1px solid #DDE2EE;
+  flex-shrink: 0;
+}
+
+.tl-topic-icon-box svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+/* Live Wikipedia Refresh Card */
+.tl-wiki-refresh-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #FFFFFF;
+  border: 1.5px solid #DDE2EE;
+  box-shadow: 0 4px 14px rgba(32, 21, 71, 0.05);
+}
+
+.tl-wiki-refresh-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tl-wiki-head-icon {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #F4F1FA;
+  flex-shrink: 0;
+}
+
+.tl-wiki-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+  color: #5B627A;
+  min-width: 0;
+}
+
+.tl-wiki-head-copy strong {
+  color: #201547;
+  font-size: 0.9rem;
+}
+
+.tl-wiki-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #6E1B8E;
+  background: #FAF5FF;
+  color: #201547;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.tl-wiki-refresh-btn:hover:not(:disabled) {
+  background: #F3E8FF;
+}
+
+.tl-wiki-refresh-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.tl-wiki-refresh-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.tl-wiki-btn-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.tl-wiki-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #F6F7FB;
+  color: #201547;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tl-wiki-status-row.is-offline {
+  background: #FFF1F4;
+  color: #9F1239;
+}
+
+.tl-wiki-status-row.is-ok {
+  background: #ECFDF5;
+  color: #065F46;
+}
+
+.tl-wiki-status-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* Headline Bonus-Mode Selector in Step 3 Rules */
+.tl-bonus-mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-bonus-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tl-bonus-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 1.5px solid #DDE2EE;
+  background: #FFFFFF;
+  color: #201547;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tl-bonus-mode-btn.is-active {
+  border-color: #6E1B8E;
+  background: #FAF5FF;
+  box-shadow: 0 0 0 2px rgba(110, 27, 142, 0.12);
+}
+
+.tl-bonus-mode-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.tl-bonus-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #F4F5FA;
+  flex-shrink: 0;
+}
+
+.tl-bonus-mode-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tl-bonus-mode-copy strong {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #201547;
+}
+
+.tl-bonus-mode-copy span {
+  font-size: 0.72rem;
+  color: #5B627A;
+}
+
+@media (max-width: 440px) {
+  .tl-bonus-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -13,8 +13,8 @@
     {
       id: "basics",
       shortLabel: "Prinzip",
-      title: "Hören, schätzen, einordnen",
-      subtitle: "Baue deine eigene Musik-Zeitachse von alt nach neu."
+      title: "Schätzen & zeitlich einordnen",
+      subtitle: "Baue deine eigene Zeitachse von alt nach neu – mit Musik oder Wikipedia-Headlines."
     },
     {
       id: "practice",
@@ -440,9 +440,9 @@
     ]);
 
     const points = [
-      { badge: "1", color: "pink", title: "Startkarte", body: "Alle starten mit 1 offenen Musikkarte. Wer das früheste Jahr hat, beginnt." },
-      { badge: "2", color: "cyan", title: "Hören & einsortieren", body: "Ziehe die verdeckte Karte vor, zwischen oder nach deine vorhandenen Karten." },
-      { badge: "3", color: "green", title: "Treffer behalten", body: "Stimmt das Erscheinungsjahr, bleibt die Karte liegen. Wer zuerst das Ziel erreicht, gewinnt!" }
+      { badge: "1", color: "pink", title: "Startkarte", body: "Alle starten mit 1 offenen Karte (Musik oder Headline). Das früheste Jahr beginnt." },
+      { badge: "2", color: "cyan", title: "Raten & einsortieren", body: "Ziehe die verdeckte Karte vor, zwischen oder nach deine vorhandenen Karten." },
+      { badge: "3", color: "green", title: "Treffer behalten", body: "Stimmt das Jahr, bleibt die Karte liegen. Wer zuerst das Ziel erreicht, gewinnt!" }
     ];
 
     const copy = el("div", { className: "tl-tut-copy-col" }, [
@@ -898,7 +898,12 @@
       ])
     ]);
 
-    return cards;
+    const contentHint = el("p", {
+      className: "tl-tut-content-note",
+      text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit dem umschaltbaren Wikipedia-Headlines-Modus (ohne Audio, mit Monat/Kategorie-Bonus)."
+    });
+
+    return el("div", { className: "tl-tut-modes-wrap" }, [cards, contentHint]);
   }
 
   function renderStep4Join() {
@@ -906,7 +911,7 @@
       {
         icon: SVG_JOIN_STEPS[0],
         title: "1. Raum hosten",
-        body: "Tippe auf „Neuen Raum hosten“ und wähle in 3 kurzen Schritten Modus, Playlist und Regeln."
+        body: "Tippe auf „Neuen Raum hosten“ und wähle in 4 kurzen Schritten Inhalt, Modus, Deck und Regeln."
       },
       {
         icon: SVG_JOIN_STEPS[1],

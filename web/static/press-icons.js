@@ -1,0 +1,911 @@
+/**
+ * TuneLine Press SVG Icon Library (Headlines mode).
+ * Unified stroke weights, rounded caps, and TuneLine brand palette:
+ * #201547 (Indigo), #F8245B (Pink), #6E1B8E (Violet), #1DC2E8 (Cyan), #FFC814 (Yellow).
+ * Zero system emojis.
+ */
+(function (root) {
+  "use strict";
+
+  const MONTH_LABELS_DE = [
+    "",
+    "Januar", "Februar", "März", "April", "Mai", "Juni",
+    "Juli", "August", "September", "Oktober", "November", "Dezember"
+  ];
+
+  // 1. Segmented Switch & Setup Header
+  const SVG_SWITCH_MUSIC = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <circle cx="10" cy="10" r="7.5" fill="#FFFFFF" stroke="#201547" stroke-width="1.8" />
+  <path d="M 5.4 10 A 4.6 4.6 0 0 1 10 5.4 M 14.6 10 A 4.6 4.6 0 0 1 10 14.6" fill="none" stroke="#1DC2E8" stroke-width="1.3" stroke-linecap="round" />
+  <circle cx="10" cy="10" r="3" fill="#F8245B" />
+  <circle cx="10" cy="10" r="1.1" fill="#FFFFFF" />
+</svg>`;
+
+  const SVG_SWITCH_HEADLINES = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <rect x="13.8" y="5.5" width="3.7" height="11.5" rx="1.4" fill="#F3E8FF" stroke="#6E1B8E" stroke-width="1.5" />
+  <rect x="2.5" y="3" width="12.5" height="14" rx="2" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
+  <rect x="4.8" y="5.3" width="7.9" height="2.6" rx="1" fill="#F8245B" />
+  <rect x="4.8" y="9.4" width="3.6" height="4.8" rx="0.9" fill="#1DC2E8" />
+  <g stroke="#201547" stroke-width="1.3" stroke-linecap="round">
+    <line x1="9.9" y1="10.2" x2="12.6" y2="10.2" />
+    <line x1="9.9" y1="12.2" x2="12.6" y2="12.2" />
+    <line x1="9.9" y1="14.1" x2="11.8" y2="14.1" />
+  </g>
+</svg>`;
+
+  const SVG_TOPICS_48 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Themen und Decks">
+  <g transform="rotate(8 30 24)">
+    <rect x="19" y="8" width="21" height="28" rx="4" fill="#FFFFFF" stroke="#6E1B8E" stroke-width="2.2" />
+    <rect x="23" y="12.5" width="13" height="3.6" rx="1.6" fill="#FFC814" />
+  </g>
+  <rect x="6" y="9" width="27" height="30" rx="4.5" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+  <rect x="10.5" y="13.5" width="18" height="4.8" rx="2" fill="#F8245B" />
+  <rect x="10.5" y="21" width="8" height="12.5" rx="2" fill="#1DC2E8" />
+  <g stroke-width="2.4" stroke-linecap="round">
+    <line x1="21" y1="22.8" x2="28.5" y2="22.8" stroke="#201547" />
+    <line x1="21" y1="27.3" x2="28.5" y2="27.3" stroke="#201547" opacity="0.65" />
+    <line x1="21" y1="31.8" x2="26" y2="31.8" stroke="#FFC814" />
+  </g>
+</svg>`;
+
+  // 2. Five Topic Decks & Category Badges (24x24)
+  const SVG_TOPIC_WORLD = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <circle cx="12" cy="12" r="8.5" fill="#FFFFFF" stroke="#201547" stroke-width="1.8" />
+  <ellipse cx="12" cy="12" rx="4.2" ry="8.5" fill="none" stroke="#1DC2E8" stroke-width="1.5" />
+  <line x1="3.6" y1="12" x2="20.4" y2="12" stroke="#201547" stroke-width="1.5" />
+  <path d="M 5.4 7.8 Q 12 9.4 18.6 7.8 M 5.4 16.2 Q 12 14.6 18.6 16.2" fill="none" stroke="#201547" stroke-width="1.2" opacity="0.38" />
+  <circle cx="8" cy="12" r="1.8" fill="#F8245B" />
+  <circle cx="16" cy="12" r="1.8" fill="#FFC814" />
+</svg>`;
+
+  const SVG_TOPIC_POLITICS = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <path d="M 3.5 9.2 L 12 3.8 L 20.5 9.2 Z" fill="#F3E8FF" stroke="#201547" stroke-width="1.8" stroke-linejoin="round" />
+  <circle cx="12" cy="7.2" r="1.15" fill="#F8245B" />
+  <g stroke-width="2" stroke-linecap="round">
+    <line x1="6.8" y1="10.2" x2="6.8" y2="16.8" stroke="#201547" />
+    <line x1="12" y1="10.2" x2="12" y2="16.8" stroke="#6E1B8E" />
+    <line x1="17.2" y1="10.2" x2="17.2" y2="16.8" stroke="#201547" />
+  </g>
+  <rect x="4.2" y="17.2" width="15.6" height="2.8" rx="1.2" fill="#FFC814" stroke="#201547" stroke-width="1.6" />
+</svg>`;
+
+  const SVG_TOPIC_SCIENCE = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <g fill="none" stroke-width="1.6">
+    <ellipse cx="12" cy="12" rx="9" ry="3.7" stroke="#1DC2E8" transform="rotate(30 12 12)" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.7" stroke="#6E1B8E" transform="rotate(-30 12 12)" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.7" stroke="#FFC814" transform="rotate(90 12 12)" />
+  </g>
+  <circle cx="12" cy="12" r="2.7" fill="#F8245B" stroke="#201547" stroke-width="1.6" />
+  <circle cx="12" cy="3.2" r="1.4" fill="#201547" />
+</svg>`;
+
+  const SVG_TOPIC_CULTURE = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <g transform="rotate(-11 4 10)">
+    <rect x="3.5" y="6.2" width="17" height="3.8" rx="1.4" fill="#201547" />
+    <line x1="7.5" y1="6.5" x2="6.2" y2="9.7" stroke="#F8245B" stroke-width="2" />
+    <line x1="12" y1="6.5" x2="10.7" y2="9.7" stroke="#1DC2E8" stroke-width="2" />
+    <line x1="16.5" y1="6.5" x2="15.2" y2="9.7" stroke="#FFC814" stroke-width="2" />
+  </g>
+  <rect x="3.5" y="10.2" width="17" height="10" rx="2.4" fill="#FFFFFF" stroke="#201547" stroke-width="1.8" />
+  <path d="M 10.4 13.1 L 14.8 15.2 L 10.4 17.3 Z" fill="#F8245B" stroke="#F8245B" stroke-width="1" stroke-linejoin="round" />
+</svg>`;
+
+  const SVG_TOPIC_SPORT = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+  <path d="M 6.5 3.2 H 10.2 L 12 9.5 L 9.5 10.5 Z" fill="#1DC2E8" stroke="#201547" stroke-width="1.5" stroke-linejoin="round" />
+  <path d="M 17.5 3.2 H 13.8 L 12 9.5 L 14.5 10.5 Z" fill="#F8245B" stroke="#201547" stroke-width="1.5" stroke-linejoin="round" />
+  <circle cx="12" cy="14.8" r="6" fill="#FFC814" stroke="#201547" stroke-width="1.8" />
+  <path d="M 12 11.4 L 12.95 13.45 L 15.2 13.7 L 13.55 15.2 L 14 17.4 L 12 16.3 L 10 17.4 L 10.45 15.2 L 8.8 13.7 L 11.05 13.45 Z" fill="#FFFFFF" stroke="#201547" stroke-width="1" stroke-linejoin="round" />
+</svg>`;
+
+  // 3. Bonus Rating & Rules Icons (20x20)
+  const SVG_BONUS_MONTH = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <rect x="3" y="4.8" width="14" height="12.2" rx="2.4" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
+  <path d="M 3 7.2 A 2.4 2.4 0 0 1 5.4 4.8 H 14.6 A 2.4 2.4 0 0 1 17 7.2 V 8.8 H 3 Z" fill="#F8245B" stroke="#201547" stroke-width="1.5" />
+  <line x1="7" y1="2.8" x2="7" y2="5.6" stroke="#201547" stroke-width="1.8" stroke-linecap="round" />
+  <line x1="13" y1="2.8" x2="13" y2="5.6" stroke="#201547" stroke-width="1.8" stroke-linecap="round" />
+  <circle cx="10" cy="12.8" r="2.1" fill="#FFC814" stroke="#201547" stroke-width="1.3" />
+</svg>`;
+
+  const SVG_BONUS_CATEGORY = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <path d="M 3.5 9.8 V 4.8 A 1.3 1.3 0 0 1 4.8 3.5 H 9.8 L 16.7 10.4 A 1.5 1.5 0 0 1 16.7 12.5 L 12.5 16.7 A 1.5 1.5 0 0 1 10.4 16.7 Z" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" stroke-linejoin="round" />
+  <circle cx="7.4" cy="7.4" r="1.4" fill="#F8245B" />
+  <line x1="9.6" y1="12.2" x2="12.6" y2="9.2" stroke="#1DC2E8" stroke-width="2" stroke-linecap="round" />
+</svg>`;
+
+  const SVG_BONUS_YEAR_ONLY = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <line x1="2.5" y1="15" x2="17.5" y2="15" stroke="#1DC2E8" stroke-width="2" stroke-linecap="round" />
+  <circle cx="10" cy="15" r="2.3" fill="#F8245B" stroke="#201547" stroke-width="1.5" />
+  <rect x="4.8" y="3.2" width="10.4" height="7" rx="2" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
+  <line x1="7.4" y1="6.7" x2="12.6" y2="6.7" stroke="#FFC814" stroke-width="2.2" stroke-linecap="round" />
+</svg>`;
+
+  // 4. Wikipedia Source, External Link, Refresh Spinner & Offline Cloud
+  const SVG_WIKI_SOURCE = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <circle cx="10" cy="10" r="7.6" fill="#FFFFFF" stroke="#201547" stroke-width="1.7" />
+  <path d="M 5.3 6.9 L 7.5 13.3 L 10 8.5 L 12.5 13.3 L 14.7 6.9" fill="none" stroke="#201547" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="15.7" cy="4.3" r="2.3" fill="#F8245B" />
+</svg>`;
+
+  const SVG_EXT_LINK = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M 12.5 9 V 12.2 A 1.3 1.3 0 0 1 11.2 13.5 H 3.8 A 1.3 1.3 0 0 1 2.5 12.2 V 4.8 A 1.3 1.3 0 0 1 3.8 3.5 H 7" />
+  <path d="M 9.5 2.5 H 13.5 V 6.5 M 13.3 2.7 L 8 8" />
+</svg>`;
+
+  function renderWikiRefreshSvg(isLoading = false, idAttr = "svg-wiki-refresh") {
+    return `<svg${idAttr ? ` id="${idAttr}"` : ""} class="tl-wiki-refresh-svg${isLoading ? " is-loading" : ""}" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <g class="refresh-spin" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 4.4 9.2 A 5.8 5.8 0 0 1 14.6 6.2" stroke="#1DC2E8" />
+    <path d="M 12.4 6.5 L 15 6.4 L 14.9 3.8" stroke="#1DC2E8" />
+    <path d="M 15.6 10.8 A 5.8 5.8 0 0 1 5.4 13.8" stroke="#F8245B" />
+    <path d="M 7.6 13.5 L 5 13.6 L 5.1 16.2" stroke="#F8245B" />
+  </g>
+  <circle cx="10" cy="10" r="1.6" fill="#201547" />
+</svg>`;
+  }
+
+  const SVG_WIKI_REFRESH = renderWikiRefreshSvg(false, "svg-wiki-refresh");
+
+  const SVG_OFFLINE_CLOUD = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <path d="M 5.5 14.5 H 14.2 A 2.8 2.8 0 0 0 14.5 9 A 4.2 4.2 0 0 0 6.6 8 A 3.4 3.4 0 0 0 5.5 14.5 Z" fill="#F1F3F9" stroke="#201547" stroke-width="1.6" stroke-linejoin="round" />
+  <line x1="3.4" y1="3.8" x2="16.6" y2="16.2" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" />
+  <line x1="3.4" y1="3.8" x2="16.6" y2="16.2" stroke="#F8245B" stroke-width="1.8" stroke-linecap="round" />
+</svg>`;
+
+  // 5. "TuneLine Press" Header Motif for Headline Mystery Cards (220x26)
+  // Uses class-based styling so multiple live instances (deck card, spectator card, reveal back) never collide on IDs.
+  function renderPressHeaderSvg(idAttr = "svg-press-header") {
+    return `<svg${idAttr ? ` id="${idAttr}"` : ""} class="tl-press-header-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 26" width="220" height="26" role="img" aria-label="TuneLine Press Schlagzeile">
+  <g stroke-width="2" stroke-linecap="round">
+    <line x1="8" y1="9" x2="88" y2="9" stroke="#6E1B8E" />
+    <line x1="16" y1="13" x2="88" y2="13" stroke="#1DC2E8" />
+    <line x1="24" y1="17" x2="88" y2="17" stroke="#FFC814" />
+  </g>
+  <g stroke-width="2" stroke-linecap="round">
+    <line x1="132" y1="9" x2="212" y2="9" stroke="#6E1B8E" />
+    <line x1="132" y1="13" x2="204" y2="13" stroke="#1DC2E8" />
+    <line x1="132" y1="17" x2="196" y2="17" stroke="#FFC814" />
+  </g>
+  <rect x="96" y="3" width="28" height="20" rx="10" fill="#FFFFFF" stroke="#201547" stroke-width="1.8" />
+  <circle class="press-pulse" cx="105" cy="13" r="3" fill="none" stroke="#F8245B" stroke-width="1.4" />
+  <circle cx="105" cy="13" r="3" fill="#F8245B" />
+  <line x1="111.5" y1="10.8" x2="118.5" y2="10.8" stroke="#201547" stroke-width="1.8" stroke-linecap="round" />
+  <line x1="111.5" y1="15.2" x2="116.5" y2="15.2" stroke="#1DC2E8" stroke-width="1.8" stroke-linecap="round" />
+</svg>`;
+  }
+
+  const SVG_PRESS_HEADER = renderPressHeaderSvg("svg-press-header");
+
+  const CATEGORY_META = {
+    WORLD: {
+      id: "WORLD",
+      deckId: "hl_world",
+      label: "Weltgeschehen",
+      deckName: "Alle Schlagzeilen",
+      subtitle: "Politik, Technik, Kultur & Sport gemischt",
+      accentHex: "#F8245B",
+      svg: SVG_TOPIC_WORLD
+    },
+    POLITICS: {
+      id: "POLITICS",
+      deckId: "hl_politics",
+      label: "Politik & Geschichte",
+      deckName: "Politik & Geschichte",
+      subtitle: "Wahlen, Verträge & historische Wendepunkte",
+      accentHex: "#6E1B8E",
+      svg: SVG_TOPIC_POLITICS
+    },
+    SCIENCE: {
+      id: "SCIENCE",
+      deckId: "hl_science",
+      label: "Wissenschaft & Technik",
+      deckName: "Wissenschaft & Technik",
+      subtitle: "Raumfahrt, Forschung & digitale Meilensteine",
+      accentHex: "#1DC2E8",
+      svg: SVG_TOPIC_SCIENCE
+    },
+    CULTURE: {
+      id: "CULTURE",
+      deckId: "hl_culture",
+      label: "Kultur & Medien",
+      deckName: "Kultur & Medien",
+      subtitle: "Film, TV, Literatur & Popkultur-Momente",
+      accentHex: "#F8245B",
+      svg: SVG_TOPIC_CULTURE
+    },
+    SPORT: {
+      id: "SPORT",
+      deckId: "hl_sport",
+      label: "Sport",
+      deckName: "Sport",
+      subtitle: "WM-Titel, Olympia & legendäre Rekorde",
+      accentHex: "#FFC814",
+      svg: SVG_TOPIC_SPORT
+    }
+  };
+
+  function getCategoryMeta(catId) {
+    const key = String(catId || "").toUpperCase();
+    return CATEGORY_META[key] || CATEGORY_META.WORLD;
+  }
+
+  function getTopicSvg(catOrDeckId) {
+    const key = String(catOrDeckId || "").toUpperCase();
+    if (key === "HL_WORLD" || key === "WORLD") return SVG_TOPIC_WORLD;
+    if (key === "HL_POLITICS" || key === "POLITICS") return SVG_TOPIC_POLITICS;
+    if (key === "HL_SCIENCE" || key === "SCIENCE") return SVG_TOPIC_SCIENCE;
+    if (key === "HL_CULTURE" || key === "CULTURE") return SVG_TOPIC_CULTURE;
+    if (key === "HL_SPORT" || key === "SPORT") return SVG_TOPIC_SPORT;
+    return SVG_TOPIC_WORLD;
+  }
+
+  function monthLabelFor(month) {
+    const m = Number(month);
+    if (!Number.isInteger(m) || m < 1 || m > 12) return "";
+    return MONTH_LABELS_DE[m];
+  }
+
+  function validateWikiUrl(rawUrl) {
+    if (typeof rawUrl !== "string") return "";
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return "";
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" && parsed.hostname === "de.wikipedia.org") {
+        return parsed.toString();
+      }
+      return "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  // 6. Animated Card Backs (240x340): Musik & TuneLine Press (Headlines)
+  // CSS keyframes live centrally in web/styles.css (.tl-card-back-music / .tl-card-back-press)
+  // so multiple simultaneous instances share animations without duplicate <style> blocks or colliding IDs.
+  function renderMusicCardBackSvg(opts = {}) {
+    const idAttr = opts.idAttr !== undefined ? opts.idAttr : "svg-card-back-music-anim";
+    const suffix = String(opts.suffix || "m").replace(/[^a-zA-Z0-9_-]/g, "");
+    const paused = !!opts.paused;
+    const bgId = `tl-cm-bg-${suffix}`;
+    const shId = `tl-cm-shimmer-${suffix}`;
+    const clipId = `tl-cm-clip-${suffix}`;
+    const innerClipId = `tl-cm-inner-clip-${suffix}`;
+    const cls = `tl-card-back-svg tl-card-back-music${paused ? " is-paused" : ""}`;
+    return `<svg${idAttr ? ` id="${idAttr}"` : ""} class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice" width="240" height="340" role="img" aria-label="Animierte TuneLine Kartenrückseite Musik">
+  <defs>
+    <linearGradient id="${bgId}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#311564" />
+      <stop offset="55%" stop-color="#201547" />
+      <stop offset="100%" stop-color="#150C33" />
+    </linearGradient>
+    <linearGradient id="${shId}" x1="0%" y1="0%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.13" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.13" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="${clipId}">
+      <rect x="0" y="0" width="240" height="340" rx="18" />
+    </clipPath>
+    <clipPath id="${innerClipId}">
+      <rect x="14" y="14" width="212" height="312" rx="11" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#${clipId})">
+    <rect width="240" height="340" fill="url(#${bgId})" />
+    <g clip-path="url(#${innerClipId})" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.055">
+      <circle cx="120" cy="170" r="88" />
+      <circle cx="120" cy="170" r="102" />
+      <circle cx="120" cy="170" r="116" />
+      <circle cx="120" cy="170" r="130" />
+      <circle cx="120" cy="170" r="144" />
+      <circle cx="120" cy="170" r="158" />
+    </g>
+    <rect x="8" y="8" width="224" height="324" rx="13" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
+    <rect x="14" y="14" width="212" height="312" rx="11" fill="none" stroke="#6E1B8E" stroke-opacity="0.75" stroke-width="1.5" />
+    <g>
+      <circle class="cm-dot" cx="28" cy="28" r="2.8" fill="#1DC2E8" />
+      <circle class="cm-dot cm-dot-2" cx="212" cy="28" r="2.8" fill="#FFC814" />
+      <circle class="cm-dot cm-dot-2" cx="28" cy="312" r="2.8" fill="#FFC814" />
+      <circle class="cm-dot" cx="212" cy="312" r="2.8" fill="#1DC2E8" />
+    </g>
+    <g stroke-linecap="round">
+      <line x1="56" y1="46" x2="184" y2="46" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2" />
+      <line x1="94" y1="41" x2="94" y2="51" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6" />
+      <line x1="146" y1="41" x2="146" y2="51" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6" />
+      <circle class="cm-dot" cx="74" cy="46" r="3.4" fill="#1DC2E8" />
+      <circle class="cm-dot cm-dot-2" cx="120" cy="46" r="4.4" fill="#F8245B" />
+      <circle class="cm-dot cm-dot-3" cx="166" cy="46" r="3.4" fill="#FFC814" />
+      <line x1="56" y1="294" x2="184" y2="294" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2" />
+      <line x1="94" y1="289" x2="94" y2="299" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6" />
+      <line x1="146" y1="289" x2="146" y2="299" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1.6" />
+      <circle class="cm-dot cm-dot-3" cx="74" cy="294" r="3.4" fill="#FFC814" />
+      <circle class="cm-dot cm-dot-2" cx="120" cy="294" r="4.4" fill="#F8245B" />
+      <circle class="cm-dot" cx="166" cy="294" r="3.4" fill="#1DC2E8" />
+    </g>
+    <circle class="cm-sonar" cx="120" cy="170" r="56" fill="none" stroke="#F8245B" stroke-width="2.6" />
+    <g fill="none">
+      <circle cx="120" cy="170" r="71" stroke="#6E1B8E" stroke-width="8.8" />
+      <circle cx="120" cy="170" r="63" stroke="#1DC2E8" stroke-width="8.6" />
+      <circle cx="120" cy="170" r="55" stroke="#FFC814" stroke-width="8.4" />
+    </g>
+    <g fill="none" stroke-linecap="butt">
+      <path d="M -2.63 167.95 A 32 32 0 0 0 51.07 152.99 A 71 71 0 0 1 120 99" stroke="#6E1B8E" stroke-width="8.8" />
+      <path d="M -8.28 173.60 A 40 40 0 0 0 58.83 154.91 A 63 63 0 0 1 120 107" stroke="#1DC2E8" stroke-width="8.6" />
+      <path d="M -13.94 179.26 A 48 48 0 0 0 66.60 156.82 A 55 55 0 0 1 120 115" stroke="#FFC814" stroke-width="8.4" />
+      <path d="M 120 241 A 71 71 0 0 0 188.93 187.01 A 32 32 0 0 1 242.63 172.05" stroke="#6E1B8E" stroke-width="8.8" />
+      <path d="M 120 233 A 63 63 0 0 0 181.17 185.09 A 40 40 0 0 1 248.28 166.40" stroke="#1DC2E8" stroke-width="8.6" />
+      <path d="M 120 225 A 55 55 0 0 0 173.40 183.18 A 48 48 0 0 1 253.94 160.74" stroke="#FFC814" stroke-width="8.4" />
+    </g>
+    <g>
+      <path class="cm-flow" pathLength="100" d="M -2.63 167.95 A 32 32 0 0 0 51.07 152.99 A 71 71 0 0 1 120 99" />
+      <path class="cm-flow cm-d1" pathLength="100" d="M -8.28 173.60 A 40 40 0 0 0 58.83 154.91 A 63 63 0 0 1 120 107" />
+      <path class="cm-flow cm-d2" pathLength="100" d="M -13.94 179.26 A 48 48 0 0 0 66.60 156.82 A 55 55 0 0 1 120 115" />
+      <path class="cm-flow cm-r0" pathLength="100" d="M 120 241 A 71 71 0 0 0 188.93 187.01 A 32 32 0 0 1 242.63 172.05" />
+      <path class="cm-flow cm-r1" pathLength="100" d="M 120 233 A 63 63 0 0 0 181.17 185.09 A 40 40 0 0 1 248.28 166.40" />
+      <path class="cm-flow cm-r2" pathLength="100" d="M 120 225 A 55 55 0 0 0 173.40 183.18 A 48 48 0 0 1 253.94 160.74" />
+    </g>
+    <g>
+      <circle cx="120" cy="170" r="48.5" fill="#FFFFFF" stroke="#201547" stroke-width="4.6" />
+      <g class="cm-grooves" fill="none" stroke="#201547" stroke-width="1.35" stroke-linecap="round" opacity="0.88">
+        <path d="M 92 170 A 28 28 0 0 1 120 142" />
+        <path d="M 87 170 A 33 33 0 0 1 120 137" />
+        <path d="M 82 170 A 38 38 0 0 1 120 132" />
+        <path d="M 77 170 A 43 43 0 0 1 120 127" />
+        <path d="M 148 170 A 28 28 0 0 1 120 198" />
+        <path d="M 153 170 A 33 33 0 0 1 120 203" />
+        <path d="M 158 170 A 38 38 0 0 1 120 208" />
+        <path d="M 163 170 A 43 43 0 0 1 120 213" />
+      </g>
+      <circle cx="120" cy="170" r="21" fill="#F8245B" stroke="#201547" stroke-width="4" />
+      <path class="cm-play-tri" d="M 114.5 161.2 L 129.5 170 L 114.5 178.8 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" />
+    </g>
+    <g class="cm-shimmer-band" pointer-events="none">
+      <rect x="60" y="-60" width="110" height="460" fill="url(#${shId})" transform="rotate(20 120 170)" />
+    </g>
+    <rect x="0.75" y="0.75" width="238.5" height="338.5" rx="17.25" fill="none" stroke="#201547" stroke-opacity="0.28" stroke-width="1.5" />
+  </g>
+</svg>`;
+  }
+
+  function renderPressCardBackSvg(opts = {}) {
+    const idAttr = opts.idAttr !== undefined ? opts.idAttr : "svg-card-back-press-anim";
+    const suffix = String(opts.suffix || "p").replace(/[^a-zA-Z0-9_-]/g, "");
+    const paused = !!opts.paused;
+    const bgId = `tl-cp-bg-${suffix}`;
+    const shId = `tl-cp-shimmer-${suffix}`;
+    const clipId = `tl-cp-clip-${suffix}`;
+    const innerClipId = `tl-cp-inner-clip-${suffix}`;
+    const cls = `tl-card-back-svg tl-card-back-press${paused ? " is-paused" : ""}`;
+    return `<svg${idAttr ? ` id="${idAttr}"` : ""} class="${cls}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 340" preserveAspectRatio="xMidYMid slice" width="240" height="340" role="img" aria-label="Animierte TuneLine Press Kartenrückseite Headlines">
+  <defs>
+    <linearGradient id="${bgId}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#281655" />
+      <stop offset="55%" stop-color="#1E1442" />
+      <stop offset="100%" stop-color="#140C30" />
+    </linearGradient>
+    <linearGradient id="${shId}" x1="0%" y1="0%" x2="100%" y2="15%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="${clipId}">
+      <rect x="0" y="0" width="240" height="340" rx="18" />
+    </clipPath>
+    <clipPath id="${innerClipId}">
+      <rect x="14" y="14" width="212" height="312" rx="11" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#${clipId})">
+    <rect width="240" height="340" fill="url(#${bgId})" />
+    <g clip-path="url(#${innerClipId})" stroke="#FFFFFF" stroke-width="1" opacity="0.06">
+      <line x1="60" y1="14" x2="60" y2="326" />
+      <line x1="120" y1="14" x2="120" y2="326" />
+      <line x1="180" y1="14" x2="180" y2="326" />
+      <line x1="14" y1="84" x2="226" y2="84" />
+      <line x1="14" y1="256" x2="226" y2="256" />
+    </g>
+    <rect x="8" y="8" width="224" height="324" rx="13" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
+    <rect x="14" y="14" width="212" height="312" rx="11" fill="none" stroke="#1DC2E8" stroke-opacity="0.45" stroke-width="1.5" />
+    <g>
+      <rect x="25" y="25" width="6" height="6" rx="1.5" fill="#F8245B" />
+      <rect x="209" y="25" width="6" height="6" rx="1.5" fill="#FFC814" />
+      <rect x="25" y="309" width="6" height="6" rx="1.5" fill="#FFC814" />
+      <rect x="209" y="309" width="6" height="6" rx="1.5" fill="#F8245B" />
+    </g>
+    <g>
+      <rect x="66" y="40" width="108" height="4" rx="2" fill="#FFFFFF" opacity="0.24" />
+      <rect class="cp-accent-bar" x="86" y="49" width="68" height="3.5" rx="1.75" fill="#F8245B" />
+      <rect class="cp-accent-bar" x="86" y="287.5" width="68" height="3.5" rx="1.75" fill="#F8245B" />
+      <rect x="66" y="296" width="108" height="4" rx="2" fill="#FFFFFF" opacity="0.24" />
+    </g>
+    <g stroke-width="7.5" stroke-linecap="butt">
+      <line x1="0" y1="158" x2="240" y2="158" stroke="#6E1B8E" />
+      <line x1="0" y1="170" x2="240" y2="170" stroke="#1DC2E8" />
+      <line x1="0" y1="182" x2="240" y2="182" stroke="#FFC814" />
+    </g>
+    <g>
+      <path class="cp-ticker" pathLength="100" d="M 0 158 L 240 158" />
+      <path class="cp-ticker cp-t2" pathLength="100" d="M 0 170 L 240 170" />
+      <path class="cp-ticker cp-t3" pathLength="100" d="M 0 182 L 240 182" />
+    </g>
+    <g stroke="#201547" stroke-width="2.2">
+      <circle cx="38" cy="170" r="5" fill="#FFFFFF" />
+      <circle cx="202" cy="170" r="5" fill="#FFFFFF" />
+    </g>
+    <g>
+      <g class="cp-card-back">
+        <rect x="76" y="120" width="88" height="100" rx="14" fill="#6E1B8E" stroke="#201547" stroke-width="4" />
+      </g>
+      <g class="cp-card-front">
+        <rect x="74" y="118" width="92" height="104" rx="14" fill="#FFFFFF" stroke="#201547" stroke-width="4.5" />
+        <rect x="86" y="131" width="68" height="14" rx="4.5" fill="#F8245B" />
+        <circle class="cp-live-dot" cx="94" cy="138" r="3" fill="#FFFFFF" />
+        <rect x="101" y="136.2" width="46" height="3.6" rx="1.8" fill="#FFFFFF" opacity="0.92" />
+        <rect x="86" y="153" width="28" height="34" rx="4.5" fill="#1DC2E8" />
+        <path d="M 90 181 L 97 171 L 103 177 L 107 173 L 111 181 Z" fill="#FFFFFF" opacity="0.88" />
+        <circle cx="95" cy="162" r="3" fill="#FFC814" />
+        <g stroke="#201547" stroke-width="3.2" stroke-linecap="round">
+          <line x1="122" y1="157" x2="152" y2="157" />
+          <line x1="122" y1="166" x2="152" y2="166" opacity="0.72" />
+          <line x1="122" y1="175" x2="148" y2="175" opacity="0.72" />
+          <line x1="122" y1="184" x2="141" y2="184" opacity="0.45" />
+        </g>
+        <line x1="88" y1="201" x2="152" y2="201" stroke="#201547" stroke-opacity="0.18" stroke-width="4" stroke-linecap="round" />
+        <line x1="88" y1="201" x2="152" y2="201" stroke="#FFC814" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round" />
+        <circle class="cp-scan-knob" cx="120" cy="201" r="4.8" fill="#F8245B" stroke="#201547" stroke-width="2" />
+      </g>
+    </g>
+    <g class="cp-shimmer-band" pointer-events="none">
+      <rect x="60" y="-60" width="110" height="460" fill="url(#${shId})" transform="rotate(20 120 170)" />
+    </g>
+    <rect x="0.75" y="0.75" width="238.5" height="338.5" rx="17.25" fill="none" stroke="#201547" stroke-opacity="0.28" stroke-width="1.5" />
+  </g>
+</svg>`;
+  }
+
+  const SVG_CARD_BACK_MUSIC_ANIM = renderMusicCardBackSvg({ idAttr: "svg-card-back-music-anim", suffix: "music" });
+  const SVG_CARD_BACK_PRESS_ANIM = renderPressCardBackSvg({ idAttr: "svg-card-back-press-anim", suffix: "press" });
+
+  // 7. Animated 180x124 Content-Type Selection Cards (#svg-content-music & #svg-content-headlines)
+  const SVG_CONTENT_MUSIC = `<svg id="svg-content-music" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Inhaltsmodus Lieder Animation">
+  <style>
+    /* Schallplatte & Aussenboegen */
+    #svg-content-music .m-grooves {
+      transform-origin: 42px 62px;
+      animation: tlMusicSpin 6s linear infinite;
+    }
+    #svg-content-music .m-orbit {
+      transform-origin: 42px 62px;
+      animation: tlMusicSpinCCW 14s linear infinite;
+    }
+    #svg-content-music .m-play {
+      transform-origin: 42px 62px;
+      animation: tlMusicBeat 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    #svg-content-music .m-sonar {
+      transform-origin: 42px 62px;
+      animation: tlMusicSonar 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+    }
+
+    /* Fluss-Impuls ueber die Hintergrund-Spuren */
+    #svg-content-music .m-rail-flow {
+      fill: none;
+      stroke: #FFFFFF;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-dasharray: 18 82;
+      stroke-dashoffset: 100;
+      opacity: 0.75;
+      animation: tlMusicFlow 2.6s linear infinite;
+    }
+    #svg-content-music .m-rf2 { animation-delay: 0.25s; }
+    #svg-content-music .m-rf3 { animation-delay: 0.50s; }
+
+    /* Equalizer-Balken */
+    #svg-content-music .m-eq1 { transform-origin: 81px 62px; animation: tlMusicEq 1.1s ease-in-out infinite; }
+    #svg-content-music .m-eq2 { transform-origin: 89px 62px; animation: tlMusicEq 0.95s ease-in-out 0.18s infinite; }
+    #svg-content-music .m-eq3 { transform-origin: 97px 62px; animation: tlMusicEq 1.15s ease-in-out 0.35s infinite; }
+    #svg-content-music .m-eq4 { transform-origin: 105px 62px; animation: tlMusicEq 1.0s ease-in-out 0.52s infinite; }
+
+    /* Aufsteigende Musiknoten */
+    #svg-content-music .m-note1 {
+      transform-origin: 72px 27px;
+      animation: tlMusicNoteFloat 2.8s ease-in-out infinite;
+    }
+    #svg-content-music .m-note2 {
+      transform-origin: 104px 23px;
+      animation: tlMusicNoteFloat 2.8s ease-in-out 1.4s infinite;
+    }
+
+    /* Schwebende Song-Karten rechts */
+    #svg-content-music .m-card-front {
+      transform-origin: 145px 62px;
+      animation: tlMusicCardFloat 3.4s ease-in-out infinite;
+    }
+    #svg-content-music .m-card-back {
+      transform-origin: 132px 64px;
+      animation: tlMusicCardBack 3.4s ease-in-out infinite;
+    }
+    #svg-content-music .m-year-dot {
+      animation: tlMusicDotSlide 3.4s ease-in-out infinite;
+    }
+
+    @keyframes tlMusicSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes tlMusicSpinCCW {
+      from { transform: rotate(360deg); }
+      to   { transform: rotate(0deg); }
+    }
+    @keyframes tlMusicBeat {
+      0%, 100% { transform: scale(1); }
+      20%      { transform: scale(1.16); }
+      38%      { transform: scale(0.96); }
+      52%      { transform: scale(1.06); }
+    }
+    @keyframes tlMusicSonar {
+      0%        { transform: scale(0.95); opacity: 0.7; }
+      55%, 100% { transform: scale(1.52); opacity: 0; }
+    }
+    @keyframes tlMusicFlow {
+      from { stroke-dashoffset: 100; }
+      to   { stroke-dashoffset: 0; }
+    }
+    @keyframes tlMusicEq {
+      0%, 100% { transform: scaleY(0.45); }
+      50%      { transform: scaleY(1.05); }
+    }
+    @keyframes tlMusicNoteFloat {
+      0%   { opacity: 0; transform: translateY(6px) scale(0.85) rotate(-6deg); }
+      25%  { opacity: 1; }
+      75%  { opacity: 1; }
+      100% { opacity: 0; transform: translateY(-9px) scale(1.05) rotate(8deg); }
+    }
+    @keyframes tlMusicCardFloat {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-3px); }
+    }
+    @keyframes tlMusicCardBack {
+      0%, 100% { transform: rotate(-6deg) translateY(0px); }
+      50%      { transform: rotate(-9.5deg) translateY(-1.5px); }
+    }
+    @keyframes tlMusicDotSlide {
+      0%, 100% { transform: translateX(-8px); }
+      50%      { transform: translateX(8px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #svg-content-music * { animation: none !important; }
+      #svg-content-music .m-sonar, #svg-content-music .m-rail-flow { opacity: 0; }
+      #svg-content-music .m-note1, #svg-content-music .m-note2 { opacity: 1; transform: none; }
+      #svg-content-music .m-card-back { transform: rotate(-7deg); }
+    }
+  </style>
+
+  <!-- Dreifarbige TuneLine-Wellen im Hintergrund -->
+  <g fill="none" stroke-linecap="round" opacity="0.28">
+    <path d="M 10 54 Q 55 46 95 54 T 170 54" stroke="#6E1B8E" stroke-width="2.6" />
+    <path d="M 10 62 Q 55 54 95 62 T 170 62" stroke="#1DC2E8" stroke-width="2.6" />
+    <path d="M 10 70 Q 55 62 95 70 T 170 70" stroke="#FFC814" stroke-width="2.6" />
+  </g>
+  <g>
+    <path class="m-rail-flow" pathLength="100" d="M 10 54 Q 55 46 95 54 T 170 54" />
+    <path class="m-rail-flow m-rf2" pathLength="100" d="M 10 62 Q 55 54 95 62 T 170 62" />
+    <path class="m-rail-flow m-rf3" pathLength="100" d="M 10 70 Q 55 62 95 70 T 170 70" />
+  </g>
+
+  <!-- Links: TuneLine Schallplatte -->
+  <circle class="m-sonar" cx="42" cy="62" r="21" fill="none" stroke="#F8245B" stroke-width="2.4" />
+  <g class="m-orbit" fill="none" stroke-linecap="round">
+    <circle cx="42" cy="62" r="27.5" pathLength="100" stroke="#6E1B8E" stroke-width="3.2" stroke-dasharray="28 22" />
+    <circle cx="42" cy="62" r="27.5" pathLength="100" stroke="#FFC814" stroke-width="3.2" stroke-dasharray="16 84" stroke-dashoffset="-32" />
+  </g>
+
+  <g>
+    <circle cx="42" cy="62" r="21" fill="#FFFFFF" stroke="#201547" stroke-width="2.5" />
+    <g class="m-grooves" fill="none" stroke="#201547" stroke-width="1.4" stroke-linecap="round" opacity="0.85">
+      <path d="M 27 62 A 15 15 0 0 1 42 47" />
+      <path d="M 30.5 62 A 11.5 11.5 0 0 1 42 50.5" />
+      <path d="M 57 62 A 15 15 0 0 1 42 77" />
+      <path d="M 53.5 62 A 11.5 11.5 0 0 1 42 73.5" />
+    </g>
+    <circle cx="42" cy="62" r="8.8" fill="#F8245B" stroke="#201547" stroke-width="2.2" />
+    <path class="m-play" d="M 39.7 58.3 L 45.8 62 L 39.7 65.7 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1" stroke-linejoin="round" />
+  </g>
+
+  <!-- Aufsteigende Vektor-Musiknoten -->
+  <g class="m-note1">
+    <path d="M 74.2 29.8 V 21.5 C 76.5 22.3 78.6 23.6 78 25.8" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="71.8" cy="30.2" rx="2.9" ry="2.1" transform="rotate(-18 71.8 30.2)" fill="#F8245B" stroke="#201547" stroke-width="1.3" />
+  </g>
+  <g class="m-note2">
+    <path d="M 101.2 26.8 V 18.8 L 108.5 17.2 V 25.2" fill="none" stroke="#201547" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="99.2" cy="27.1" rx="2.4" ry="1.8" transform="rotate(-18 99.2 27.1)" fill="#1DC2E8" stroke="#201547" stroke-width="1.2" />
+    <ellipse cx="106.5" cy="25.5" rx="2.4" ry="1.8" transform="rotate(-18 106.5 25.5)" fill="#FFC814" stroke="#201547" stroke-width="1.2" />
+  </g>
+
+  <!-- Mitte: Animierte Equalizer-Balken -->
+  <g stroke-width="4.4" stroke-linecap="round">
+    <line class="m-eq1" x1="81" y1="50" x2="81" y2="74" stroke="#6E1B8E" />
+    <line class="m-eq2" x1="89" y1="43" x2="89" y2="81" stroke="#1DC2E8" />
+    <line class="m-eq3" x1="97" y1="46" x2="97" y2="78" stroke="#F8245B" />
+    <line class="m-eq4" x1="105" y1="51" x2="105" y2="73" stroke="#FFC814" />
+  </g>
+
+  <!-- Rechts: Song-Karten auf der Zeitachse -->
+  <g class="m-card-back">
+    <rect x="115" y="39" width="35" height="50" rx="5.5" fill="#F3E8FF" stroke="#6E1B8E" stroke-width="2.2" />
+    <rect x="120" y="44" width="21" height="4.5" rx="1.6" fill="#FFC814" />
+  </g>
+
+  <g class="m-card-front">
+    <rect x="124" y="33" width="42" height="58" rx="6" fill="#FFFFFF" stroke="#201547" stroke-width="2.5" />
+
+    <!-- Pinker Song-Header -->
+    <rect x="129" y="39" width="32" height="8.5" rx="2.5" fill="#F8245B" />
+    <path d="M 132.4 41.3 L 136 43.25 L 132.4 45.2 Z" fill="#FFFFFF" />
+    <rect x="138.5" y="42" width="18.5" height="2.5" rx="1.25" fill="#FFFFFF" opacity="0.92" />
+
+    <!-- Album-Cover + Titelzeilen -->
+    <rect x="129" y="52" width="13" height="15" rx="2.2" fill="#6E1B8E" />
+    <path d="M 136.8 61.5 V 55.5 L 139.2 56.5" fill="none" stroke="#FFC814" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="134.8" cy="61.8" r="2.1" fill="#FFC814" />
+
+    <g stroke-width="2.4" stroke-linecap="round">
+      <line x1="145.5" y1="54.8" x2="159.5" y2="54.8" stroke="#201547" />
+      <line x1="145.5" y1="59.8" x2="157" y2="59.8" stroke="#1DC2E8" />
+      <line x1="145.5" y1="64.8" x2="153" y2="64.8" stroke="#201547" opacity="0.4" />
+    </g>
+
+    <!-- Zeitachsen-Slot unten auf der Karte -->
+    <rect x="129" y="73" width="32" height="10" rx="3" fill="#F6F7FB" stroke="#201547" stroke-opacity="0.14" stroke-width="1" />
+    <line x1="133.5" y1="78" x2="156.5" y2="78" stroke="#1DC2E8" stroke-width="2.4" stroke-linecap="round" />
+    <circle class="m-year-dot" cx="145" cy="78" r="2.7" fill="#F8245B" stroke="#201547" stroke-width="1.3" />
+  </g>
+</svg>`;
+
+  const SVG_CONTENT_HEADLINES = `<svg id="svg-content-headlines" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Inhaltsmodus Headlines Animation">
+  <defs>
+    <clipPath id="tl-hl-globe-clip">
+      <circle cx="42" cy="62" r="20" />
+    </clipPath>
+  </defs>
+
+  <style>
+    /* Globus-Aussenring & Breaking-Signal */
+    #svg-content-headlines .h-orbit {
+      transform-origin: 42px 62px;
+      animation: tlHlSpin 16s linear infinite;
+    }
+    #svg-content-headlines .h-meridian {
+      transform-origin: 42px 62px;
+      animation: tlHlGlobeScan 3.6s ease-in-out infinite;
+    }
+    #svg-content-headlines .h-beacon-ring {
+      transform-origin: 57px 46px;
+      animation: tlHlBeacon 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+    }
+
+    /* Einlaufende News-Ticker-Linien in der Mitte */
+    #svg-content-headlines .h-ticker {
+      fill: none;
+      stroke-width: 3.6;
+      stroke-linecap: round;
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: tlHlTickerDraw 3.2s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+    #svg-content-headlines .h-t2 { animation-delay: 0.22s; }
+    #svg-content-headlines .h-t3 { animation-delay: 0.44s; }
+
+    /* Funkelnde Press-Sterne */
+    #svg-content-headlines .h-spark1 {
+      transform-origin: 74px 27px;
+      animation: tlHlTwinkle 2.6s ease-in-out infinite;
+    }
+    #svg-content-headlines .h-spark2 {
+      transform-origin: 104px 24px;
+      animation: tlHlTwinkle 2.6s ease-in-out 1.2s infinite;
+    }
+
+    /* Schwebende Press-Karten rechts */
+    #svg-content-headlines .h-card-front {
+      transform-origin: 145px 62px;
+      animation: tlHlCardFloat 3.6s ease-in-out infinite;
+    }
+    #svg-content-headlines .h-card-back {
+      transform-origin: 132px 64px;
+      animation: tlHlCardBack 3.6s ease-in-out infinite;
+    }
+    #svg-content-headlines .h-live-dot {
+      transform-origin: 133.5px 43.25px;
+      animation: tlHlLivePulse 1.5s ease-in-out infinite;
+    }
+
+    /* Sich schreibende Schlagzeilen-Balken in der Karte */
+    #svg-content-headlines .h-type {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: tlHlTypeLine 3.2s ease-out infinite;
+    }
+    #svg-content-headlines .h-type2 { animation-delay: 0.25s; }
+    #svg-content-headlines .h-type3 { animation-delay: 0.50s; }
+
+    #svg-content-headlines .h-year-dot {
+      animation: tlHlDotSlide 3.6s ease-in-out infinite;
+    }
+
+    @keyframes tlHlSpin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes tlHlGlobeScan {
+      0%, 100% { transform: scaleX(0.75); }
+      50%      { transform: scaleX(1.12); }
+    }
+    @keyframes tlHlBeacon {
+      0%        { transform: scale(1); opacity: 0.85; }
+      65%, 100% { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes tlHlTickerDraw {
+      0%, 8%    { stroke-dashoffset: 100; opacity: 0; }
+      14%       { opacity: 1; }
+      45%, 80%  { stroke-dashoffset: 0; opacity: 1; }
+      95%, 100% { stroke-dashoffset: -100; opacity: 0; }
+    }
+    @keyframes tlHlTwinkle {
+      0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.35; }
+      50%      { transform: scale(1.1) rotate(45deg); opacity: 1; }
+    }
+    @keyframes tlHlCardFloat {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-3px); }
+    }
+    @keyframes tlHlCardBack {
+      0%, 100% { transform: rotate(-6deg) translateY(0px); }
+      50%      { transform: rotate(-9.5deg) translateY(-1.5px); }
+    }
+    @keyframes tlHlLivePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%      { transform: scale(1.4); opacity: 0.6; }
+    }
+    @keyframes tlHlTypeLine {
+      0%, 15%   { stroke-dashoffset: 100; }
+      42%, 86%  { stroke-dashoffset: 0; }
+      98%, 100% { stroke-dashoffset: 100; }
+    }
+    @keyframes tlHlDotSlide {
+      0%, 100% { transform: translateX(-8px); }
+      50%      { transform: translateX(8px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #svg-content-headlines * { animation: none !important; }
+      #svg-content-headlines .h-beacon-ring { opacity: 0; }
+      #svg-content-headlines .h-ticker,
+      #svg-content-headlines .h-type { stroke-dashoffset: 0; opacity: 1; }
+      #svg-content-headlines .h-spark1,
+      #svg-content-headlines .h-spark2 { opacity: 1; transform: none; }
+      #svg-content-headlines .h-card-back { transform: rotate(-7deg); }
+    }
+  </style>
+
+  <!-- Dreifarbige gerade Press-Linien im Hintergrund -->
+  <g stroke-width="2.4" stroke-linecap="round" opacity="0.22">
+    <line x1="12" y1="52" x2="170" y2="52" stroke="#6E1B8E" />
+    <line x1="12" y1="62" x2="170" y2="62" stroke="#1DC2E8" />
+    <line x1="12" y1="72" x2="170" y2="72" stroke="#FFC814" />
+  </g>
+
+  <!-- Links: Weltgeschehen- / Wikipedia-Globus -->
+  <g class="h-orbit" fill="none" stroke-linecap="round">
+    <circle cx="42" cy="62" r="27.5" pathLength="100" stroke="#1DC2E8" stroke-width="3.2" stroke-dasharray="26 24" />
+    <circle cx="42" cy="62" r="27.5" pathLength="100" stroke="#FFC814" stroke-width="3.2" stroke-dasharray="14 86" stroke-dashoffset="-32" />
+  </g>
+
+  <g>
+    <circle cx="42" cy="62" r="21" fill="#FFFFFF" stroke="#201547" stroke-width="2.5" />
+    <g clip-path="url(#tl-hl-globe-clip)" fill="none" stroke="#1DC2E8" opacity="0.55">
+      <line x1="20" y1="62" x2="64" y2="62" stroke-width="1.4" />
+      <path d="M 24 51 Q 42 56 60 51" stroke-width="1.3" />
+      <path d="M 24 73 Q 42 68 60 73" stroke-width="1.3" />
+      <ellipse class="h-meridian" cx="42" cy="62" rx="11" ry="20.5" stroke-width="1.5" />
+    </g>
+
+    <!-- Wikipedia-W mit weissem Kontrast-Halo -->
+    <path d="M 31.5 56 L 36.2 68.5 L 42 58.6 L 47.8 68.5 L 52.5 56" fill="none" stroke="#FFFFFF" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 31.5 56 L 36.2 68.5 L 42 58.6 L 47.8 68.5 L 52.5 56" fill="none" stroke="#201547" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Breaking-News Signalpunkt oben rechts am Globus -->
+    <circle class="h-beacon-ring" cx="57" cy="46" r="4.2" fill="none" stroke="#F8245B" stroke-width="1.8" />
+    <circle cx="57" cy="46" r="4.2" fill="#F8245B" stroke="#FFFFFF" stroke-width="1.6" />
+  </g>
+
+  <!-- Funkelnde Press-Sterne oben -->
+  <path class="h-spark1" fill="#FFC814" d="M 74 21 Q 75 26 80 27 Q 75 28 74 33 Q 73 28 68 27 Q 73 26 74 21 Z" />
+  <path class="h-spark2" fill="#1DC2E8" d="M 104 19 Q 104.8 23.2 109 24 Q 104.8 24.8 104 29 Q 103.2 24.8 99 24 Q 103.2 23.2 104 19 Z" />
+
+  <!-- Mitte: Animierte Breaking-News Ticker-Zeilen -->
+  <g>
+    <circle cx="75" cy="52" r="2.2" fill="#201547" />
+    <circle cx="75" cy="62" r="2.2" fill="#201547" />
+    <circle cx="75" cy="72" r="2.2" fill="#201547" />
+    <path class="h-ticker" pathLength="100" stroke="#F8245B" d="M 81 52 L 106 52" />
+    <path class="h-ticker h-t2" pathLength="100" stroke="#1DC2E8" d="M 81 62 L 102 62" />
+    <path class="h-ticker h-t3" pathLength="100" stroke="#FFC814" d="M 81 72 L 105 72" />
+  </g>
+
+  <!-- Rechts: TuneLine Press Schlagzeilen-Karten -->
+  <g class="h-card-back">
+    <rect x="115" y="39" width="35" height="50" rx="5.5" fill="#F3E8FF" stroke="#6E1B8E" stroke-width="2.2" />
+    <rect x="120" y="44" width="21" height="4.5" rx="1.6" fill="#1DC2E8" />
+  </g>
+
+  <g class="h-card-front">
+    <rect x="124" y="33" width="42" height="58" rx="6" fill="#FFFFFF" stroke="#201547" stroke-width="2.5" />
+
+    <!-- Pinker Breaking-Header mit pulsierendem Live-Punkt -->
+    <rect x="129" y="39" width="32" height="8.5" rx="2.5" fill="#F8245B" />
+    <circle class="h-live-dot" cx="133.5" cy="43.25" r="1.8" fill="#FFFFFF" />
+    <rect x="137.8" y="42" width="19.2" height="2.5" rx="1.25" fill="#FFFFFF" opacity="0.92" />
+
+    <!-- Artikelbild + animierte Schlagzeilen-Balken -->
+    <rect x="129" y="52" width="12.5" height="15" rx="2" fill="#1DC2E8" />
+    <circle cx="133.2" cy="56" r="1.6" fill="#FFC814" />
+    <path d="M 130.6 65 L 134 60.2 L 136.8 63 L 138.4 61.4 L 140 65 Z" fill="#FFFFFF" opacity="0.9" />
+
+    <g stroke-width="2.4" stroke-linecap="round">
+      <line class="h-type" pathLength="100" x1="145" y1="54.8" x2="159.5" y2="54.8" stroke="#201547" />
+      <line class="h-type h-type2" pathLength="100" x1="145" y1="59.8" x2="158" y2="59.8" stroke="#201547" opacity="0.72" />
+      <line class="h-type h-type3" pathLength="100" x1="145" y1="64.8" x2="154" y2="64.8" stroke="#6E1B8E" opacity="0.75" />
+    </g>
+
+    <!-- Zeitachsen-Slot unten auf der Karte -->
+    <rect x="129" y="73" width="32" height="10" rx="3" fill="#F6F7FB" stroke="#201547" stroke-opacity="0.14" stroke-width="1" />
+    <line x1="133.5" y1="78" x2="156.5" y2="78" stroke="#FFC814" stroke-width="2.4" stroke-linecap="round" />
+    <circle class="h-year-dot" cx="145" cy="78" r="2.7" fill="#F8245B" stroke="#201547" stroke-width="1.3" />
+  </g>
+</svg>`;
+
+  const exported = {
+    MONTH_LABELS_DE,
+    CATEGORY_META,
+    SVG_SWITCH_MUSIC,
+    SVG_SWITCH_HEADLINES,
+    SVG_CONTENT_MUSIC,
+    SVG_CONTENT_HEADLINES,
+    SVG_TOPICS_48,
+    SVG_TOPIC_WORLD,
+    SVG_TOPIC_POLITICS,
+    SVG_TOPIC_SCIENCE,
+    SVG_TOPIC_CULTURE,
+    SVG_TOPIC_SPORT,
+    SVG_BONUS_MONTH,
+    SVG_BONUS_CATEGORY,
+    SVG_BONUS_YEAR_ONLY,
+    SVG_WIKI_SOURCE,
+    SVG_EXT_LINK,
+    SVG_WIKI_REFRESH,
+    SVG_OFFLINE_CLOUD,
+    SVG_PRESS_HEADER,
+    SVG_CARD_BACK_MUSIC_ANIM,
+    SVG_CARD_BACK_PRESS_ANIM,
+    renderWikiRefreshSvg,
+    renderPressHeaderSvg,
+    renderMusicCardBackSvg,
+    renderPressCardBackSvg,
+    getCategoryMeta,
+    getTopicSvg,
+    monthLabelFor,
+    validateWikiUrl
+  };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = exported;
+  } else {
+    root.TuneLinePressIcons = exported;
+  }
+})(typeof window !== "undefined" ? window : globalThis);

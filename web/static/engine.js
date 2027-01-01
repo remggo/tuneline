@@ -80,20 +80,40 @@
     return `${prefix}_${out}`;
   }
 
+  function normalizeContentType(raw) {
+    return String(raw || "").toUpperCase() === "HEADLINES" ? "HEADLINES" : "MUSIC";
+  }
+
+  function normalizeHeadlineBonusMode(raw) {
+    return String(raw || "").toUpperCase() === "YEAR_ONLY" ? "YEAR_ONLY" : "YEAR_AND_BONUS";
+  }
+
   function songToClientJson(song) {
-    return {
+    const base = {
       id: song.id,
-      title: song.title,
-      artist: song.artist,
+      title: song.title || song.headline || "",
+      artist: song.artist || "",
       year: song.year,
       eraHex: eraHexForYear(song.year),
       eraLabel: eraLabelForYear(song.year)
     };
+    if (song.contentType === "HEADLINES") {
+      base.contentType = "HEADLINES";
+      base.headline = song.headline || song.title || "";
+      base.month = Number(song.month) || 1;
+      base.monthLabel = song.monthLabel || "";
+      base.category = song.category || "POLITICS";
+      base.wikiTitle = song.wikiTitle || "";
+      base.wikiUrl = song.wikiUrl || "";
+    }
+    return base;
   }
 
   function defaultSettings() {
     return {
       gameMode: "CLASSIC",
+      contentType: "MUSIC",
+      headlineBonusMode: "YEAR_AND_BONUS",
       targetCards: 10,
       turnDurationSec: 45,
       snippetDurationSec: 30,
@@ -202,6 +222,24 @@
       this._commit({ settings: updated });
       this.onSettingsChanged(updated);
       return { ok: true };
+    }
+
+    setContentType(contentType, requesterPlayerId = null) {
+      const clean = normalizeContentType(contentType);
+      if (this.state.phase !== "LOBBY" && this.state.phase !== "GAME_OVER") {
+        return { ok: false, error: "Der Inhaltstyp kann nur in der Lobby oder nach Spielende gewechselt werden." };
+      }
+      if (this.state.settings.contentType === clean) {
+        return { ok: true };
+      }
+      const updated = Object.assign({}, this.state.settings, { contentType: clean });
+      this._commit({ settings: updated });
+      this.onSettingsChanged(updated);
+      return { ok: true };
+    }
+
+    isHeadlineMode() {
+      return normalizeContentType(this.state.settings.contentType) === "HEADLINES";
     }
 
     joinPlayer(rawName, avatarColor, avatarEmoji, existingPlayerId = null) {
@@ -343,11 +381,13 @@
 
       const isBattle = this.state.settings.gameMode === "BATTLE";
       const pool = shuffleArray(filterSongsByDecades(this.activeDeck.songs || [], this.state.settings.selectedDecades));
+      const isHeadline = this.isHeadlineMode();
       const neededMin = isBattle ? 2 : this.state.players.length + 1;
       if (pool.length < neededMin) {
+        const unitLabel = isHeadline ? "Schlagzeilen" : "Songs";
         return {
           ok: false,
-          error: `Zu wenige Songs im aktiven Filter (${pool.length}). Bitte mehr Jahrzehnte aktivieren.`
+          error: `Zu wenige ${unitLabel} im aktiven Filter (${pool.length}). Bitte mehr Jahrzehnte aktivieren.`
         };
       }
 
@@ -391,11 +431,11 @@
 
       this._stopTimer();
       this.turnStartedAtMs = this.clockNowMs();
-      this.turnAudioStartedAtMs = 0;
+      this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
 
       const turnSec = this.state.settings.turnDurationSec;
       const timerState = turnSec > 0
-        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: false }
+        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
         : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
 
       this._commit({
@@ -416,7 +456,12 @@
         statusBanner: bannerText
       });
 
-      this.onTurnSongChanged(firstMystery, !!this.state.settings.autoPlayOnTurnStart);
+      if (isHeadline) {
+        this.onTurnSongChanged(null, false);
+        if (turnSec > 0) this._startTurnTimer(turnSec * 1000);
+      } else {
+        this.onTurnSongChanged(firstMystery, !!this.state.settings.autoPlayOnTurnStart);
+      }
       return { ok: true };
     }
 
@@ -523,6 +568,10 @@
         }
       }
 
+      if (this.isHeadlineMode() && normalizeHeadlineBonusMode(this.state.settings.headlineBonusMode) === "YEAR_ONLY") {
+        return { ok: false, error: "Extrapunkte sind im Modus „Nur Jahr“ deaktiviert." };
+      }
+
       const prevPoints = computeRevealBonusPoints(reveal);
       const updatedReveal = Object.assign({}, reveal, {
         titleBonusAwarded: !!titleGuessed,
@@ -589,8 +638,9 @@
       }
 
       this._stopTimer();
+      const isHeadline = this.isHeadlineMode();
       this.turnStartedAtMs = this.clockNowMs();
-      this.turnAudioStartedAtMs = 0;
+      this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
 
       const nextIdx = (nextIsBattle || wasBattleTurn) ? 0 : nextIdxClassic;
       const nextRound = (nextIsBattle || wasBattleTurn || nextIdxClassic === 0)
@@ -599,7 +649,7 @@
       const drawn = this.drawPile.shift();
       const turnSec = this.state.settings.turnDurationSec;
       const timerState = turnSec > 0
-        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: false }
+        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
         : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
 
       const finalRoundBanner = (!nextIsBattle && targetReached)
@@ -619,7 +669,12 @@
         timer: timerState,
         statusBanner: finalRoundBanner
       });
-      this.onTurnSongChanged(drawn, !!this.state.settings.autoPlayOnTurnStart);
+      if (isHeadline) {
+        this.onTurnSongChanged(null, false);
+        if (turnSec > 0) this._startTurnTimer(turnSec * 1000);
+      } else {
+        this.onTurnSongChanged(drawn, !!this.state.settings.autoPlayOnTurnStart);
+      }
       return { ok: true };
     }
 
@@ -627,17 +682,18 @@
       if (this.state.phase !== "TURN_ACTIVE") {
         return { ok: false, error: "Kein laufender Zug." };
       }
+      const isHeadline = this.isHeadlineMode();
       if (this.drawPile.length === 0) {
-        return { ok: false, error: "Keine weiteren Songs im Stapel." };
+        return { ok: false, error: isHeadline ? "Keine weiteren Schlagzeilen im Stapel." : "Keine weiteren Songs im Stapel." };
       }
       this._stopTimer();
       this.turnStartedAtMs = this.clockNowMs();
-      this.turnAudioStartedAtMs = 0;
+      this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
 
       const drawn = this.drawPile.shift();
       const turnSec = this.state.settings.turnDurationSec;
       const timerState = turnSec > 0
-        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: false }
+        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
         : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
 
       this._commit({
@@ -648,7 +704,12 @@
         timer: timerState,
         statusBanner: reason || this.state.statusBanner
       });
-      this.onTurnSongChanged(drawn, true);
+      if (isHeadline) {
+        this.onTurnSongChanged(null, false);
+        if (turnSec > 0) this._startTurnTimer(turnSec * 1000);
+      } else {
+        this.onTurnSongChanged(drawn, true);
+      }
       return { ok: true };
     }
 
@@ -870,12 +931,30 @@
       const mySub = viewerPlayerId ? (st.battleSubmissions[viewerPlayerId] || null) : null;
       const audio = audioState || { status: "IDLE", positionMs: 0, durationMs: 0, errorMessage: null };
 
+      const contentType = normalizeContentType(st.settings.contentType);
+      const isHeadline = contentType === "HEADLINES";
+      const headlineBonusMode = normalizeHeadlineBonusMode(st.settings.headlineBonusMode);
+
+      // STRICT ANTI-SPOILER: In TURN_ACTIVE, headline mysteryCard carries ONLY headline text.
+      // year, month, monthLabel, category, wikiTitle, and wikiUrl are NEVER exposed before TURN_REVEALED.
+      const mysteryCard = (st.phase === "TURN_ACTIVE" && st.currentMysterySong && isHeadline)
+        ? {
+            id: `hl_turn_${st.roundNumber}_${st.activePlayerIndex}`,
+            contentType: "HEADLINES",
+            headline: st.currentMysterySong.headline || st.currentMysterySong.title || "",
+            categoryHintHidden: true
+          }
+        : null;
+
       return {
         version: st.stateVersion,
         phase: st.phase,
         gameMode: st.settings.gameMode,
+        contentType,
         canSwitchMode: st.phase === "LOBBY" || st.phase === "GAME_OVER",
+        activeDeckId: st.activeDeckId,
         activeDeckName: st.activeDeckName,
+        activeDeckCategory: this.activeDeck ? (this.activeDeck.category || null) : null,
         activeDeckSubtitle: this.activeDeck ? (this.activeDeck.subtitle || "") : "",
         activeDeckAccentHex: this.activeDeck ? (this.activeDeck.accentHex || "#FF4D6D") : "#FF4D6D",
         totalSongsInDeck: st.totalSongsInDeck,
@@ -888,6 +967,7 @@
         activePlayerName: active ? active.name : null,
         pendingSlotIndex: st.pendingSlotIndex,
         mysteryCardReady: st.phase === "TURN_ACTIVE" && st.currentMysterySong != null,
+        mysteryCard,
         nextUp: nextPreview ? {
           gameEndsNext: nextPreview.gameEndsNext,
           nextGameMode: nextPreview.nextGameMode,
@@ -898,6 +978,8 @@
         } : null,
         settings: {
           gameMode: st.settings.gameMode,
+          contentType,
+          headlineBonusMode,
           targetCards: st.settings.targetCards,
           turnDurationSec: st.settings.turnDurationSec,
           snippetDurationSec: st.settings.snippetDurationSec,
@@ -920,17 +1002,27 @@
           running: st.timer.running,
           serverNowMs: this.clockNowMs()
         },
-        audio: {
-          status: audio.status || "IDLE",
-          positionMs: audio.positionMs || 0,
-          durationMs: audio.durationMs || 0,
-          errorMessage: audio.errorMessage || null,
-          previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_REVEALED")
-            ? (typeof audio.previewUrl === "string" && /^https?:\/\//i.test(audio.previewUrl) ? audio.previewUrl : null)
-            : null,
-          trackToken: Number(audio.trackToken) || 0,
-          replaySeq: Number(audio.replaySeq) || 0
-        },
+        audio: isHeadline
+          ? {
+              status: "IDLE",
+              positionMs: 0,
+              durationMs: 0,
+              errorMessage: null,
+              previewUrl: null,
+              trackToken: 0,
+              replaySeq: 0
+            }
+          : {
+              status: audio.status || "IDLE",
+              positionMs: audio.positionMs || 0,
+              durationMs: audio.durationMs || 0,
+              errorMessage: audio.errorMessage || null,
+              previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_REVEALED")
+                ? (typeof audio.previewUrl === "string" && /^https?:\/\//i.test(audio.previewUrl) ? audio.previewUrl : null)
+                : null,
+              trackToken: Number(audio.trackToken) || 0,
+              replaySeq: Number(audio.replaySeq) || 0
+            },
         players: st.players.map((p) => ({
           id: p.id,
           name: p.name,
@@ -997,16 +1089,18 @@
           return this.nextTurn(req.playerId || null);
         case "/api/mode":
           return this.setGameMode(req.mode, req.playerId || null);
+        case "/api/content-type":
+          return this.setContentType(req.contentType, req.playerId || null);
         case "/api/play-again":
           return this.restartGame();
         case "/api/restart":
           this.returnToLobby();
           return { ok: true };
         case "/api/audio/toggle":
-          if (audioController) audioController.togglePlayPause();
+          if (!this.isHeadlineMode() && audioController) audioController.togglePlayPause();
           return { ok: true };
         case "/api/audio/replay":
-          if (audioController) audioController.replay();
+          if (!this.isHeadlineMode() && audioController) audioController.replay();
           return { ok: true };
         default:
           return { ok: false, error: `Unbekannte Aktion: ${path}` };

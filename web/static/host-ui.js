@@ -173,6 +173,13 @@
   let builtInDecks = [];
   let customDecks = [];
   let allDecks = [];
+  let headlineBaseItems = [];
+  let headlineLiveItems = [];
+  let headlineDecks = [];
+  let headlineLiveStatus = { loading: false, message: "", offline: false, addedCount: 0 };
+  let preloadHeadlinesPromise = null;
+  let lastMusicDeckId = null;
+  let lastHeadlineDeckId = "hl_world";
   let gameEngine = null;
   let audioController = null;
   let hostServer = null;
@@ -1206,10 +1213,156 @@
     allDecks = builtInDecks.concat(customDecks);
   }
 
+  function ensureHeadlineDecksLoaded() {
+    if (headlineDecks.length > 0) return Promise.resolve(headlineDecks);
+    if (!root.TuneLineHeadlines || typeof root.TuneLineHeadlines.loadBundledHeadlines !== "function") {
+      return Promise.resolve([]);
+    }
+    if (!preloadHeadlinesPromise) {
+      preloadHeadlinesPromise = root.TuneLineHeadlines.loadBundledHeadlines()
+        .then(({ items, decks }) => {
+          headlineBaseItems = items;
+          headlineDecks = decks;
+          if (root.TuneLineSetup && typeof root.TuneLineSetup.refreshIfOpen === "function") {
+            root.TuneLineSetup.refreshIfOpen();
+          }
+          return decks;
+        })
+        .catch((err) => {
+          preloadHeadlinesPromise = null;
+          throw err;
+        });
+    }
+    return preloadHeadlinesPromise;
+  }
+
+  function rebuildHeadlineDecksWithLive() {
+    if (!root.TuneLineHeadlines) return headlineDecks;
+    const merged = root.TuneLineHeadlines.mergeHeadlineItems(headlineBaseItems, headlineLiveItems);
+    headlineDecks = root.TuneLineHeadlines.buildHeadlineDecks(merged);
+    if (role === "host" && gameEngine && gameEngine.isHeadlineMode()) {
+      const updated = headlineDecks.find((d) => d.id === gameEngine.state.activeDeckId) || headlineDecks[0];
+      if (updated) gameEngine.setActiveDeck(updated);
+    }
+    return headlineDecks;
+  }
+
+  async function refreshLiveHeadlines(onProgressRender) {
+    if (!root.TuneLineHeadlines || headlineLiveStatus.loading) return;
+    headlineLiveStatus = { loading: true, message: "", offline: false, addedCount: 0 };
+    if (typeof onProgressRender === "function") onProgressRender();
+    try {
+      await ensureHeadlineDecksLoaded();
+      const prevCount = root.TuneLineHeadlines.mergeHeadlineItems(headlineBaseItems, headlineLiveItems).length;
+      const res = await root.TuneLineHeadlines.fetchLiveWikipediaEvents({ daysCount: 3, forceRefresh: false });
+      if (res && res.ok && Array.isArray(res.addedItems)) {
+        headlineLiveItems = root.TuneLineHeadlines.dedupeHeadlines(headlineLiveItems.concat(res.addedItems));
+        rebuildHeadlineDecksWithLive();
+        const nextCount = root.TuneLineHeadlines.mergeHeadlineItems(headlineBaseItems, headlineLiveItems).length;
+        const delta = Math.max(0, nextCount - prevCount);
+        headlineLiveStatus = {
+          loading: false,
+          offline: !!res.offline,
+          addedCount: delta,
+          message: delta > 0
+            ? `+${delta} neue Wikipedia-Ereignisse geladen (${nextCount} gesamt).`
+            : `Alle aktuellen Wikipedia-Ereignisse sind bereits enthalten (${nextCount} gesamt).`
+        };
+        showToast(delta > 0 ? `+${delta} Wikipedia-Ereignisse hinzugefügt` : "Deck ist bereits aktuell");
+      } else {
+        headlineLiveStatus = {
+          loading: false,
+          offline: true,
+          addedCount: 0,
+          message: "Offline-Modus aktiv – gebündeltes Wikipedia-Deck wird genutzt."
+        };
+        showToast("Offline – gebündeltes Wikipedia-Deck aktiv");
+      }
+    } catch (_) {
+      headlineLiveStatus = {
+        loading: false,
+        offline: true,
+        addedCount: 0,
+        message: "Wikipedia aktuell nicht erreichbar – Offline-Deck bleibt bereit."
+      };
+      showToast("Offline – gebündeltes Wikipedia-Deck aktiv");
+    }
+    if (typeof onProgressRender === "function") onProgressRender();
+  }
+
+  function applyContentTypeToHostEngine(nextType, explicitDeckId = null) {
+    if (role !== "host" || !gameEngine) return { ok: false, error: "Kein aktiver Host." };
+    const clean = String(nextType || "").toUpperCase() === "HEADLINES" ? "HEADLINES" : "MUSIC";
+    const curType = gameEngine.isHeadlineMode() ? "HEADLINES" : "MUSIC";
+
+    if (curType === "MUSIC" && gameEngine.state.activeDeckId) {
+      lastMusicDeckId = gameEngine.state.activeDeckId;
+    } else if (curType === "HEADLINES" && gameEngine.state.activeDeckId) {
+      lastHeadlineDeckId = gameEngine.state.activeDeckId;
+    }
+
+    const res = gameEngine.setContentType(clean);
+    if (res && res.ok === false) return res;
+
+    if (clean === "HEADLINES") {
+      if (audioController) {
+        try { audioController.stop(); } catch (_) {}
+      }
+      const targetId = explicitDeckId || lastHeadlineDeckId || "hl_world";
+      const chosen = headlineDecks.find((d) => d.id === targetId) || headlineDecks[0] || null;
+      if (chosen) {
+        lastHeadlineDeckId = chosen.id;
+        gameEngine.setActiveDeck(chosen);
+      } else {
+        ensureHeadlineDecksLoaded().then((decks) => {
+          if (gameEngine && gameEngine.isHeadlineMode() && decks[0]) {
+            const c = decks.find((d) => d.id === targetId) || decks[0];
+            lastHeadlineDeckId = c.id;
+            gameEngine.setActiveDeck(c);
+            if (hostServer) hostServer.broadcastState();
+            if (root.TuneLineClient && typeof root.TuneLineClient.refreshUI === "function") {
+              root.TuneLineClient.refreshUI();
+            }
+          }
+        }).catch(() => {});
+      }
+    } else {
+      refreshDeckListsFromStorage();
+      const targetId = explicitDeckId || lastMusicDeckId;
+      const chosen = allDecks.find((d) => d.id === targetId) || allDecks[0] || null;
+      if (chosen) {
+        lastMusicDeckId = chosen.id;
+        gameEngine.setActiveDeck(chosen);
+      }
+    }
+
+    if (root.TuneLineSetup) {
+      root.TuneLineSetup.saveWizardConfig({
+        mode: gameEngine.state.settings.gameMode,
+        contentType: clean,
+        playlistId: lastMusicDeckId,
+        headlineDeckId: lastHeadlineDeckId,
+        rules: gameEngine.state.settings
+      });
+    }
+    syncHostTopbarAudioControls();
+    if (hostServer && typeof hostServer.broadcastState === "function") {
+      hostServer.broadcastState();
+    }
+    if (root.TuneLineClient && typeof root.TuneLineClient.refreshUI === "function") {
+      root.TuneLineClient.refreshUI();
+    }
+    renderRoomMenuIfOpen();
+    return { ok: true };
+  }
+
   function buildSetupDataProvider(isInRoom = false) {
     return {
       getBuiltInDecks: () => builtInDecks,
       getCustomDecks: () => customDecks,
+      getHeadlineDecks: () => headlineDecks,
+      getHeadlineLiveStatus: () => headlineLiveStatus,
+      refreshLiveHeadlines: (cb) => refreshLiveHeadlines(cb),
       getSnap: () => (isInRoom ? getMenuStateSnapshot() : null),
       getImportProgress: () => importState,
       runImport: async (kind, payload, onProgressRender) => {
@@ -1218,7 +1371,7 @@
       deleteCustomDeck: (deckId) => {
         customDecks = root.TuneLineImporter.deleteCustomDeck(deckId);
         allDecks = builtInDecks.concat(customDecks);
-        if (role === "host" && gameEngine && gameEngine.state.activeDeckId === deckId && builtInDecks[0]) {
+        if (role === "host" && gameEngine && !gameEngine.isHeadlineMode() && gameEngine.state.activeDeckId === deckId && builtInDecks[0]) {
           selectDeck(builtInDecks[0]);
         }
         renderRoomMenuIfOpen();
@@ -1226,7 +1379,7 @@
       updateSongYear: (deckId, songId, year) => {
         customDecks = root.TuneLineImporter.updateCustomSongYear(deckId, songId, year);
         allDecks = builtInDecks.concat(customDecks);
-        if (role === "host" && gameEngine && gameEngine.state.activeDeckId === deckId) {
+        if (role === "host" && gameEngine && !gameEngine.isHeadlineMode() && gameEngine.state.activeDeckId === deckId) {
           const updated = allDecks.find((d) => d.id === deckId);
           if (updated) gameEngine.setActiveDeck(updated);
         }
@@ -1299,15 +1452,22 @@
       }
 
       await ensureBuiltInDecksLoaded();
+      await ensureHeadlineDecksLoaded().catch(() => {});
       if (seq !== hostStartSeq) {
         try { bgAudio.stop(); } catch (_) {}
         return null;
       }
       refreshDeckListsFromStorage();
 
-      const fallbackDeck = allDecks.find((d) => d.id === saved.playlistId) || allDecks[0];
-      if (fallbackDeck) {
-        bgEngine.setActiveDeck(fallbackDeck);
+      const savedType = String(saved.contentType || (saved.rules && saved.rules.contentType) || "MUSIC").toUpperCase();
+      if (savedType === "HEADLINES" && headlineDecks.length > 0) {
+        const hlDeck = headlineDecks.find((d) => d.id === saved.headlineDeckId) || headlineDecks[0];
+        if (hlDeck) bgEngine.setActiveDeck(hlDeck);
+      } else {
+        const fallbackDeck = allDecks.find((d) => d.id === saved.playlistId) || allDecks[0];
+        if (fallbackDeck) {
+          bgEngine.setActiveDeck(fallbackDeck);
+        }
       }
 
       const connMode = getActiveLocalConnectionMode();
@@ -1411,13 +1571,27 @@
 
     refreshDeckListsFromStorage();
 
-    // Apply wizard choices (playlist, mode, rules) cleanly before entering lobby
-    const chosenDeck = allDecks.find((d) => d.id === cleanConfig.playlistId) || allDecks[0];
-    if (chosenDeck) {
-      gameEngine.setActiveDeck(chosenDeck);
+    // Apply wizard choices (contentType, deck, mode, rules) cleanly before entering lobby
+    const chosenType = String(cleanConfig.contentType || (cleanConfig.rules && cleanConfig.rules.contentType) || "MUSIC").toUpperCase() === "HEADLINES"
+      ? "HEADLINES"
+      : "MUSIC";
+    lastMusicDeckId = cleanConfig.playlistId || lastMusicDeckId || (allDecks[0] ? allDecks[0].id : null);
+    lastHeadlineDeckId = cleanConfig.headlineDeckId || lastHeadlineDeckId || "hl_world";
+
+    if (chosenType === "HEADLINES") {
+      const chosenHl = headlineDecks.find((d) => d.id === lastHeadlineDeckId) || headlineDecks[0];
+      if (chosenHl) {
+        gameEngine.setActiveDeck(chosenHl);
+      }
+    } else {
+      const chosenDeck = allDecks.find((d) => d.id === lastMusicDeckId) || allDecks[0];
+      if (chosenDeck) {
+        gameEngine.setActiveDeck(chosenDeck);
+      }
     }
     const rulesPatch = Object.assign({}, cleanConfig.rules || {}, {
-      gameMode: cleanConfig.mode || "CLASSIC"
+      gameMode: cleanConfig.mode || "CLASSIC",
+      contentType: chosenType
     });
     gameEngine.updateSettings(rulesPatch);
 
@@ -1563,43 +1737,69 @@
     if (isHost) {
       refreshDeckListsFromStorage();
       ensureBuiltInDecksLoaded().catch(() => {});
+      ensureHeadlineDecksLoaded().catch(() => {});
     }
+
+    const currentContentType = (snap.contentType || (snap.settings && snap.settings.contentType) || "MUSIC") === "HEADLINES"
+      ? "HEADLINES"
+      : "MUSIC";
+    const activeHlId = currentContentType === "HEADLINES" ? (snap.activeDeckId || lastHeadlineDeckId) : lastHeadlineDeckId;
+    const activePlId = currentContentType === "MUSIC" ? (snap.activeDeckId || lastMusicDeckId) : lastMusicDeckId;
 
     root.TuneLineSetup.openEditSheet(stepKey, {
       readOnly,
       readOnlyHint,
       initialMode: currentMode,
-      initialPlaylistId: snap.activeDeckId || null,
+      initialContentType: currentContentType,
+      initialPlaylistId: activePlId || null,
+      initialHeadlineDeckId: activeHlId || "hl_world",
       initialRules: snap.settings || {},
       dataProvider: buildSetupDataProvider(true),
       onFinish: (draft) => {
         if (!isHost || !gameEngine) return;
+        const nextType = draft.contentType === "HEADLINES" ? "HEADLINES" : "MUSIC";
         if (stepKey === "mode") {
           const res = gameEngine.setGameMode(draft.mode);
           if (res && res.ok === false) {
             showToast(res.error || "Spielmodus konnte nicht geändert werden.");
             return;
           }
+          if (nextType !== (gameEngine.isHeadlineMode() ? "HEADLINES" : "MUSIC")) {
+            applyContentTypeToHostEngine(nextType);
+          }
           const info = root.TuneLineModeSelection ? root.TuneLineModeSelection.getModeInfo(draft.mode) : { title: draft.mode };
-          showToast(`Spielmodus: ${info.title}`);
+          showToast(`${nextType === "HEADLINES" ? "Headlines" : "Musik"} · ${info.title}`);
         } else if (stepKey === "playlist") {
-          refreshDeckListsFromStorage();
-          const chosen = allDecks.find((d) => d.id === draft.playlistId);
-          if (chosen) {
-            if (chosen.id !== gameEngine.state.activeDeckId) {
-              gameEngine.setActiveDeck(chosen);
+          if (gameEngine.isHeadlineMode()) {
+            const chosen = headlineDecks.find((d) => d.id === draft.headlineDeckId);
+            if (chosen) {
+              lastHeadlineDeckId = chosen.id;
+              if (chosen.id !== gameEngine.state.activeDeckId) {
+                gameEngine.setActiveDeck(chosen);
+              }
+              showToast(`Thema: ${chosen.name}`);
             }
-            root.TuneLineImporter.saveActiveDeckId(chosen.id);
-            showToast(`Playlist: ${chosen.name}`);
+          } else {
+            refreshDeckListsFromStorage();
+            const chosen = allDecks.find((d) => d.id === draft.playlistId);
+            if (chosen) {
+              lastMusicDeckId = chosen.id;
+              if (chosen.id !== gameEngine.state.activeDeckId) {
+                gameEngine.setActiveDeck(chosen);
+              }
+              root.TuneLineImporter.saveActiveDeckId(chosen.id);
+              showToast(`Playlist: ${chosen.name}`);
+            }
           }
         } else if (stepKey === "rules") {
           gameEngine.updateSettings(draft.rules);
           showToast("Spielregeln übernommen");
         }
-        // Persist latest full setup for future quick-starts & sync immediately to players + Lobby UI
         root.TuneLineSetup.saveWizardConfig({
           mode: gameEngine.state.settings.gameMode,
-          playlistId: gameEngine.state.activeDeckId,
+          contentType: gameEngine.isHeadlineMode() ? "HEADLINES" : "MUSIC",
+          playlistId: lastMusicDeckId,
+          headlineDeckId: lastHeadlineDeckId,
           rules: gameEngine.state.settings
         });
         if (hostServer && typeof hostServer.broadcastState === "function") {
@@ -1813,6 +2013,15 @@
     };
 
     const st = gameEngine.state;
+    const isHeadline = gameEngine.isHeadlineMode();
+    const audioControls = document.getElementById("hostAudioControls");
+    if (audioControls && st.phase !== "LOBBY" && st.phase !== "GAME_OVER") {
+      audioControls.classList.toggle("hidden", isHeadline);
+    }
+    if (isHeadline) {
+      return;
+    }
+
     const aud = audioController.state;
     const isPlaying = !aud.autoplayBlocked && aud.status === "PLAYING";
     playBtn.classList.toggle("is-playing", isPlaying);
@@ -2585,8 +2794,9 @@
     } else {
       renderLauncher();
       refreshLocalLanInfo(false);
-      // Warm up built-in playlists in background so starting a room is instant
+      // Warm up built-in playlists and Wikipedia headline decks in background
       ensureBuiltInDecksLoaded().catch(() => {});
+      ensureHeadlineDecksLoaded().catch(() => {});
     }
   }
 
@@ -2597,6 +2807,8 @@
     leaveRoomToLauncher,
     refreshLocalLanInfo,
     setAppConnectionMode,
+    setRoomContentType: applyContentTypeToHostEngine,
+    refreshLiveHeadlines,
     getRole: () => role,
     getRoomCode: getActiveRoomCode,
     getRoomInitState: () => roomInitState,

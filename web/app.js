@@ -88,6 +88,259 @@
 
   window.TuneLineIcons = { svg: svgIcon };
 
+  let lastLobbyContentSwitchKey = "";
+  let cachedMusicPlaylistChipSvg = "";
+  let lastDeckCardBackKey = "";
+  let lastRevealCardBackKey = "";
+  let lastDragGhostBackKey = "";
+
+  function pressIcons() {
+    return window.TuneLinePressIcons || null;
+  }
+
+  function isHeadlineState(state) {
+    if (!state) return false;
+    if (String(state.contentType || "").toUpperCase() === "HEADLINES") return true;
+    if (state.settings && String(state.settings.contentType || "").toUpperCase() === "HEADLINES") return true;
+    if (state.mysteryCard && String(state.mysteryCard.contentType || "").toUpperCase() === "HEADLINES") return true;
+    return false;
+  }
+
+  function renderCardBackSvgForMode(isHl, idAttr, suffix, paused) {
+    const icons = pressIcons();
+    if (!icons) return "";
+    if (isHl && typeof icons.renderPressCardBackSvg === "function") {
+      return icons.renderPressCardBackSvg({ idAttr, suffix, paused: false });
+    }
+    if (!isHl && typeof icons.renderMusicCardBackSvg === "function") {
+      return icons.renderMusicCardBackSvg({ idAttr, suffix, paused: !!paused });
+    }
+    return "";
+  }
+
+  function syncDeckAndGhostCardBacks(isHl, isAudioPaused) {
+    const deckSlot = $("deckCardBackSlot");
+    if (deckSlot && !isHl) {
+      const deckKey = "MUSIC";
+      if (deckKey !== lastDeckCardBackKey || !deckSlot.firstChild) {
+        lastDeckCardBackKey = deckKey;
+        deckSlot.innerHTML = renderCardBackSvgForMode(false, "svg-card-back-music-deck", "deck", isAudioPaused);
+      }
+    }
+
+    const ghostSlot = $("dragGhostBackSlot");
+    const ghostCard = $("dragGhostCard");
+    if (ghostSlot) {
+      const ghostKey = isHl ? "HEADLINES" : "MUSIC";
+      if (ghostKey !== lastDragGhostBackKey || !ghostSlot.firstChild) {
+        lastDragGhostBackKey = ghostKey;
+        ghostSlot.innerHTML = renderCardBackSvgForMode(
+          isHl,
+          isHl ? "svg-card-back-press-ghost" : "svg-card-back-music-ghost",
+          isHl ? "ghost-p" : "ghost-m",
+          isAudioPaused
+        );
+      }
+    }
+    if (ghostCard) {
+      ghostCard.classList.toggle("is-press-back", !!isHl);
+      ghostCard.classList.toggle("is-paused", !isHl && !!isAudioPaused);
+    }
+  }
+
+  function syncRevealCardBack(isHl, isAudioPaused) {
+    const revealSlot = $("revealCardBackSlot");
+    const revealFace = $("revealCardBackFace");
+    const key = isHl ? "HEADLINES" : "MUSIC";
+    if (revealSlot && (key !== lastRevealCardBackKey || !revealSlot.firstChild)) {
+      lastRevealCardBackKey = key;
+      revealSlot.innerHTML = renderCardBackSvgForMode(
+        isHl,
+        isHl ? "svg-card-back-press-anim" : "svg-card-back-music-anim",
+        isHl ? "reveal-p" : "reveal-m",
+        isAudioPaused
+      );
+    }
+    if (revealFace) {
+      revealFace.classList.toggle("is-press-back", !!isHl);
+    }
+  }
+
+  function headlineSizeClass(text) {
+    const len = String(text || "").trim().length;
+    if (len > 115) return "is-long";
+    if (len > 74) return "is-medium";
+    return "";
+  }
+
+  function renderHeadlineCardBodyHtml(headlineText, headerIdAttr, captionText, extraClass = "") {
+    const icons = pressIcons();
+    const headerSvg = icons && typeof icons.renderPressHeaderSvg === "function"
+      ? icons.renderPressHeaderSvg(headerIdAttr)
+      : "";
+    const text = String(headlineText || "").trim() || "Schlagzeile wird geladen…";
+    const sizeCls = headlineSizeClass(text);
+    const captionHtml = captionText
+      ? `<div class="headline-card-caption">${escapeHtml(captionText)}</div>`
+      : "";
+    return `
+      <div class="headline-mystery-body${extraClass ? ` ${extraClass}` : ""}">
+        <div class="headline-press-header-slot">${headerSvg}</div>
+        <div class="headline-mystery-rule" aria-hidden="true"></div>
+        <div class="headline-card-text${sizeCls ? ` ${sizeCls}` : ""}">${escapeHtml(text)}</div>
+        ${captionHtml}
+      </div>
+    `;
+  }
+
+  function safeWikiUrl(rawUrl) {
+    const icons = pressIcons();
+    if (icons && typeof icons.validateWikiUrl === "function") {
+      return icons.validateWikiUrl(rawUrl);
+    }
+    if (typeof rawUrl !== "string") return "";
+    try {
+      const parsed = new URL(rawUrl.trim());
+      return (parsed.protocol === "https:" && parsed.hostname === "de.wikipedia.org") ? parsed.toString() : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function shortMonthLabel(month) {
+    const m = Number(month);
+    const shorts = ["", "Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+    return (Number.isInteger(m) && m >= 1 && m <= 12) ? shorts[m] : "";
+  }
+
+  function fullMonthLabel(month, fallback) {
+    if (fallback) return String(fallback);
+    const icons = pressIcons();
+    if (icons && typeof icons.monthLabelFor === "function") {
+      return icons.monthLabelFor(month);
+    }
+    return shortMonthLabel(month);
+  }
+
+  function renderTimelineCardInner(card, topRightHtml) {
+    const isHl = card && String(card.contentType || "").toUpperCase() === "HEADLINES";
+    if (isHl) {
+      const icons = pressIcons();
+      const catMeta = icons && typeof icons.getCategoryMeta === "function" ? icons.getCategoryMeta(card.category) : null;
+      const catSvg = icons && typeof icons.getTopicSvg === "function" ? icons.getTopicSvg(card.category) : "";
+      const mShort = shortMonthLabel(card.month);
+      const yearSub = mShort ? `<div class="era-card-month">${escapeHtml(mShort)} ${card.year}</div>` : "";
+      const catBadge = catMeta
+        ? `<div class="era-card-cat-badge" title="${escapeHtml(catMeta.label)}"><span class="era-card-cat-icon">${catSvg}</span><span class="era-card-cat-label">${escapeHtml(catMeta.label.split(" ")[0])}</span></div>`
+        : "";
+      const hlTitle = card.headline || card.title || "";
+      return `
+        <div class="era-card-top">
+          <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
+          ${topRightHtml}
+        </div>
+        <div class="era-card-year-wrap">
+          <div class="era-card-year">${card.year}</div>
+          ${yearSub}
+        </div>
+        ${catBadge}
+        <div class="era-card-info is-headline-info">
+          <div class="era-card-title is-headline-title">${escapeHtml(hlTitle)}</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="era-card-top">
+        <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
+        ${topRightHtml}
+      </div>
+      <div class="era-card-year">${card.year}</div>
+      <div class="era-card-info">
+        <div class="era-card-title">${escapeHtml(card.title)}</div>
+        <div class="era-card-artist">${escapeHtml(card.artist)}</div>
+      </div>
+    `;
+  }
+
+  function updateRevealWikiAndMeta(song, isHl) {
+    const monthLineEl = $("revealMonthLine");
+    const catBadgeEl = $("revealCategoryBadge");
+    const summaryIconEl = $("revealSongSummaryIcon");
+    const summaryTextEl = $("revealSongSummaryText");
+    const wikiRowEl = $("revealWikiRow");
+    const wikiLinkEl = $("revealWikiLink");
+    const wikiLinkIconEl = $("revealWikiLinkIcon");
+    const wikiLinkLabelEl = $("revealWikiLinkLabel");
+    const wikiExtIconEl = $("revealWikiExtIcon");
+    const icons = pressIcons();
+
+    if (isHl) {
+      const mFull = fullMonthLabel(song.month, song.monthLabel);
+      if (monthLineEl) {
+        monthLineEl.textContent = mFull ? `${mFull} ${song.year}` : "";
+        monthLineEl.classList.toggle("hidden", !mFull);
+      }
+      const catMeta = icons && typeof icons.getCategoryMeta === "function" ? icons.getCategoryMeta(song.category) : null;
+      const catSvg = icons && typeof icons.getTopicSvg === "function" ? icons.getTopicSvg(song.category) : "";
+      if (catBadgeEl) {
+        if (catMeta) {
+          catBadgeEl.innerHTML = `<span class="reveal-cat-icon" aria-hidden="true">${catSvg}</span><span>${escapeHtml(catMeta.label)}</span>`;
+          catBadgeEl.classList.remove("hidden");
+        } else {
+          catBadgeEl.classList.add("hidden");
+          catBadgeEl.innerHTML = "";
+        }
+      }
+      if (summaryIconEl && icons && icons.SVG_WIKI_SOURCE) {
+        summaryIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
+      }
+      const headlineStr = song.headline || song.title || "";
+      if (summaryTextEl) {
+        summaryTextEl.textContent = mFull
+          ? `${headlineStr} (${mFull} ${song.year})`
+          : `${headlineStr} (${song.year})`;
+      }
+      const validUrl = safeWikiUrl(song.wikiUrl);
+      if (wikiRowEl && wikiLinkEl) {
+        if (validUrl) {
+          wikiLinkEl.href = validUrl;
+          if (wikiLinkIconEl && icons && icons.SVG_WIKI_SOURCE) {
+            wikiLinkIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
+          }
+          if (wikiLinkLabelEl) {
+            wikiLinkLabelEl.textContent = song.wikiTitle
+              ? `Wikipedia: ${song.wikiTitle}`
+              : "Quelle auf Wikipedia lesen";
+          }
+          if (wikiExtIconEl && icons && icons.SVG_EXT_LINK) {
+            wikiExtIconEl.innerHTML = icons.SVG_EXT_LINK;
+          }
+          wikiRowEl.classList.remove("hidden");
+        } else {
+          wikiRowEl.classList.add("hidden");
+        }
+      }
+    } else {
+      if (monthLineEl) {
+        monthLineEl.textContent = "";
+        monthLineEl.classList.add("hidden");
+      }
+      if (catBadgeEl) {
+        catBadgeEl.innerHTML = "";
+        catBadgeEl.classList.add("hidden");
+      }
+      if (summaryIconEl) {
+        summaryIconEl.innerHTML = svgIcon("icon-music", 17);
+      }
+      if (summaryTextEl) {
+        summaryTextEl.textContent = `${song.title} — ${song.artist} (${song.year})`;
+      }
+      if (wikiRowEl) {
+        wikiRowEl.classList.add("hidden");
+      }
+    }
+  }
+
   function isHostEmbeddedWebView() {
     return !!(window.TuneLineHost && typeof window.TuneLineHost.toggleFullscreen === "function");
   }
@@ -572,8 +825,8 @@
   }
 
   function syncLocalPlayerAudio(state, isHost) {
-    if (isHost || !localAudioEnabled || !state) {
-      stopLocalPlayerAudio(isHost || !state);
+    if (isHost || !localAudioEnabled || !state || isHeadlineState(state)) {
+      stopLocalPlayerAudio(isHost || !state || isHeadlineState(state));
       return;
     }
 
@@ -1261,16 +1514,36 @@
       }
     }
 
+    const isHeadline = isHeadlineState(state);
     const hostAudioEl = $("hostAudioControls");
     if (hostAudioEl) {
-      hostAudioEl.classList.toggle("hidden", !(inActivePlay && isHost));
+      hostAudioEl.classList.toggle("hidden", !(inActivePlay && isHost && !isHeadline));
+    }
+    const hlSourcePill = $("headlineSourcePill");
+    if (hlSourcePill) {
+      hlSourcePill.classList.toggle("hidden", !(inActivePlay && isHeadline));
+      if (inActivePlay && isHeadline) {
+        const icons = pressIcons();
+        const wikiIconSlot = $("headlineSourceWikiIcon");
+        const topicIconSlot = $("headlineSourceTopicIcon");
+        const labelEl = $("headlineSourceLabel");
+        if (wikiIconSlot && icons && icons.SVG_WIKI_SOURCE) {
+          wikiIconSlot.innerHTML = icons.SVG_WIKI_SOURCE;
+        }
+        if (topicIconSlot && icons && typeof icons.getTopicSvg === "function") {
+          topicIconSlot.innerHTML = icons.getTopicSvg(state.activeDeckCategory || state.activeDeckId || "WORLD");
+        }
+        if (labelEl) {
+          labelEl.textContent = state.activeDeckName || "Headlines";
+        }
+      }
     }
     $("headerTurnChip").classList.toggle("hidden", !inActivePlay);
     const playerSoundBtn = $("btnPlayerSound");
     if (playerSoundBtn) {
-      playerSoundBtn.classList.toggle("hidden", isHost || !(inLobby || inActivePlay));
+      playerSoundBtn.classList.toggle("hidden", isHost || isHeadline || !(inLobby || inActivePlay));
     }
-    $("audioWavePill").classList.toggle("hidden", !(inActivePlay && !isHost));
+    $("audioWavePill").classList.toggle("hidden", !(inActivePlay && !isHost && !isHeadline));
     $("btnScoreboard").classList.toggle("hidden", !inActivePlay);
     const fsBtn = $("btnFullscreen");
     if (fsBtn) {
@@ -1300,7 +1573,9 @@
     const isEditingExisting = forceEditProfile && !!me;
     const joinTitleEl = $("joinTitle");
     if (joinTitleEl) {
-      joinTitleEl.textContent = isEditingExisting ? "Profil bearbeiten" : "Mitspielen & Songs einordnen!";
+      joinTitleEl.textContent = isEditingExisting
+        ? "Profil bearbeiten"
+        : (isHeadlineState(state) ? "Mitspielen & Schlagzeilen einordnen!" : "Mitspielen & Songs einordnen!");
     }
     const joinSubmitEl = $("btnJoinSubmit");
     if (joinSubmitEl) {
@@ -1450,7 +1725,34 @@
       }
     }
 
-    // 2. Tappable 3-Chip Setup Summary Bar (Mode / Playlist / Rules)
+    // 1b. Content-Type Segmented Switch (Musik vs. Headlines)
+    const isHeadline = isHeadlineState(state);
+    const switchMount = $("lobbyContentSwitch");
+    if (switchMount && window.TuneLineSetup && typeof window.TuneLineSetup.renderContentTypeSwitch === "function") {
+      const canEditContent = isHost && !!state.canSwitchMode;
+      const switchKey = `${isHeadline ? "HEADLINES" : "MUSIC"}|${canEditContent ? 1 : 0}`;
+      if (switchKey !== lastLobbyContentSwitchKey || switchMount.children.length === 0) {
+        lastLobbyContentSwitchKey = switchKey;
+        switchMount.innerHTML = "";
+        switchMount.appendChild(window.TuneLineSetup.renderContentTypeSwitch({
+          contentType: isHeadline ? "HEADLINES" : "MUSIC",
+          readOnly: !canEditContent,
+          onChange: async (nextType) => {
+            if (staticApp && typeof staticApp.setRoomContentType === "function") {
+              await staticApp.setRoomContentType(nextType);
+            } else {
+              try {
+                await apiPost("/api/content-type", { contentType: nextType, playerId });
+              } catch (err) {
+                showToast(err.message);
+              }
+            }
+          }
+        }));
+      }
+    }
+
+    // 2. Tappable 3-Chip Setup Summary Bar (Mode / Playlist or Topics / Rules)
     const editCue = isHost ? "✎" : "›";
     const modeInfo = window.TuneLineModeSelection && typeof window.TuneLineModeSelection.getModeInfo === "function"
       ? window.TuneLineModeSelection.getModeInfo(state.gameMode)
@@ -1474,12 +1776,29 @@
     if (modeChipEdit) modeChipEdit.textContent = editCue;
 
     const playlistChip = $("lobbyChipPlaylist");
+    const playlistChipIconEl = $("lobbyPlaylistChipIcon");
+    if (playlistChipIconEl && !cachedMusicPlaylistChipSvg) {
+      cachedMusicPlaylistChipSvg = playlistChipIconEl.innerHTML;
+    }
+    if (playlistChipIconEl) {
+      const icons = pressIcons();
+      if (isHeadline && icons && icons.SVG_TOPICS_48) {
+        playlistChipIconEl.innerHTML = icons.SVG_TOPICS_48.replace('width="48" height="48"', 'width="22" height="22"');
+      } else if (cachedMusicPlaylistChipSvg) {
+        playlistChipIconEl.innerHTML = cachedMusicPlaylistChipSvg;
+      }
+    }
     if (playlistChip) {
-      playlistChip.setAttribute("aria-label", isHost ? "Playlist ändern" : "Playlist ansehen");
+      playlistChip.setAttribute(
+        "aria-label",
+        isHeadline
+          ? (isHost ? "Themen-Deck ändern" : "Themen-Deck ansehen")
+          : (isHost ? "Playlist ändern" : "Playlist ansehen")
+      );
     }
     const playlistChipVal = $("lobbyPlaylistChipValue");
     if (playlistChipVal) {
-      const deckName = state.activeDeckName || "Playlist";
+      const deckName = state.activeDeckName || (isHeadline ? "Alle Schlagzeilen" : "Playlist");
       const songCount = state.totalSongsInDeck || 0;
       playlistChipVal.textContent = songCount > 0 ? `${deckName} (${songCount})` : deckName;
     }
@@ -1495,9 +1814,12 @@
       const turnText = state.settings.turnDurationSec > 0
         ? `${state.settings.turnDurationSec} s`
         : "Aus";
+      const bonusSuffix = isHeadline
+        ? (state.settings.headlineBonusMode === "YEAR_ONLY" ? " · Nur Jahr" : " · Monat/Kat.")
+        : "";
       const hasDecadeFilter = Array.isArray(state.settings.selectedDecades) && state.settings.selectedDecades.length > 0;
       const decadeSuffix = hasDecadeFilter ? ` · ${formatDecadesSummary(state.settings.selectedDecades)}` : "";
-      rulesChipVal.textContent = `${state.settings.targetCards} Karten · ${turnText}${decadeSuffix}`;
+      rulesChipVal.textContent = `${state.settings.targetCards} Karten · ${turnText}${bonusSuffix}${decadeSuffix}`;
     }
     const rulesChipEdit = $("lobbyRulesChipEdit");
     if (rulesChipEdit) rulesChipEdit.textContent = editCue;
@@ -1615,12 +1937,13 @@
       $("finalRoundBadge").classList.toggle("hidden", !state.isFinalRound);
     }
 
+    const isHeadline = isHeadlineState(state);
     // Compact Audio Replay Pill in Topbar (Remote Players)
     const audioPill = $("audioWavePill");
     const audioStatus = state.audio ? state.audio.status : "IDLE";
-    audioPill.classList.toggle("playing", audioStatus === "PLAYING");
-    audioPill.classList.toggle("loading", audioStatus === "LOADING");
-    audioPill.classList.toggle("error", audioStatus === "ERROR");
+    audioPill.classList.toggle("playing", !isHeadline && audioStatus === "PLAYING");
+    audioPill.classList.toggle("loading", !isHeadline && audioStatus === "LOADING");
+    audioPill.classList.toggle("error", !isHeadline && audioStatus === "ERROR");
     const statusIconId =
       audioStatus === "PLAYING" ? "icon-music"
       : audioStatus === "LOADING" ? "icon-clock"
@@ -1629,12 +1952,78 @@
       : "icon-play";
     $("audioStatusLabel").innerHTML = svgIcon(statusIconId, 14);
 
-    const isAudioPaused = audioStatus === "PAUSED" || audioStatus === "FINISHED" || audioStatus === "ERROR";
+    const isAudioPaused = !isHeadline && (audioStatus === "PAUSED" || audioStatus === "FINISHED" || audioStatus === "ERROR");
+    syncDeckAndGhostCardBacks(isHeadline, isAudioPaused);
+    syncRevealCardBack(isHeadline, isAudioPaused);
+
     if (isAudioPaused !== lastAudioPausedState) {
       lastAudioPausedState = isAudioPaused;
-      document.querySelectorAll(".mystery-card, .tl-mystery-svg").forEach((el) => {
-        el.classList.toggle("is-paused", isAudioPaused);
-      });
+    }
+    // Always keep animated music card-backs synchronously paused with audio state
+    document.querySelectorAll(".mystery-card, .tl-card-back-music").forEach((el) => {
+      const shouldPause = isAudioPaused && !el.classList.contains("is-headline-card") && !el.classList.contains("is-press-back");
+      el.classList.toggle("is-paused", shouldPause);
+    });
+
+    // Update Draggable Mystery Card content (Animated Music Card Back vs. Readable TuneLine Press Headline Card)
+    const deckZoneEl = $("mysteryDeckZone");
+    if (deckZoneEl) deckZoneEl.classList.toggle("is-headline-dock", isHeadline);
+    const activeHlText = isHeadline
+      ? ((state.mysteryCard && (state.mysteryCard.headline || state.mysteryCard.title)) || "Schlagzeile wird geladen…")
+      : "";
+    const mysteryCardEl = $("draggableMysteryCard");
+    if (mysteryCardEl) {
+      const musicBody = $("musicMysteryCardBody");
+      const hlBody = $("headlineMysteryCardBody");
+      const hlHeaderSlot = $("headlinePressHeaderSlot");
+      const hlTextEl = $("headlineMysteryText");
+      mysteryCardEl.classList.toggle("is-headline-card", isHeadline);
+      mysteryCardEl.classList.toggle("has-animated-back", !isHeadline);
+      if (isHeadline) {
+        if (musicBody) musicBody.classList.add("hidden");
+        if (hlBody) {
+          hlBody.classList.remove("hidden");
+          hlBody.setAttribute("aria-hidden", "false");
+        }
+        if (hlHeaderSlot && !hlHeaderSlot.firstChild) {
+          const icons = pressIcons();
+          if (icons && typeof icons.renderPressHeaderSvg === "function") {
+            hlHeaderSlot.innerHTML = icons.renderPressHeaderSvg("svg-press-header");
+          }
+        }
+        if (hlTextEl) {
+          hlTextEl.textContent = activeHlText;
+          const sizeCls = headlineSizeClass(activeHlText);
+          hlTextEl.classList.toggle("is-medium", sizeCls === "is-medium");
+          hlTextEl.classList.toggle("is-long", sizeCls === "is-long");
+        }
+        mysteryCardEl.setAttribute("aria-label", `Schlagzeile ziehen und einordnen: ${activeHlText}`);
+      } else {
+        if (musicBody) musicBody.classList.remove("hidden");
+        if (hlBody) {
+          hlBody.classList.add("hidden");
+          hlBody.setAttribute("aria-hidden", "true");
+        }
+        mysteryCardEl.setAttribute("aria-label", "Verdeckte Musikkarte ziehen und ablegen");
+      }
+    }
+
+    // Read-only Headline Banner for Classic spectators & locked-in Battle players
+    const specHlBanner = $("headlineSpectatorBanner");
+    if (specHlBanner) {
+      const showSpecHlBanner = isHeadline && state.phase === "TURN_ACTIVE" && !isMyTurn;
+      specHlBanner.classList.toggle("hidden", !showSpecHlBanner);
+      if (showSpecHlBanner) {
+        const specHlHeader = $("headlineSpectatorHeaderSlot");
+        if (specHlHeader && !specHlHeader.firstChild) {
+          const icons = pressIcons();
+          if (icons && typeof icons.renderPressHeaderSvg === "function") {
+            specHlHeader.innerHTML = icons.renderPressHeaderSvg("svg-press-header-spec");
+          }
+        }
+        const specHlText = $("headlineSpectatorText");
+        if (specHlText) specHlText.textContent = activeHlText;
+      }
     }
 
     // Draggable Mystery Card Dock (hidden once Battle card is locked or while actively dragging!)
@@ -1685,7 +2074,8 @@
     // Rebuild timeline ONLY when cards, mode, locked Battle position/time, or viewed player actually change!
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
     const lockedSig = lockedBattleSlot !== null ? `${lockedBattleSlot}@${battle.myElapsedMs}` : "none";
-    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${lockedSig}|${cardsSig}`;
+    const mysterySig = (isHeadline && state.mysteryCard && state.mysteryCard.id) ? state.mysteryCard.id : "music";
+    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${lockedSig}|${mysterySig}|${cardsSig}`;
     if (!dragActive && (boardKey !== lastRenderedBoardKey || $("timelineScroll").children.length === 0)) {
       lastRenderedBoardKey = boardKey;
       renderPersonalTimeline(
@@ -1733,57 +2123,8 @@
     container.innerHTML = "";
     container.classList.toggle("view-only", !canPlace && !liveSpectatorMode);
 
-    const renderMysteryCardSvg = (idSuffix, isPaused) => `
-      <svg class="tl-mystery-svg${isPaused ? " is-paused" : ""}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
-        <defs>
-          <linearGradient id="tl-mf-grad-${idSuffix}" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-            <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
-            <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
-            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-          </linearGradient>
-          <mask id="tl-mf-mask-${idSuffix}" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
-            <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-${idSuffix})" />
-          </mask>
-        </defs>
-        <g mask="url(#tl-mf-mask-${idSuffix})" fill="none" stroke-linecap="round">
-          <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
-          <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
-          <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
-        </g>
-        <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
-        <g fill="none" stroke-linecap="round">
-          <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
-          <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
-        </g>
-        <g>
-          <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
-          <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-          <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
-          <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-        </g>
-        <g>
-          <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
-          <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
-            <path d="M 106 110 A 34 34 0 0 1 140 76" />
-            <path d="M 101 110 A 39 39 0 0 1 140 71" />
-            <path d="M 96 110 A 44 44 0 0 1 140 66" />
-            <path d="M 174 110 A 34 34 0 0 1 140 144" />
-            <path d="M 179 110 A 39 39 0 0 1 140 149" />
-            <path d="M 184 110 A 44 44 0 0 1 140 154" />
-          </g>
-        </g>
-        <g>
-          <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
-          <g class="q-mark">
-            <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
-            <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
-          </g>
-        </g>
-      </svg>
-    `;
-
-    const isAudioPausedNow = Boolean(
+    const isHeadlineNow = isHeadlineState(currentState);
+    const isAudioPausedNow = !isHeadlineNow && Boolean(
       currentState && currentState.audio &&
       (currentState.audio.status === "PAUSED" || currentState.audio.status === "FINISHED" || currentState.audio.status === "ERROR")
     );
@@ -1791,18 +2132,26 @@
     const addInteractiveSlot = (slotIdx) => {
       if (!canPlace) return;
 
-      // In Battle Mode after locking in, show the face-down locked card right inside the chosen slot!
+      // In Battle Mode after locking in, show the face-down locked card with the mode-matching animated card back!
       if (lockedBattleSlot !== null && slotIdx === lockedBattleSlot) {
         const lockedCard = document.createElement("div");
-        lockedCard.className = "battle-locked-card playing-card card-back-face mystery-card draggable-card" + (isAudioPausedNow ? " is-paused" : "");
+        lockedCard.className = "battle-locked-card playing-card card-back-face mystery-card has-animated-back draggable-card"
+          + (isHeadlineNow ? " is-press-back" : "")
+          + (isAudioPausedNow ? " is-paused" : "");
         lockedCard.dataset.slotIndex = String(slotIdx);
         lockedCard.setAttribute("role", "button");
         lockedCard.setAttribute("tabindex", "0");
         lockedCard.setAttribute("aria-label", `Eingeloggte verdeckte Karte bei ${describeSlot(cards, slotIdx)} – zum Verschieben ziehen`);
+        const backSvg = renderCardBackSvgForMode(
+          isHeadlineNow,
+          isHeadlineNow ? "svg-card-back-press-lock" : "svg-card-back-music-lock",
+          isHeadlineNow ? "lock-p" : "lock-m",
+          isAudioPausedNow
+        );
         lockedCard.innerHTML = `
-          <div class="card-back-inner battle-locked-inner mystery-card-inner">
+          <div class="card-back-inner card-back-full battle-locked-inner">
+            <div class="card-back-svg-mount">${backSvg}</div>
             <div class="battle-locked-time-pill">${svgIcon("icon-lock", 13)}<span>${escapeHtml(formatSecondsDe(lockedBattleElapsedMs))}</span></div>
-            ${renderMysteryCardSvg("lock", isAudioPausedNow)}
             <div class="battle-locked-move-hint">↔ Verschieben</div>
           </div>
         `;
@@ -1848,11 +2197,17 @@
       slot.className = "spec-slot";
       slot.dataset.slotIndex = String(slotIdx);
       slot.setAttribute("aria-hidden", "true");
+      const specBackSvg = renderCardBackSvgForMode(
+        isHeadlineNow,
+        isHeadlineNow ? `svg-card-back-press-spec-${slotIdx}` : `svg-card-back-music-spec-${slotIdx}`,
+        isHeadlineNow ? `spec-p-${slotIdx}` : `spec-m-${slotIdx}`,
+        isAudioPausedNow
+      );
       slot.innerHTML = `
-        <div class="spec-mini-card playing-card card-back-face mystery-card${isAudioPausedNow ? " is-paused" : ""}">
-          <div class="card-back-inner mystery-card-inner">
-            ${renderMysteryCardSvg(`spec-${slotIdx}`, isAudioPausedNow)}
-            <div class="card-back-caption mystery-card-caption spec-mini-label">${escapeHtml(activePlayerName || "Spieler")} hält hier</div>
+        <div class="spec-mini-card playing-card card-back-face mystery-card has-animated-back${isHeadlineNow ? " is-press-back" : ""}${isAudioPausedNow ? " is-paused" : ""}">
+          <div class="card-back-inner card-back-full">
+            <div class="card-back-svg-mount">${specBackSvg}</div>
+            <div class="card-back-overlay-caption spec-mini-label">${escapeHtml(activePlayerName || "Spieler")} hält hier</div>
           </div>
         </div>
       `;
@@ -1863,20 +2218,11 @@
     addSpectatorSlot(0);
 
     cards.forEach((card, idx) => {
+      const isCardHl = card && String(card.contentType || "").toUpperCase() === "HEADLINES";
       const el = document.createElement("article");
-      el.className = "era-card" + (card.id === lastWonSongId ? " newly-won" : "");
+      el.className = "era-card" + (isCardHl ? " is-headline-era-card" : "") + (card.id === lastWonSongId ? " newly-won" : "");
       el.style.background = `linear-gradient(155deg, ${card.eraHex}, ${shadeHex(card.eraHex, -22)})`;
-      el.innerHTML = `
-        <div class="era-card-top">
-          <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
-          <span class="era-pill">#${idx + 1}</span>
-        </div>
-        <div class="era-card-year">${card.year}</div>
-        <div class="era-card-info">
-          <div class="era-card-title">${escapeHtml(card.title)}</div>
-          <div class="era-card-artist">${escapeHtml(card.artist)}</div>
-        </div>
-      `;
+      el.innerHTML = renderTimelineCardInner(card, `<span class="era-pill">#${idx + 1}</span>`);
       container.appendChild(el);
       addInteractiveSlot(idx + 1);
       addSpectatorSlot(idx + 1);
@@ -1987,6 +2333,9 @@
     const fx = $("cardFxLayer");
     if (!flipScene || !shatterBox || !ghostCard) return;
 
+    const songIsHl = rev.song && String(rev.song.contentType || "").toUpperCase() === "HEADLINES";
+    const shatterTitle = songIsHl ? (rev.song.headline || rev.song.title || "") : (rev.song.title || "");
+    const shatterSub = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : (rev.song.artist || "");
     const bg = `linear-gradient(150deg, ${rev.song.eraHex}, ${shadeHex(rev.song.eraHex, -24)})`;
     const innerMarkup = `
       <div class="era-front-top">
@@ -1995,8 +2344,8 @@
       </div>
       <div class="reveal-year">${rev.song.year}</div>
       <div class="era-front-bottom">
-        <div class="reveal-song-title">${escapeHtml(rev.song.title)}</div>
-        <div class="reveal-song-artist">${escapeHtml(rev.song.artist)}</div>
+        <div class="reveal-song-title">${escapeHtml(shatterTitle)}</div>
+        ${shatterSub ? `<div class="reveal-song-artist">${escapeHtml(shatterSub)}</div>` : ""}
       </div>
     `;
 
@@ -2209,21 +2558,22 @@
         $("revealStatusTitle").textContent = "Karte leider verfehlt";
       }
 
+      const songIsHl = song && String(song.contentType || "").toUpperCase() === "HEADLINES";
+      syncRevealCardBack(!!songIsHl, false);
       const frontFace = $("revealEraCard");
+      frontFace.classList.toggle("is-headline-era-card", !!songIsHl);
       frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
       $("revealEraTag").textContent = song.eraLabel;
       $("revealCornerIcon").innerHTML = svgIcon(myCorrect ? "icon-check" : "icon-cross", 11);
       $("revealYear").textContent = String(song.year);
-      $("revealTitle").textContent = song.title;
-      $("revealArtist").textContent = song.artist;
-      const summaryTextEl = $("revealSongSummaryText");
-      if (summaryTextEl) {
-        summaryTextEl.textContent = `${song.title} — ${song.artist} (${song.year})`;
-      }
+      $("revealTitle").textContent = songIsHl ? (song.headline || song.title) : song.title;
+      $("revealArtist").textContent = songIsHl ? "" : song.artist;
+      $("revealArtist").classList.toggle("hidden", !!songIsHl);
+      updateRevealWikiAndMeta(song, !!songIsHl);
 
       $("discardedYear").textContent = String(song.year);
-      $("discardedTitle").textContent = song.title;
-      $("discardedArtist").textContent = song.artist;
+      $("discardedTitle").textContent = songIsHl ? (song.headline || song.title) : song.title;
+      $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
 
       triggerRevealFlipAnimation(song, myCorrect, myTimedOut, `BATTLE_${state.roundNumber}_${song.id}`, true);
 
@@ -2260,8 +2610,11 @@
     const rev = state.reveal;
     if (!rev) return;
 
+    const songIsHl = rev.song && String(rev.song.contentType || "").toUpperCase() === "HEADLINES";
+    const yearOnlyBonus = !!(songIsHl && state.settings && state.settings.headlineBonusMode === "YEAR_ONLY");
+
     overlay.classList.remove("hidden");
-    $("classicBonusBox").classList.remove("hidden");
+    $("classicBonusBox").classList.toggle("hidden", yearOnlyBonus);
     $("battleOutcomesBox").classList.add("hidden");
 
     const badge = $("revealResultBadge");
@@ -2279,22 +2632,22 @@
       $("revealStatusTitle").textContent = `${rev.playerName} legt die Karte wieder ab`;
     }
 
+    syncRevealCardBack(!!songIsHl, false);
     const frontFace = $("revealEraCard");
+    frontFace.classList.toggle("is-headline-era-card", !!songIsHl);
     frontFace.style.background = `linear-gradient(150deg, ${rev.song.eraHex}, ${shadeHex(rev.song.eraHex, -24)})`;
 
     $("revealEraTag").textContent = rev.song.eraLabel;
     $("revealCornerIcon").innerHTML = svgIcon(rev.correctPlacement ? "icon-check" : "icon-cross", 11);
     $("revealYear").textContent = String(rev.song.year);
-    $("revealTitle").textContent = rev.song.title;
-    $("revealArtist").textContent = rev.song.artist;
-    const summaryTextEl = $("revealSongSummaryText");
-    if (summaryTextEl) {
-      summaryTextEl.textContent = `${rev.song.title} — ${rev.song.artist} (${rev.song.year})`;
-    }
+    $("revealTitle").textContent = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
+    $("revealArtist").textContent = songIsHl ? "" : rev.song.artist;
+    $("revealArtist").classList.toggle("hidden", !!songIsHl);
+    updateRevealWikiAndMeta(rev.song, !!songIsHl);
 
     $("discardedYear").textContent = String(rev.song.year);
-    $("discardedTitle").textContent = rev.song.title;
-    $("discardedArtist").textContent = rev.song.artist;
+    $("discardedTitle").textContent = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
+    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : rev.song.artist;
 
     triggerRevealFlipAnimation(
       rev.song,
@@ -2306,32 +2659,59 @@
 
     const canControl = !!state.settings.allowActivePlayerBonusCheck && me.id === rev.playerId;
 
+    const icons = pressIcons();
+    const bonusIcon1 = $("bonusIcon1");
+    const bonusIcon2 = $("bonusIcon2");
+    const bonusLabel1 = $("bonusLabel1");
+    const bonusLabel2 = $("bonusLabel2");
+    if (songIsHl) {
+      if (bonusIcon1 && icons && icons.SVG_BONUS_MONTH) {
+        bonusIcon1.innerHTML = icons.SVG_BONUS_MONTH;
+        bonusIcon1.classList.remove("hidden");
+      }
+      if (bonusIcon2 && icons && icons.SVG_BONUS_CATEGORY) {
+        bonusIcon2.innerHTML = icons.SVG_BONUS_CATEGORY;
+        bonusIcon2.classList.remove("hidden");
+      }
+      if (bonusLabel1) bonusLabel1.textContent = "Monat (+1)";
+      if (bonusLabel2) bonusLabel2.textContent = "Kategorie (+1)";
+    } else {
+      if (bonusIcon1) { bonusIcon1.innerHTML = ""; bonusIcon1.classList.add("hidden"); }
+      if (bonusIcon2) { bonusIcon2.innerHTML = ""; bonusIcon2.classList.add("hidden"); }
+      if (bonusLabel1) bonusLabel1.textContent = "Titel (+1)";
+      if (bonusLabel2) bonusLabel2.textContent = "Interpret (+1)";
+    }
+
     const btnTitle = $("btnBonusTitle");
     const btnArtist = $("btnBonusArtist");
     const inputTitle = $("chkBonusTitleInput");
     const inputArtist = $("chkBonusArtistInput");
     if (btnTitle) {
       btnTitle.classList.toggle("active", !!rev.titleBonusAwarded);
-      btnTitle.classList.toggle("is-disabled", !canControl);
+      btnTitle.classList.toggle("is-disabled", !canControl || yearOnlyBonus);
     }
     if (btnArtist) {
       btnArtist.classList.toggle("active", !!rev.artistBonusAwarded);
-      btnArtist.classList.toggle("is-disabled", !canControl);
+      btnArtist.classList.toggle("is-disabled", !canControl || yearOnlyBonus);
     }
     if (inputTitle) {
       inputTitle.checked = !!rev.titleBonusAwarded;
-      inputTitle.disabled = !canControl;
+      inputTitle.disabled = !canControl || yearOnlyBonus;
     }
     if (inputArtist) {
       inputArtist.checked = !!rev.artistBonusAwarded;
-      inputArtist.disabled = !canControl;
+      inputArtist.disabled = !canControl || yearOnlyBonus;
     }
 
     $("revealBonusTotal").textContent = `+${rev.bonusPointsEarned} Punkte`;
     $("perfectComboNote").classList.toggle("hidden", !(rev.titleBonusAwarded && rev.artistBonusAwarded));
-    $("bonusHintText").textContent = canControl
-      ? "Bestätige hier, ob du Titel und/oder Interpret richtig genannt hast:"
-      : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`;
+    $("bonusHintText").textContent = songIsHl
+      ? (canControl
+        ? "Bestätige hier, ob du Monat und/oder Kategorie richtig genannt hast:"
+        : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`)
+      : (canControl
+        ? "Bestätige hier, ob du Titel und/oder Interpret richtig genannt hast:"
+        : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`);
 
     renderRevealNextUpAndMode(state, me, canControl);
   }
@@ -2384,25 +2764,16 @@
 
     track.innerHTML = "";
     combined.forEach((card, idx) => {
+      const isCardHl = card && String(card.contentType || "").toUpperCase() === "HEADLINES";
       const el = document.createElement("article");
-      el.className = "era-card" + (card.missed ? " missed-card" : "");
+      el.className = "era-card" + (isCardHl ? " is-headline-era-card" : "") + (card.missed ? " missed-card" : "");
       if (!card.missed) {
         el.style.background = `linear-gradient(155deg, ${card.eraHex}, ${shadeHex(card.eraHex, -22)})`;
       }
       const statusBadge = card.missed
         ? `<span class="era-pill missed-pill">${svgIcon("icon-cross", 10)} Verfehlt</span>`
         : `<span class="era-pill">${svgIcon("icon-check", 10)} #${idx + 1}</span>`;
-      el.innerHTML = `
-        <div class="era-card-top">
-          <span class="era-pill">${escapeHtml(card.eraLabel)}</span>
-          ${statusBadge}
-        </div>
-        <div class="era-card-year">${card.year}</div>
-        <div class="era-card-info">
-          <div class="era-card-title">${escapeHtml(card.title)}</div>
-          <div class="era-card-artist">${escapeHtml(card.artist)}</div>
-        </div>
-      `;
+      el.innerHTML = renderTimelineCardInner(card, statusBadge);
       track.appendChild(el);
     });
   }

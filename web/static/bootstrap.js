@@ -10,6 +10,8 @@
     "./static/engine.js",
     "./static/audio.js",
     "./static/importer.js",
+    "./static/press-icons.js",
+    "./static/headlines.js",
     "./static/webrtc.js",
     "./static/mode-selection.js",
     "./static/host-wizard.js",

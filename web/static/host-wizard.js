@@ -1,13 +1,14 @@
 /**
- * TuneLine Reusable 3-Step Host Setup Architecture (`context: "wizard" | "edit"`)
+ * TuneLine Reusable 4-Step Host Setup Architecture (`context: "wizard" | "edit"`)
  *
  * Reusable Step Components:
- *  - Step 1: ModeSelectionStep     (reuses TuneLineModeSelection.renderModeCardsInto)
- *  - Step 2: PlaylistSelectionStep (ready decks on top + collapsible "+ Eigene Playlist importieren")
- *  - Step 3: RulesSelectionStep    (3 Quick Presets + 4 category SVGs + collapsed accordions + modern switches)
+ *  - Step 1: ContentSelectionStep  (Lieder / Audio vs. Headlines / Wikipedia)
+ *  - Step 2: ModeSelectionStep     (reuses TuneLineModeSelection.renderModeCardsInto)
+ *  - Step 3: PlaylistSelectionStep (ready decks on top + collapsible "+ Eigene Playlist importieren" or Headline topic decks)
+ *  - Step 4: RulesSelectionStep    (3 Quick Presets + 4 category SVGs + collapsed accordions + modern switches)
  *
  * Works seamlessly in:
- *  - `context = "wizard"`: 3-step guided flow from Startscreen -> Lobby (progress bar, ‹ Zurück, optional Überspringen, Weiter / Lobby öffnen)
+ *  - `context = "wizard"`: 4-step guided flow from Startscreen -> Lobby (progress bar, ‹ Zurück, optional Überspringen, Weiter / Lobby öffnen)
  *  - `context = "edit"`:   Single-step sheet opened from Lobby setup chips (× close, Übernehmen or Schließen for non-hosts)
  *  - Embedded inside the `☰` Room Menu tabs (`Playlists` & `Spielregeln`) so there is zero duplicate setup UI!
  */
@@ -128,6 +129,8 @@
 </svg>`;
 
   const DEFAULT_RULES = {
+    contentType: "MUSIC",
+    headlineBonusMode: "YEAR_AND_BONUS",
     targetCards: 12,
     turnDurationSec: 30,
     snippetDurationSec: 30,
@@ -136,14 +139,28 @@
     autoPlayOnTurnStart: true
   };
 
+  function pressIcons() {
+    return root.TuneLinePressIcons || null;
+  }
+
+  function normalizeContentType(raw) {
+    return String(raw || "").toUpperCase() === "HEADLINES" ? "HEADLINES" : "MUSIC";
+  }
+
+  function normalizeHeadlineBonusMode(raw) {
+    return String(raw || "").toUpperCase() === "YEAR_ONLY" ? "YEAR_ONLY" : "YEAR_AND_BONUS";
+  }
+
   function el(tag, attrs = {}, children = []) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
       if (k === "className") node.className = v;
       else if (k === "text") node.textContent = v;
+      else if (k === "html") node.innerHTML = v;
       else if (k === "onclick") node.onclick = v;
       else if (k === "oninput") node.oninput = v;
       else if (k === "onchange") node.onchange = v;
+      else if (k === "onkeydown") node.onkeydown = v;
       else if (k === "disabled") node.disabled = !!v;
       else if (k === "checked") node.checked = !!v;
       else if (k === "value") node.value = v;
@@ -171,6 +188,8 @@
       ? r.selectedDecades.map((n) => Number(n)).filter((n) => Number.isFinite(n))
       : [];
     return {
+      contentType: normalizeContentType(r.contentType),
+      headlineBonusMode: normalizeHeadlineBonusMode(r.headlineBonusMode),
       targetCards,
       turnDurationSec,
       snippetDurationSec,
@@ -198,11 +217,16 @@
     } catch (_) {}
 
     if (parsed && typeof parsed === "object") {
+      const rules = normalizeRules(parsed.rules);
+      const contentType = normalizeContentType(parsed.contentType || rules.contentType);
+      rules.contentType = contentType;
       return {
         hasCompleted: !!parsed.hasCompleted,
         mode: normalizeMode(parsed.mode),
+        contentType,
         playlistId: parsed.playlistId ? String(parsed.playlistId) : null,
-        rules: normalizeRules(parsed.rules)
+        headlineDeckId: parsed.headlineDeckId ? String(parsed.headlineDeckId) : "hl_world",
+        rules
       };
     }
 
@@ -225,11 +249,14 @@
     } catch (_) {}
 
     const hasLegacy = !!(legacyDeckId || (legacySettings && typeof legacySettings.targetCards === "number"));
+    const legacyRules = normalizeRules(legacySettings);
     return {
       hasCompleted: hasLegacy,
       mode: normalizeMode(legacySettings && legacySettings.gameMode ? legacySettings.gameMode : legacyMode),
+      contentType: legacyRules.contentType,
       playlistId: legacyDeckId || null,
-      rules: normalizeRules(legacySettings)
+      headlineDeckId: "hl_world",
+      rules: legacyRules
     };
   }
 
@@ -238,11 +265,17 @@
   }
 
   function saveWizardConfig(config) {
+    const contentType = normalizeContentType(
+      (config && config.contentType) || (config && config.rules && config.rules.contentType)
+    );
+    const rules = normalizeRules(Object.assign({}, (config && config.rules) || {}, { contentType }));
     const clean = {
       hasCompleted: true,
       mode: normalizeMode(config && config.mode),
+      contentType,
       playlistId: config && config.playlistId ? String(config.playlistId) : null,
-      rules: normalizeRules(config && config.rules)
+      headlineDeckId: config && config.headlineDeckId ? String(config.headlineDeckId) : "hl_world",
+      rules
     };
     try {
       localStorage.setItem(WIZARD_CONFIG_KEY, JSON.stringify(clean));
@@ -252,7 +285,7 @@
         root.TuneLineModeSelection.savePreferredMode(clean.mode);
       }
       if (root.TuneLineImporter) {
-        if (clean.playlistId && typeof root.TuneLineImporter.saveActiveDeckId === "function") {
+        if (contentType === "MUSIC" && clean.playlistId && typeof root.TuneLineImporter.saveActiveDeckId === "function") {
           root.TuneLineImporter.saveActiveDeckId(clean.playlistId);
         }
         if (typeof root.TuneLineImporter.saveHostSettings === "function") {
@@ -261,6 +294,149 @@
       }
     } catch (_) {}
     return clean;
+  }
+
+  function renderContentTypeSwitch(opts = {}) {
+    const current = normalizeContentType(opts.contentType);
+    const readOnly = !!opts.readOnly;
+    const onChange = typeof opts.onChange === "function" ? opts.onChange : () => {};
+    const icons = pressIcons();
+    const musicSvg = icons ? icons.SVG_SWITCH_MUSIC : "";
+    const headlineSvg = icons ? icons.SVG_SWITCH_HEADLINES : "";
+
+    const makeOption = (id, label, svgMarkup) => {
+      const active = current === id;
+      const btn = el("button", {
+        type: "button",
+        role: "radio",
+        className: "tl-content-seg-btn" + (active ? " is-active" : ""),
+        "aria-checked": active ? "true" : "false",
+        "data-content-type": id,
+        disabled: readOnly,
+        onclick: () => {
+          if (readOnly || current === id) return;
+          onChange(id);
+        }
+      }, [
+        el("span", { className: "tl-content-seg-icon", "aria-hidden": "true", html: svgMarkup }),
+        el("span", { className: "tl-content-seg-label", text: label })
+      ]);
+      return btn;
+    };
+
+    return el("div", {
+      className: "tl-content-switch" + (readOnly ? " is-readonly" : ""),
+      role: "radiogroup",
+      "aria-label": "Inhaltstyp wählen"
+    }, [
+      makeOption("MUSIC", "Musik", musicSvg),
+      makeOption("HEADLINES", "Headlines", headlineSvg)
+    ]);
+  }
+
+  function renderContentTypeCards(opts = {}) {
+    let current = normalizeContentType(opts.contentType);
+    const readOnly = !!opts.readOnly;
+    const onChange = typeof opts.onChange === "function" ? opts.onChange : () => {};
+    const icons = pressIcons();
+
+    const items = [
+      {
+        id: "MUSIC",
+        modifier: "content-card--music",
+        title: "Lieder",
+        pill: "Audio",
+        bullets: [
+          "Hörproben abspielen und Songs zeitlich einordnen.",
+          "Optional Extra-Sterne für Titel & Interpret."
+        ],
+        svg: icons && icons.SVG_CONTENT_MUSIC ? icons.SVG_CONTENT_MUSIC : ""
+      },
+      {
+        id: "HEADLINES",
+        modifier: "content-card--headlines",
+        title: "Headlines",
+        pill: "Wikipedia",
+        bullets: [
+          "Historische Wikipedia-Schlagzeilen nach Jahr sortieren.",
+          "Kein Ton nötig – plus Monat- & Kategorie-Bonus."
+        ],
+        svg: icons && icons.SVG_CONTENT_HEADLINES ? icons.SVG_CONTENT_HEADLINES : ""
+      }
+    ];
+
+    const checkSvg = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M 3.2 8.4 L 6.6 11.8 L 12.8 4.4" /></svg>`;
+
+    const group = el("div", {
+      className: "tl-content-cards-grid" + (readOnly ? " is-readonly" : ""),
+      role: "radiogroup",
+      "aria-label": "Inhaltstyp wählen"
+    });
+
+    const cardEls = [];
+
+    function syncSelected(nextId, focusTarget) {
+      current = normalizeContentType(nextId);
+      cardEls.forEach(({ id, node }) => {
+        const active = id === current;
+        node.classList.toggle("is-selected", active);
+        node.setAttribute("aria-checked", active ? "true" : "false");
+        node.tabIndex = readOnly ? -1 : (active ? 0 : -1);
+        if (focusTarget && active) {
+          try { node.focus(); } catch (_) {}
+        }
+      });
+    }
+
+    items.forEach((item, idx) => {
+      const active = current === item.id;
+      const card = el("div", {
+        role: "radio",
+        tabIndex: readOnly ? -1 : (active ? 0 : -1),
+        className: `content-card ${item.modifier}${active ? " is-selected" : ""}${readOnly ? " is-readonly" : ""}`,
+        "aria-checked": active ? "true" : "false",
+        "data-content-type": item.id
+      }, [
+        el("div", { className: "content-card-stage", "aria-hidden": "true", html: item.svg }),
+        el("div", { className: "content-card-meta" }, [
+          el("div", { className: "content-card-head" }, [
+            el("div", { className: "content-card-title-row" }, [
+              el("h2", { className: "content-card-title", text: item.title }),
+              el("span", { className: "content-card-pill", text: item.pill })
+            ]),
+            el("span", { className: "content-check-circle", "aria-hidden": "true", html: checkSvg })
+          ]),
+          el("ul", { className: "content-card-bullets" }, item.bullets.map((line) => el("li", { text: line })))
+        ])
+      ]);
+
+      const activate = (focusCard = false) => {
+        if (readOnly) return;
+        const changed = current !== item.id;
+        syncSelected(item.id, focusCard);
+        if (changed) onChange(item.id);
+      };
+
+      card.addEventListener("click", () => activate(false));
+      card.addEventListener("keydown", (e) => {
+        if (readOnly) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activate(true);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          const next = items[(idx + 1) % items.length];
+          const changed = current !== next.id;
+          syncSelected(next.id, true);
+          if (changed) onChange(next.id);
+        }
+      });
+
+      cardEls.push({ id: item.id, node: card });
+      group.appendChild(card);
+    });
+
+    return group;
   }
 
   function makeSwitchRow(label, checked, onChange, subText = "", disabled = false) {
@@ -664,6 +840,127 @@
   }
 
   /**
+   * Reusable Step 2 (Headlines): Wikipedia Topic Decks + Live OnThisDay Refresh
+   */
+  function renderHeadlineDecksStep(container, opts = {}) {
+    if (!container) return;
+    container.innerHTML = "";
+
+    const icons = pressIcons();
+    const readOnly = !!opts.readOnly;
+    const snap = opts.snap || null;
+    const headlineDecks = Array.isArray(opts.headlineDecks) ? opts.headlineDecks : [];
+    const selectedDeckId = opts.selectedDeckId || (headlineDecks[0] ? headlineDecks[0].id : "hl_world");
+    const liveStatus = opts.liveStatus || { loading: false, message: "", offline: false, addedCount: 0 };
+    const onSelectDeck = typeof opts.onSelectDeck === "function" ? opts.onSelectDeck : () => {};
+    const onRefreshLive = typeof opts.onRefreshLive === "function" ? opts.onRefreshLive : null;
+
+    if (readOnly) {
+      const activeName = (snap && snap.activeDeckName) || "Alle Schlagzeilen";
+      const activeCount = (snap && snap.totalSongsInDeck) || 0;
+      const activeSub = (snap && snap.activeDeckSubtitle) || "";
+      const iconBox = el("span", {
+        className: "tl-setup-mini-icon is-topic",
+        "aria-hidden": "true",
+        html: icons ? icons.getTopicSvg(snap && snap.activeDeckCategory ? snap.activeDeckCategory : (snap && snap.activeDeckId)) : ""
+      });
+      container.appendChild(el("div", { className: "tl-section-card" }, [
+        el("h3", { className: "tl-section-title", text: "Aktives Themen-Deck" }),
+        el("div", { className: "tl-deck-item selected is-readonly" }, [
+          iconBox,
+          el("div", { className: "tl-deck-meta" }, [
+            el("div", { className: "tl-deck-name", text: activeName }),
+            el("div", { className: "tl-deck-sub", text: `${activeCount} Schlagzeilen${activeSub ? " · " + activeSub : ""}` })
+          ]),
+          el("span", { className: "tl-deck-active-tag", text: "Aktiv" })
+        ]),
+        el("p", {
+          className: "tl-muted-note",
+          text: "Nur der Host kann Themen-Decks wechseln oder Live-Ereignisse nachladen."
+        })
+      ]));
+      return;
+    }
+
+    if (headlineDecks.length === 0) {
+      container.appendChild(el("div", { className: "tl-section-card tl-center-note" }, [
+        el("p", { className: "tl-muted-note", text: "Wikipedia-Schlagzeilen werden geladen…" })
+      ]));
+      return;
+    }
+
+    const deckList = el("div", { className: "tl-deck-list tl-deck-grid-responsive", role: "radiogroup", "aria-label": "Themen-Deck wählen" });
+    headlineDecks.forEach((deck) => {
+      const selected = selectedDeckId === deck.id;
+      const topicSvg = icons ? icons.getTopicSvg(deck.category || deck.id) : "";
+      deckList.appendChild(el("div", {
+        className: "tl-deck-item tl-topic-item" + (selected ? " selected" : ""),
+        role: "radio",
+        "aria-checked": selected ? "true" : "false",
+        tabindex: "0",
+        "data-headline-deck-id": deck.id,
+        onclick: () => onSelectDeck(deck),
+        onkeydown: (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            onSelectDeck(deck);
+          }
+        }
+      }, [
+        el("span", { className: "tl-topic-icon-box", "aria-hidden": "true", html: topicSvg }),
+        el("div", { className: "tl-deck-meta" }, [
+          el("div", { className: "tl-deck-name", text: deck.name }),
+          el("div", { className: "tl-deck-sub", text: `${(deck.songs || []).length} Schlagzeilen${deck.subtitle ? " · " + deck.subtitle : ""}` })
+        ]),
+        el("div", { className: "tl-deck-actions" }, [
+          selected ? el("span", { className: "tl-deck-active-tag", text: "Aktiv" }) : null
+        ])
+      ]));
+    });
+
+    container.appendChild(el("h3", { className: "tl-section-title", text: `Themen & Decks (${headlineDecks.length})` }));
+    container.appendChild(deckList);
+
+    if (onRefreshLive) {
+      const refreshIconHtml = icons ? icons.renderWikiRefreshSvg(!!liveStatus.loading, "svg-wiki-refresh") : "";
+      const wikiIconHtml = icons ? icons.SVG_WIKI_SOURCE : "";
+      const offlineHtml = icons ? icons.SVG_OFFLINE_CLOUD : "";
+
+      const statusRow = liveStatus.message
+        ? el("div", { className: "tl-wiki-status-row" + (liveStatus.offline ? " is-offline" : " is-ok") }, [
+            el("span", {
+              className: "tl-wiki-status-icon",
+              "aria-hidden": "true",
+              html: liveStatus.offline ? offlineHtml : wikiIconHtml
+            }),
+            el("span", { text: liveStatus.message })
+          ])
+        : null;
+
+      container.appendChild(el("div", { className: "tl-section-card tl-wiki-refresh-card" }, [
+        el("div", { className: "tl-wiki-refresh-head" }, [
+          el("span", { className: "tl-wiki-head-icon", "aria-hidden": "true", html: wikiIconHtml }),
+          el("div", { className: "tl-wiki-head-copy" }, [
+            el("strong", { text: "Wikipedia Live-Anreicherung" }),
+            el("span", { text: "Gebündelte Ereignisse sind offline spielbar. Online lädst du weitere echte Tagesereignisse nach." })
+          ])
+        ]),
+        el("button", {
+          id: "btnWikiRefreshLive",
+          type: "button",
+          className: "tl-btn tl-btn-outline tl-wiki-refresh-btn",
+          disabled: !!liveStatus.loading,
+          onclick: () => { if (!liveStatus.loading) onRefreshLive(); }
+        }, [
+          el("span", { className: "tl-wiki-btn-icon", "aria-hidden": "true", html: refreshIconHtml }),
+          el("span", { text: liveStatus.loading ? "Lade Wikipedia-Ereignisse…" : "Live-Ereignisse nachladen" })
+        ]),
+        statusRow
+      ]));
+    }
+  }
+
+  /**
    * Reusable Step 3: RulesSelectionStep
    * Used in Host Wizard Step 3, Lobby Rules Edit Sheet, and Room Menu -> Spielregeln tab.
    */
@@ -672,11 +969,14 @@
     container.innerHTML = "";
 
     const rules = normalizeRules(opts.rules);
+    const isHeadline = normalizeContentType(opts.contentType || rules.contentType) === "HEADLINES";
     const readOnly = !!opts.readOnly;
     const totalSongs = Number.isFinite(Number(opts.totalSongs)) ? Number(opts.totalSongs) : 0;
     const accordionState = opts.accordionState || { decades: false, advanced: false };
     const onChange = typeof opts.onChange === "function" ? opts.onChange : () => {};
     const onRerender = typeof opts.onRerender === "function" ? opts.onRerender : () => {};
+    const icons = pressIcons();
+    const unitLabel = isHeadline ? "Schlagzeilen" : "Songs";
 
     // Read-only view for non-host players
     if (readOnly) {
@@ -685,19 +985,29 @@
         el("span", { className: "tl-readonly-label", text: label }),
         el("strong", { className: "tl-readonly-value", text: value })
       ]);
-      container.appendChild(el("div", { className: "tl-section-card" }, [
+      const rows = [
         el("h3", { className: "tl-section-title", text: "Aktive Spielregeln" }),
         makeInfoRow("Zielkarten", `${rules.targetCards} Karten`),
-        makeInfoRow("Zug-Timer", rules.turnDurationSec > 0 ? `${rules.turnDurationSec} Sekunden` : "Aus"),
-        makeInfoRow("Hörproben-Länge", `${rules.snippetDurationSec} Sekunden`),
-        makeInfoRow("Jahrzehnte-Filter", decades === "Alle" ? "Alle Jahrzehnte" : decades),
-        makeInfoRow("Extrapunkte & Moduswechsel bestätigen", rules.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"),
-        makeInfoRow("Hörprobe automatisch starten", rules.autoPlayOnTurnStart ? "Aktiv" : "Aus"),
-        el("p", {
-          className: "tl-muted-note",
-          text: "Nur der Host kann diese Spielregeln ändern."
-        })
-      ]));
+        makeInfoRow("Zug-Timer", rules.turnDurationSec > 0 ? `${rules.turnDurationSec} Sekunden` : "Aus")
+      ];
+      if (isHeadline) {
+        rows.push(makeInfoRow(
+          "Bonus-Wertung",
+          rules.headlineBonusMode === "YEAR_ONLY" ? "Nur Jahr" : "Jahr + Monat & Kategorie"
+        ));
+      } else {
+        rows.push(makeInfoRow("Hörproben-Länge", `${rules.snippetDurationSec} Sekunden`));
+      }
+      rows.push(makeInfoRow("Jahrzehnte-Filter", decades === "Alle" ? "Alle Jahrzehnte" : decades));
+      rows.push(makeInfoRow("Extrapunkte & Moduswechsel bestätigen", rules.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"));
+      if (!isHeadline) {
+        rows.push(makeInfoRow("Hörprobe automatisch starten", rules.autoPlayOnTurnStart ? "Aktiv" : "Aus"));
+      }
+      rows.push(el("p", {
+        className: "tl-muted-note",
+        text: "Nur der Host kann diese Spielregeln ändern."
+      }));
+      container.appendChild(el("div", { className: "tl-section-card" }, rows));
       return;
     }
 
@@ -757,6 +1067,47 @@
       timerOptions.splice(timerOptions.length - 1, 0, { value: rules.turnDurationSec, label: `${rules.turnDurationSec} s` });
     }
 
+    const thirdCard = isHeadline
+      ? el("div", { className: "tl-section-card tl-rules-group-card tl-bonus-mode-card" }, [
+          makeCategoryTitle(icons ? icons.SVG_BONUS_YEAR_ONLY : SVG_CAT_CARDS, "Bonus-Wertung"),
+          el("div", { className: "tl-bonus-mode-grid", role: "radiogroup", "aria-label": "Bonus-Wertung" }, [
+            {
+              value: "YEAR_AND_BONUS",
+              label: "Jahr + Monat & Kategorie",
+              sub: "Bis zu +3 Extrapunkte",
+              iconHtml: icons ? icons.SVG_BONUS_MONTH : ""
+            },
+            {
+              value: "YEAR_ONLY",
+              label: "Nur Jahr",
+              sub: "Schnell ohne Extrapunkte",
+              iconHtml: icons ? icons.SVG_BONUS_YEAR_ONLY : ""
+            }
+          ].map((opt) => {
+            const isSel = rules.headlineBonusMode === opt.value;
+            return el("button", {
+              type: "button",
+              role: "radio",
+              className: "tl-bonus-mode-btn" + (isSel ? " active" : ""),
+              "aria-checked": isSel ? "true" : "false",
+              onclick: () => onChange({ headlineBonusMode: opt.value })
+            }, [
+              el("span", { className: "tl-bonus-mode-icon", "aria-hidden": "true", html: opt.iconHtml }),
+              el("span", { className: "tl-bonus-mode-copy" }, [
+                el("strong", { text: opt.label }),
+                el("span", { text: opt.sub })
+              ])
+            ]);
+          }))
+        ])
+      : makeChoiceCard(
+          SVG_CAT_SNIPPET,
+          "Hörproben-Länge",
+          SNIPPET_OPTIONS.map((v) => ({ value: v, label: `${v} s` })),
+          rules.snippetDurationSec,
+          (v) => onChange({ snippetDurationSec: v })
+        );
+
     const fineTuneGrid = el("div", { className: "tl-rules-grid-responsive" }, [
       makeChoiceCard(
         SVG_CAT_CARDS,
@@ -772,13 +1123,7 @@
         rules.turnDurationSec,
         (v) => onChange({ turnDurationSec: v })
       ),
-      makeChoiceCard(
-        SVG_CAT_SNIPPET,
-        "Hörproben-Länge",
-        SNIPPET_OPTIONS.map((v) => ({ value: v, label: `${v} s` })),
-        rules.snippetDurationSec,
-        (v) => onChange({ snippetDurationSec: v })
-      )
+      thirdCard
     ]);
     container.appendChild(fineTuneGrid);
 
@@ -809,7 +1154,7 @@
     const decadesOpen = !!accordionState.decades;
     const decadeIcon = el("span", { className: "tl-cat-icon", "aria-hidden": "true" });
     decadeIcon.innerHTML = SVG_CAT_DECADES;
-    const songsPart = totalSongs > 0 ? ` (${totalSongs} Songs)` : "";
+    const songsPart = totalSongs > 0 ? ` (${totalSongs} ${unitLabel})` : "";
 
     const decadesAccChildren = [
       el("button", {
@@ -881,19 +1226,22 @@
     ];
 
     if (advancedOpen) {
+      const switchItems = [
+        makeSwitchRow(
+          "Extrapunkte & Moduswechsel bestätigen",
+          rules.allowActivePlayerBonusCheck,
+          (val) => onChange({ allowActivePlayerBonusCheck: val })
+        )
+      ];
+      if (!isHeadline) {
+        switchItems.push(makeSwitchRow(
+          "Hörprobe automatisch starten",
+          rules.autoPlayOnTurnStart,
+          (val) => onChange({ autoPlayOnTurnStart: val })
+        ));
+      }
       advChildren.push(
-        el("div", { className: "tl-accordion-body tl-switch-stack" }, [
-          makeSwitchRow(
-            "Extrapunkte & Moduswechsel bestätigen",
-            rules.allowActivePlayerBonusCheck,
-            (val) => onChange({ allowActivePlayerBonusCheck: val })
-          ),
-          makeSwitchRow(
-            "Hörprobe automatisch starten",
-            rules.autoPlayOnTurnStart,
-            (val) => onChange({ autoPlayOnTurnStart: val })
-          )
-        ])
+        el("div", { className: "tl-accordion-body tl-switch-stack" }, switchItems)
       );
     }
     container.appendChild(el("div", { className: "tl-accordion-card", "data-accordion": "advanced" }, advChildren));
@@ -902,41 +1250,70 @@
   // =========================================================================
   // Unified Setup Overlay Controller (`context: "wizard" | "edit"`)
   // =========================================================================
-  const STEP_META = {
-    mode: {
-      index: 1,
+  function getStepMeta(stepKey, contentType) {
+    const isHeadline = normalizeContentType(contentType) === "HEADLINES";
+    const icons = pressIcons();
+    if (stepKey === "content") {
+      return {
+        index: 1,
+        title: "Inhalt wählen",
+        subtitle: "Womit wollt ihr heute spielen?",
+        iconSvg: null,
+        iconClass: ""
+      };
+    }
+    if (stepKey === "playlist") {
+      return isHeadline
+        ? {
+            index: 3,
+            title: "Themen & Decks",
+            subtitle: "Aus welchem Bereich stammen die Schlagzeilen?",
+            iconSvg: icons ? icons.SVG_TOPICS_48 : SVG_PLAYLIST_48,
+            iconClass: "is-topics"
+          }
+        : {
+            index: 3,
+            title: "Playlist wählen",
+            subtitle: "Welche Songs sollen laufen?",
+            iconSvg: SVG_PLAYLIST_48,
+            iconClass: "is-playlist"
+          };
+    }
+    if (stepKey === "rules") {
+      return {
+        index: 4,
+        title: "Regeln festlegen",
+        subtitle: isHeadline
+          ? "Wähle Tempo, Jahrzehnte & Bonus-Wertung."
+          : "Wähle ein Tempo oder passe Details an.",
+        iconSvg: SVG_RULES_48,
+        iconClass: "is-rules"
+      };
+    }
+    return {
+      index: 2,
       title: "Spielmodus wählen",
-      subtitle: "Wie wollt ihr heute spielen?",
+      subtitle: isHeadline
+        ? "Wikipedia-Headlines reihum oder gleichzeitig?"
+        : "Wie wollt ihr heute spielen?",
       iconSvg: null,
       iconClass: ""
-    },
-    playlist: {
-      index: 2,
-      title: "Playlist wählen",
-      subtitle: "Welche Songs sollen laufen?",
-      iconSvg: SVG_PLAYLIST_48,
-      iconClass: "is-playlist"
-    },
-    rules: {
-      index: 3,
-      title: "Regeln festlegen",
-      subtitle: "Wähle ein Tempo oder passe Details an.",
-      iconSvg: SVG_RULES_48,
-      iconClass: "is-rules"
-    }
-  };
-  const WIZARD_STEPS = ["mode", "playlist", "rules"];
+    };
+  }
+  const WIZARD_STEPS = ["content", "mode", "playlist", "rules"];
 
   let overlayState = {
     open: false,
     context: "wizard", // "wizard" | "edit"
-    step: "mode",      // "mode" | "playlist" | "rules"
+    step: "content",   // "content" | "mode" | "playlist" | "rules"
     readOnly: false,
     readOnlyHint: "",
     allowSkip: false,
     draft: {
       mode: "CLASSIC",
+      contentType: "MUSIC",
       playlistId: null,
+      headlineDeckId: "hl_world",
       rules: Object.assign({}, DEFAULT_RULES)
     },
     activeRoomMode: "CLASSIC",
@@ -1013,7 +1390,9 @@
 
     const isWizard = overlayState.context === "wizard";
     const stepKey = overlayState.step;
-    const meta = STEP_META[stepKey] || STEP_META.mode;
+    const contentType = normalizeContentType(overlayState.draft.contentType);
+    const isHeadline = contentType === "HEADLINES";
+    const meta = getStepMeta(stepKey, contentType);
     const stepNum = meta.index;
     const provider = overlayState.dataProvider || {};
 
@@ -1030,7 +1409,6 @@
     const headerTop = el("div", { className: "tl-wizard-header-top" });
 
     if (isWizard) {
-      const backLabel = stepNum === 1 ? "Zurück" : "Zurück";
       const backBtn = el("button", {
         id: "tlWizardBackBtn",
         type: "button",
@@ -1039,7 +1417,7 @@
         onclick: handleBackOrClose
       }, [
         el("span", { "aria-hidden": "true", text: "‹" }),
-        ` ${backLabel}`
+        " Zurück"
       ]);
       headerTop.appendChild(backBtn);
 
@@ -1055,10 +1433,9 @@
           }
         }));
       } else {
-        headerTop.appendChild(el("span", { className: "tl-wizard-step-tag", text: `Schritt ${stepNum} von 3` }));
+        headerTop.appendChild(el("span", { className: "tl-wizard-step-tag", text: `Schritt ${stepNum} von ${WIZARD_STEPS.length}` }));
       }
     } else {
-      // Edit mode header: Title + Icon left, × right
       const titleGroup = el("div", { className: "tl-wizard-title-row" });
       if (meta.iconSvg) {
         const iconBox = el("span", { className: `tl-wizard-head-icon ${meta.iconClass}`, "aria-hidden": "true" });
@@ -1083,15 +1460,15 @@
 
     header.appendChild(headerTop);
 
-    // Wizard progress bar + title block
     if (isWizard) {
       const progressRow = el("div", { className: "tl-wizard-progress-row" }, [
-        el("div", { className: "tl-wizard-segments", "aria-hidden": "true" }, [1, 2, 3].map((n) =>
-          el("span", {
+        el("div", { className: "tl-wizard-segments", "aria-hidden": "true" }, WIZARD_STEPS.map((_, idx) => {
+          const n = idx + 1;
+          return el("span", {
             className: "tl-wizard-seg" + (n <= stepNum ? " is-filled" : "") + (n === stepNum ? " is-current" : "")
-          })
-        )),
-        el("span", { className: "tl-wizard-step-counter", text: `Schritt ${stepNum} von 3` })
+          });
+        })),
+        el("span", { className: "tl-wizard-step-counter", text: `Schritt ${stepNum} von ${WIZARD_STEPS.length}` })
       ]);
       header.appendChild(progressRow);
 
@@ -1112,13 +1489,28 @@
 
     // --- Body ---
     const body = el("div", {
-      className: "tl-mode-body tl-wizard-body" + (stepKey === "mode" ? " is-mode-step" : ""),
+      className: "tl-mode-body tl-wizard-body"
+        + (stepKey === "content" ? " is-content-step" : "")
+        + (stepKey === "mode" ? " is-mode-step" : ""),
       "data-step": stepKey
     });
 
-    if (stepKey === "mode") {
+    if (stepKey === "content") {
+      body.appendChild(el("div", { className: "tl-content-cards-wrap" }, [
+        renderContentTypeCards({
+          contentType,
+          readOnly: overlayState.readOnly,
+          onChange: (nextType) => {
+            overlayState.draft.contentType = nextType;
+            overlayState.draft.rules.contentType = nextType;
+          }
+        })
+      ]));
+    } else if (stepKey === "mode") {
+      const cardsMount = el("div", { className: "tl-mode-cards-mount" });
+      body.appendChild(cardsMount);
       if (root.TuneLineModeSelection && typeof root.TuneLineModeSelection.renderModeCardsInto === "function") {
-        root.TuneLineModeSelection.renderModeCardsInto(body, {
+        root.TuneLineModeSelection.renderModeCardsInto(cardsMount, {
           selectedMode: overlayState.draft.mode,
           activeRoomMode: overlayState.activeRoomMode,
           readOnly: overlayState.readOnly,
@@ -1129,69 +1521,100 @@
         });
       }
     } else if (stepKey === "playlist") {
-      const builtInDecks = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
-      const customDecks = typeof provider.getCustomDecks === "function" ? provider.getCustomDecks() : [];
-      const allDecks = builtInDecks.concat(customDecks);
-      if (!overlayState.draft.playlistId && allDecks[0]) {
-        overlayState.draft.playlistId = allDecks[0].id;
+      if (isHeadline) {
+        const headlineDecks = typeof provider.getHeadlineDecks === "function" ? provider.getHeadlineDecks() : [];
+        if (!overlayState.draft.headlineDeckId && headlineDecks[0]) {
+          overlayState.draft.headlineDeckId = headlineDecks[0].id;
+        }
+        renderHeadlineDecksStep(body, {
+          readOnly: overlayState.readOnly,
+          snap: typeof provider.getSnap === "function" ? provider.getSnap() : null,
+          headlineDecks,
+          selectedDeckId: overlayState.draft.headlineDeckId,
+          liveStatus: typeof provider.getHeadlineLiveStatus === "function" ? provider.getHeadlineLiveStatus() : null,
+          onSelectDeck: (deck) => {
+            overlayState.draft.headlineDeckId = deck.id;
+            renderOverlay();
+          },
+          onRefreshLive: typeof provider.refreshLiveHeadlines === "function"
+            ? async () => {
+                await provider.refreshLiveHeadlines(() => renderOverlay());
+                renderOverlay();
+              }
+            : null
+        });
+      } else {
+        const builtInDecks = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
+        const customDecks = typeof provider.getCustomDecks === "function" ? provider.getCustomDecks() : [];
+        const allDecks = builtInDecks.concat(customDecks);
+        if (!overlayState.draft.playlistId && allDecks[0]) {
+          overlayState.draft.playlistId = allDecks[0].id;
+        }
+        renderPlaylistStep(body, {
+          readOnly: overlayState.readOnly,
+          snap: typeof provider.getSnap === "function" ? provider.getSnap() : null,
+          builtInDecks,
+          customDecks,
+          selectedDeckId: overlayState.draft.playlistId,
+          importUiState: overlayState.importUiState,
+          importProgress: typeof provider.getImportProgress === "function" ? provider.getImportProgress() : null,
+          onSelectDeck: (deck) => {
+            overlayState.draft.playlistId = deck.id;
+            renderOverlay();
+          },
+          onRerender: () => renderOverlay(),
+          onRunImport: typeof provider.runImport === "function"
+            ? async (kind, payload) => {
+                const imported = await provider.runImport(kind, payload, () => renderOverlay());
+                if (imported && imported.id) {
+                  overlayState.draft.playlistId = imported.id;
+                  overlayState.importUiState.open = false;
+                }
+                renderOverlay();
+              }
+            : null,
+          onDeleteCustomDeck: typeof provider.deleteCustomDeck === "function"
+            ? (deckId) => {
+                provider.deleteCustomDeck(deckId);
+                if (overlayState.draft.playlistId === deckId) {
+                  const nextBuiltIn = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
+                  overlayState.draft.playlistId = nextBuiltIn[0] ? nextBuiltIn[0].id : null;
+                }
+                renderOverlay();
+              }
+            : null,
+          onUpdateSongYear: typeof provider.updateSongYear === "function"
+            ? (deckId, songId, year) => {
+                provider.updateSongYear(deckId, songId, year);
+              }
+            : null,
+          notify: typeof provider.notify === "function" ? provider.notify : () => {}
+        });
       }
-      renderPlaylistStep(body, {
-        readOnly: overlayState.readOnly,
-        snap: typeof provider.getSnap === "function" ? provider.getSnap() : null,
-        builtInDecks,
-        customDecks,
-        selectedDeckId: overlayState.draft.playlistId,
-        importUiState: overlayState.importUiState,
-        importProgress: typeof provider.getImportProgress === "function" ? provider.getImportProgress() : null,
-        onSelectDeck: (deck) => {
-          overlayState.draft.playlistId = deck.id;
-          renderOverlay();
-        },
-        onRerender: () => renderOverlay(),
-        onRunImport: typeof provider.runImport === "function"
-          ? async (kind, payload) => {
-              const imported = await provider.runImport(kind, payload, () => renderOverlay());
-              if (imported && imported.id) {
-                overlayState.draft.playlistId = imported.id;
-                overlayState.importUiState.open = false;
-              }
-              renderOverlay();
-            }
-          : null,
-        onDeleteCustomDeck: typeof provider.deleteCustomDeck === "function"
-          ? (deckId) => {
-              provider.deleteCustomDeck(deckId);
-              if (overlayState.draft.playlistId === deckId) {
-                const nextBuiltIn = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
-                overlayState.draft.playlistId = nextBuiltIn[0] ? nextBuiltIn[0].id : null;
-              }
-              renderOverlay();
-            }
-          : null,
-        onUpdateSongYear: typeof provider.updateSongYear === "function"
-          ? (deckId, songId, year) => {
-              provider.updateSongYear(deckId, songId, year);
-            }
-          : null,
-        notify: typeof provider.notify === "function" ? provider.notify : () => {}
-      });
     } else if (stepKey === "rules") {
-      const builtInDecks = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
-      const customDecks = typeof provider.getCustomDecks === "function" ? provider.getCustomDecks() : [];
-      const allDecks = builtInDecks.concat(customDecks);
-      const activeDeck = allDecks.find((d) => d.id === overlayState.draft.playlistId) || allDecks[0] || null;
       const snap = typeof provider.getSnap === "function" ? provider.getSnap() : null;
+      let activeDeck = null;
+      if (isHeadline) {
+        const headlineDecks = typeof provider.getHeadlineDecks === "function" ? provider.getHeadlineDecks() : [];
+        activeDeck = headlineDecks.find((d) => d.id === overlayState.draft.headlineDeckId) || headlineDecks[0] || null;
+      } else {
+        const builtInDecks = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
+        const customDecks = typeof provider.getCustomDecks === "function" ? provider.getCustomDecks() : [];
+        const allDecks = builtInDecks.concat(customDecks);
+        activeDeck = allDecks.find((d) => d.id === overlayState.draft.playlistId) || allDecks[0] || null;
+      }
       const totalSongs = activeDeck
         ? countFilteredSongsForDeck(activeDeck, overlayState.draft.rules.selectedDecades)
         : (snap && snap.totalSongsInDeck ? snap.totalSongsInDeck : 0);
 
       renderRulesStep(body, {
+        contentType,
         rules: overlayState.draft.rules,
         readOnly: overlayState.readOnly,
         totalSongs,
         accordionState: overlayState.accordionState,
         onChange: (patch) => {
-          overlayState.draft.rules = normalizeRules(Object.assign({}, overlayState.draft.rules, patch));
+          overlayState.draft.rules = normalizeRules(Object.assign({}, overlayState.draft.rules, patch, { contentType }));
           renderOverlay();
         },
         onRerender: () => renderOverlay()
@@ -1230,14 +1653,12 @@
             renderOverlay();
             return;
           }
-          // Step 3 -> "Lobby öffnen" (keeps wizard open underneath loading overlay if room init still running)
           const cb = overlayState.onFinish;
           if (typeof cb === "function") {
             await cb(cloneDraft());
           }
           return;
         }
-        // Edit mode -> "Übernehmen"
         const cb = overlayState.onFinish;
         const snapshot = cloneDraft();
         closeOverlay(false);
@@ -1258,27 +1679,34 @@
   }
 
   function cloneDraft() {
+    const contentType = normalizeContentType(overlayState.draft.contentType);
+    const rules = normalizeRules(Object.assign({}, overlayState.draft.rules, { contentType }));
     return {
       mode: normalizeMode(overlayState.draft.mode),
+      contentType,
       playlistId: overlayState.draft.playlistId,
-      rules: normalizeRules(overlayState.draft.rules)
+      headlineDeckId: overlayState.draft.headlineDeckId || "hl_world",
+      rules
     };
   }
 
   function openWizard(options = {}) {
     closeOverlay(false);
     const saved = loadSavedWizardConfig();
+    const contentType = normalizeContentType(options.initialContentType || saved.contentType);
     overlayState = {
       open: true,
       context: "wizard",
-      step: "mode",
+      step: "content",
       readOnly: false,
       readOnlyHint: "",
       allowSkip: !!options.allowSkip,
       draft: {
         mode: normalizeMode(options.initialMode || saved.mode),
+        contentType,
         playlistId: options.initialPlaylistId || saved.playlistId || null,
-        rules: normalizeRules(options.initialRules || saved.rules)
+        headlineDeckId: options.initialHeadlineDeckId || saved.headlineDeckId || "hl_world",
+        rules: normalizeRules(Object.assign({}, options.initialRules || saved.rules, { contentType }))
       },
       activeRoomMode: normalizeMode(options.initialMode || saved.mode),
       accordionState: { decades: false, advanced: false },
@@ -1295,6 +1723,9 @@
   function openEditSheet(stepKey, options = {}) {
     closeOverlay(false);
     const validStep = WIZARD_STEPS.includes(stepKey) ? stepKey : "mode";
+    const contentType = normalizeContentType(
+      options.initialContentType || (options.initialRules && options.initialRules.contentType)
+    );
     overlayState = {
       open: true,
       context: "edit",
@@ -1304,8 +1735,10 @@
       allowSkip: false,
       draft: {
         mode: normalizeMode(options.initialMode),
+        contentType,
         playlistId: options.initialPlaylistId || null,
-        rules: normalizeRules(options.initialRules)
+        headlineDeckId: options.initialHeadlineDeckId || "hl_world",
+        rules: normalizeRules(Object.assign({}, options.initialRules, { contentType }))
       },
       activeRoomMode: normalizeMode(options.initialMode),
       accordionState: { decades: false, advanced: false },
@@ -1352,6 +1785,8 @@
     SVG_CAT_TIMER,
     SVG_CAT_SNIPPET,
     SVG_CAT_DECADES,
+    normalizeContentType,
+    normalizeHeadlineBonusMode,
     normalizeRules,
     getMatchingRulePresetId,
     loadSavedWizardConfig,
@@ -1360,7 +1795,10 @@
     makeSwitchRow,
     makeCategoryTitle,
     formatDecadeSummary,
+    renderContentTypeSwitch,
+    renderContentTypeCards,
     renderPlaylistStep,
+    renderHeadlineDecksStep,
     renderRulesStep,
     openWizard,
     openEditSheet,

@@ -255,6 +255,13 @@
           </button>
         </div>
 
+        <!-- Headline Mode Source Pill (In-Game only, replaces audio controls in HEADLINES mode) -->
+        <div id="headlineSourcePill" class="topbar-headline-pill hidden" aria-label="Wikipedia-Schlagzeilen-Modus">
+          <span id="headlineSourceWikiIcon" class="tl-icon-slot" aria-hidden="true"></span>
+          <span id="headlineSourceTopicIcon" class="tl-icon-slot" aria-hidden="true"></span>
+          <span id="headlineSourceLabel" class="headline-source-label">Headlines</span>
+        </div>
+
         <!-- Compact Active-Turn Chip (In-Game) -->
         <div id="headerTurnChip" class="header-turn-chip hidden" aria-live="polite">
           <span id="turnAvatar" class="avatar-chip-sm">🎧</span>
@@ -378,6 +385,9 @@
             </div>
           </section>
 
+          <!-- 1b. Orthogonal Content-Type Switch (Musik vs. Headlines) -->
+          <div id="lobbyContentSwitch" class="lobby-content-switch-mount"></div>
+
           <!-- 2. Tappable 3-Chip Setup Summary Bar (opens reusable Setup Steps in edit mode) -->
           <div id="lobbySetupChips" class="lobby-setup-chips" role="group" aria-label="Spiel-Einstellungen">
             <button id="lobbyChipMode" class="lobby-setup-chip is-mode mode-is-classic" type="button" aria-label="Spielmodus ändern">
@@ -387,7 +397,7 @@
             </button>
 
             <button id="lobbyChipPlaylist" class="lobby-setup-chip is-playlist" type="button" aria-label="Playlist ändern">
-              <span class="lobby-chip-icon is-playlist" aria-hidden="true">
+              <span id="lobbyPlaylistChipIcon" class="lobby-chip-icon is-playlist" aria-hidden="true">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="22" height="22">
                   <circle cx="32" cy="24" r="12" fill="#201547" />
                   <path d="M 32 15.5 A 8.5 8.5 0 0 1 40.5 24" fill="none" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
@@ -456,55 +466,15 @@
           <div class="deck-stack-wrapper">
             <div class="deck-shadow-card" aria-hidden="true"></div>
             <div id="draggableMysteryCard" class="playing-card card-back-face mystery-card draggable-card" role="button" tabindex="0" aria-label="Verdeckte Musikkarte ziehen und ablegen">
-              <div class="card-back-inner mystery-card-inner">
-                <svg class="tl-mystery-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
-                  <defs>
-                    <linearGradient id="tl-mf-grad-deck" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-                      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
-                      <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
-                      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-                    </linearGradient>
-                    <mask id="tl-mf-mask-deck" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
-                      <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-deck)" />
-                    </mask>
-                  </defs>
-                  <g mask="url(#tl-mf-mask-deck)" fill="none" stroke-linecap="round">
-                    <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
-                    <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
-                    <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
-                  </g>
-                  <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
-                  <g fill="none" stroke-linecap="round">
-                    <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
-                    <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
-                  </g>
-                  <g>
-                    <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
-                    <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-                    <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
-                    <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-                  </g>
-                  <g>
-                    <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
-                    <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
-                      <path d="M 106 110 A 34 34 0 0 1 140 76" />
-                      <path d="M 101 110 A 39 39 0 0 1 140 71" />
-                      <path d="M 96 110 A 44 44 0 0 1 140 66" />
-                      <path d="M 174 110 A 34 34 0 0 1 140 144" />
-                      <path d="M 179 110 A 39 39 0 0 1 140 149" />
-                      <path d="M 184 110 A 44 44 0 0 1 140 154" />
-                    </g>
-                  </g>
-                  <g>
-                    <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
-                    <g class="q-mark">
-                      <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
-                      <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
-                    </g>
-                  </g>
-                </svg>
-                <div class="card-back-caption mystery-card-caption">Ziehen &amp; einordnen</div>
+              <div id="musicMysteryCardBody" class="card-back-inner card-back-full">
+                <div id="deckCardBackSlot" class="card-back-svg-mount"></div>
+                <div class="card-back-overlay-caption">Ziehen &amp; einordnen</div>
+              </div>
+              <div id="headlineMysteryCardBody" class="headline-mystery-body hidden" aria-hidden="true">
+                <div id="headlinePressHeaderSlot" class="headline-press-header-slot"></div>
+                <div class="headline-mystery-rule" aria-hidden="true"></div>
+                <div id="headlineMysteryText" class="headline-card-text"></div>
+                <div class="headline-card-caption">Welches Jahr? Ziehen &amp; einordnen</div>
               </div>
             </div>
           </div>
@@ -532,6 +502,12 @@
               <button id="btnViewMine" class="spec-tab" type="button" role="tab" aria-selected="false">Deine</button>
             </div>
             <span id="placementModeBadge" class="badge badge-drag-target hidden">Karte hier ablegen</span>
+          </div>
+
+          <!-- Read-only Active Headline Banner (for Classic spectators & locked-in Battle players) -->
+          <div id="headlineSpectatorBanner" class="headline-spectator-banner hidden" aria-live="polite">
+            <div id="headlineSpectatorHeaderSlot" class="headline-spectator-header"></div>
+            <div id="headlineSpectatorText" class="headline-spectator-text"></div>
           </div>
 
           <!-- Battle Mode Waiting Banner (shown after player locks in their card) -->
@@ -570,56 +546,9 @@
           <div id="flipCardScene" class="flip-card-scene">
             <div id="flipCardInner" class="flip-card-inner">
               <!-- Face 1: Face-Down Card Back -->
-              <div class="flip-face flip-face-back playing-card card-back-face mystery-card">
-                <div class="card-back-inner mystery-card-inner">
-                  <svg class="tl-mystery-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
-                    <defs>
-                      <linearGradient id="tl-mf-grad-rev" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-                        <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
-                        <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
-                        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-                      </linearGradient>
-                      <mask id="tl-mf-mask-rev" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
-                        <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-rev)" />
-                      </mask>
-                    </defs>
-                    <g mask="url(#tl-mf-mask-rev)" fill="none" stroke-linecap="round">
-                      <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
-                      <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
-                      <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
-                    </g>
-                    <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
-                    <g fill="none" stroke-linecap="round">
-                      <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
-                      <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
-                    </g>
-                    <g>
-                      <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
-                      <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-                      <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
-                      <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-                    </g>
-                    <g>
-                      <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
-                      <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
-                        <path d="M 106 110 A 34 34 0 0 1 140 76" />
-                        <path d="M 101 110 A 39 39 0 0 1 140 71" />
-                        <path d="M 96 110 A 44 44 0 0 1 140 66" />
-                        <path d="M 174 110 A 34 34 0 0 1 140 144" />
-                        <path d="M 179 110 A 39 39 0 0 1 140 149" />
-                        <path d="M 184 110 A 44 44 0 0 1 140 154" />
-                      </g>
-                    </g>
-                    <g>
-                      <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
-                      <g class="q-mark">
-                        <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
-                        <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
-                      </g>
-                    </g>
-                  </svg>
-                  <div class="card-back-caption mystery-card-caption">TuneLine</div>
+              <div id="revealCardBackFace" class="flip-face flip-face-back playing-card card-back-face mystery-card has-animated-back">
+                <div class="card-back-inner card-back-full">
+                  <div id="revealCardBackSlot" class="card-back-svg-mount"></div>
                 </div>
               </div>
               <!-- Face 2: Colorful Revealed Era Card Front -->
@@ -635,6 +564,8 @@
                   <span id="revealCornerIcon" class="era-pill era-pill-icon" aria-hidden="true"></span>
                 </div>
                 <div id="revealYear" class="reveal-year">1984</div>
+                <div id="revealMonthLine" class="reveal-month-line hidden"></div>
+                <div id="revealCategoryBadge" class="reveal-category-badge hidden"></div>
                 <div class="era-front-bottom">
                   <div id="revealTitle" class="reveal-song-title">Purple Rain</div>
                   <div id="revealArtist" class="reveal-song-artist">Prince</div>
@@ -663,8 +594,18 @@
           <div id="revealResultBadge" class="reveal-badge ok">RICHTIG EINGEREIHT!</div>
           <h2 id="revealStatusTitle" class="reveal-headline">Max behält die Karte!</h2>
           <div id="revealSongSummary" class="reveal-song-summary">
-            <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-music" /></svg>
+            <span id="revealSongSummaryIcon" class="tl-icon-slot" aria-hidden="true">
+              <svg class="tl-svg-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><use href="#icon-music" /></svg>
+            </span>
             <span id="revealSongSummaryText">Purple Rain — Prince (1984)</span>
+          </div>
+
+          <div id="revealWikiRow" class="reveal-wiki-row hidden">
+            <a id="revealWikiLink" class="reveal-wiki-link" href="https://de.wikipedia.org" target="_blank" rel="noopener noreferrer">
+              <span id="revealWikiLinkIcon" class="tl-icon-slot" aria-hidden="true"></span>
+              <span id="revealWikiLinkLabel">Wikipedia-Artikel öffnen</span>
+              <span id="revealWikiExtIcon" class="tl-icon-slot" aria-hidden="true"></span>
+            </a>
           </div>
 
           <div id="classicBonusBox" class="bonus-box">
@@ -682,14 +623,16 @@
                 <span class="bonus-pill-circle" id="chkTitle" aria-hidden="true">
                   <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
                 </span>
-                <span>Titel (+1)</span>
+                <span id="bonusIcon1" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
+                <span id="bonusLabel1">Titel (+1)</span>
               </label>
               <label id="btnBonusArtist" class="bonus-toggle-pill" for="chkBonusArtistInput">
                 <input id="chkBonusArtistInput" class="tl-sr-checkbox" type="checkbox" />
                 <span class="bonus-pill-circle" id="chkArtist" aria-hidden="true">
                   <svg class="tl-svg-icon" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><use href="#icon-check" /></svg>
                 </span>
-                <span>Interpret (+1)</span>
+                <span id="bonusIcon2" class="tl-bonus-icon-slot hidden" aria-hidden="true"></span>
+                <span id="bonusLabel2">Interpret (+1)</span>
               </label>
             </div>
             <div id="perfectComboNote" class="combo-note hidden">
@@ -778,56 +721,10 @@
 
     <!-- Floating Drag Ghost Card Container -->
     <div id="dragGhost" class="drag-ghost hidden" aria-hidden="true">
-      <div class="playing-card card-back-face mystery-card is-dragging">
-        <div class="card-back-inner mystery-card-inner">
-          <svg class="tl-mystery-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 220" role="img" aria-label="Mystery Karte Animation">
-            <defs>
-              <linearGradient id="tl-mf-grad-ghost" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-                <stop offset="18%" stop-color="#FFFFFF" stop-opacity="1" />
-                <stop offset="82%" stop-color="#FFFFFF" stop-opacity="1" />
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-              </linearGradient>
-              <mask id="tl-mf-mask-ghost" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="220">
-                <rect x="0" y="0" width="280" height="220" fill="url(#tl-mf-grad-ghost)" />
-              </mask>
-            </defs>
-            <g mask="url(#tl-mf-mask-ghost)" fill="none" stroke-linecap="round">
-              <path class="wave-pink" stroke="#F8245B" stroke-width="6.5" opacity="0.85" d="M -140 102 Q -105 78 -70 102 T 0 102 T 70 102 T 140 102 T 210 102 T 280 102 T 350 102 T 420 102" />
-              <path class="wave-cyan" stroke="#1DC2E8" stroke-width="6.5" opacity="0.9" d="M -140 110 Q -105 86 -70 110 T 0 110 T 70 110 T 140 110 T 210 110 T 280 110 T 350 110 T 420 110" />
-              <path class="wave-yellow" stroke="#FFC814" stroke-width="6.5" opacity="0.9" d="M -140 118 Q -105 94 -70 118 T 0 118 T 70 118 T 140 118 T 210 118 T 280 118 T 350 118 T 420 118" />
-            </g>
-            <circle class="sonar-ring" cx="140" cy="110" r="57" fill="none" stroke="#F8245B" stroke-width="3" />
-            <g fill="none" stroke-linecap="round">
-              <circle class="orbit-cw" cx="140" cy="110" r="65" pathLength="100" stroke="#FFC814" stroke-width="5.5" stroke-dasharray="32 18" />
-              <circle class="orbit-ccw" cx="140" cy="110" r="74" pathLength="100" stroke="#1DC2E8" stroke-width="5" stroke-dasharray="24 26" />
-            </g>
-            <g>
-              <g transform="translate(54, 48)"><path class="sparkle s1" fill="#FFC814" d="M 0 -7 Q 1 -1 7 0 Q 1 1 0 7 Q -1 1 -7 0 Q -1 -1 0 -7 Z" /></g>
-              <g transform="translate(226, 56)"><path class="sparkle s2" fill="#1DC2E8" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-              <g transform="translate(220, 168)"><path class="sparkle s3" fill="#FFFFFF" d="M 0 -5.5 Q 1 -1 5.5 0 Q 1 1 0 5.5 Q -1 1 -5.5 0 Q -1 -1 0 -5.5 Z" /></g>
-              <g transform="translate(58, 166)"><path class="sparkle s4" fill="#F8245B" d="M 0 -6 Q 1 -1 6 0 Q 1 1 0 6 Q -1 1 -6 0 Q -1 -1 0 -6 Z" /></g>
-            </g>
-            <g>
-              <circle cx="140" cy="110" r="55" fill="#FFFFFF" stroke="#201547" stroke-width="5.5" />
-              <g class="vinyl-grooves" fill="none" stroke="#201547" stroke-width="1.6" stroke-linecap="round">
-                <path d="M 106 110 A 34 34 0 0 1 140 76" />
-                <path d="M 101 110 A 39 39 0 0 1 140 71" />
-                <path d="M 96 110 A 44 44 0 0 1 140 66" />
-                <path d="M 174 110 A 34 34 0 0 1 140 144" />
-                <path d="M 179 110 A 39 39 0 0 1 140 149" />
-                <path d="M 184 110 A 44 44 0 0 1 140 154" />
-              </g>
-            </g>
-            <g>
-              <circle cx="140" cy="110" r="25" fill="#FFFFFF" stroke="#201547" stroke-width="5" />
-              <g class="q-mark">
-                <path d="M 132.5 102.5 C 132.5 96.5 147.5 96.5 147.5 103.5 C 147.5 108 140 109 140 114.5" fill="none" stroke="#201547" stroke-width="5.5" stroke-linecap="round" />
-                <circle class="q-dot" cx="140" cy="123" r="3.4" fill="#F8245B" />
-              </g>
-            </g>
-          </svg>
-          <div class="card-back-caption mystery-card-caption">Ablegen…</div>
+      <div id="dragGhostCard" class="playing-card card-back-face mystery-card has-animated-back is-dragging">
+        <div class="card-back-inner card-back-full">
+          <div id="dragGhostBackSlot" class="card-back-svg-mount"></div>
+          <div class="card-back-overlay-caption">Ablegen…</div>
         </div>
       </div>
     </div>

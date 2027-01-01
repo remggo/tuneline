@@ -234,18 +234,20 @@ export async function generateScreenshots(rawOpts = {}) {
     const needsWizardOrBeyond = ["playlists", "host-menu", "gameplay", "reveal"].some(shouldCapture);
     if (!needsWizardOrBeyond) return written;
 
-    // 3. Host Wizard Step 2: Playlists & Import (playlists.png)
+    // 3. Host Wizard Step 3: Playlists & Import (playlists.png)
     await page.click("#tlLauncherHostBtn");
     await page.waitForSelector("#tlWizardCtaBtn", { state: "visible", timeout: 8000 });
     await page.waitForTimeout(250);
-    await page.click("#tlWizardCtaBtn"); // Step 1 (Modus) -> Step 2 (Playlist)
+    await page.click("#tlWizardCtaBtn"); // Step 1 (Inhalt) -> Step 2 (Modus)
+    await page.waitForTimeout(250);
+    await page.click("#tlWizardCtaBtn"); // Step 2 (Modus) -> Step 3 (Playlist)
     await page.waitForTimeout(400);
     await capture("playlists");
 
     const needsLobbyOrBeyond = ["host-menu", "gameplay", "reveal"].some(shouldCapture);
     if (!needsLobbyOrBeyond) return written;
 
-    // Step 2 (Playlist) -> Step 3 (Regeln) -> Lobby öffnen
+    // Step 3 (Playlist) -> Step 4 (Regeln) -> Lobby öffnen
     await page.click("#tlWizardCtaBtn");
     await page.waitForTimeout(250);
     await page.click("#tlWizardCtaBtn");
