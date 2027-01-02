@@ -33,6 +33,29 @@
   </g>
 </svg>`;
 
+  // 1b. Dynamic Live-Generator Music Playlists Icons (20x20 switch & 48x48 lobby)
+  const SVG_DYNAMIC_LIST_20 = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <g fill="none" stroke-linecap="round">
+    <line class="tl-dyn-line-indigo" x1="3" y1="6.5" x2="10.5" y2="6.5" stroke="#201547" stroke-width="1.8" />
+    <line x1="3" y1="10.5" x2="9" y2="10.5" stroke="#1DC2E8" stroke-width="1.8" />
+    <line x1="3" y1="14.5" x2="12" y2="14.5" stroke="#6E1B8E" stroke-width="1.8" />
+  </g>
+  <path d="M 14.5 3 L 15.6 6.2 L 18.8 7.3 L 15.6 8.4 L 14.5 11.6 L 13.4 8.4 L 10.2 7.3 L 13.4 6.2 Z" fill="#F8245B" />
+  <circle cx="16.5" cy="14.5" r="1.5" fill="#FFC814" />
+</svg>`;
+
+  const SVG_DYNAMIC_PLAYLIST_48 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+  <circle cx="32" cy="24" r="12" fill="#201547" />
+  <path d="M 32 15.5 A 8.5 8.5 0 0 1 40.5 24" fill="none" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+  <circle cx="32" cy="24" r="4.8" fill="#F8245B" />
+  <circle cx="32" cy="24" r="1.6" fill="#FFFFFF" />
+  <rect x="4" y="10" width="24" height="28" rx="4" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+  <rect x="8" y="14.5" width="14" height="3.8" rx="1.9" fill="#F8245B" />
+  <rect x="8" y="21" width="10" height="3.2" rx="1.6" fill="#1DC2E8" />
+  <rect x="8" y="26.5" width="13" height="3.2" rx="1.6" fill="#FFC814" />
+  <path d="M 27 4 L 28.5 8.2 L 32.7 9.7 L 28.5 11.2 L 27 15.4 L 25.5 11.2 L 21.3 9.7 L 25.5 8.2 Z" fill="#FFC814" stroke="#201547" stroke-width="1.3" stroke-linejoin="round" />
+</svg>`;
+
   const SVG_TOPICS_48 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Themen und Decks">
   <g transform="rotate(8 30 24)">
     <rect x="19" y="8" width="21" height="28" rx="4" fill="#FFFFFF" stroke="#6E1B8E" stroke-width="2.2" />
@@ -1244,6 +1267,8 @@
     CATEGORY_META,
     SVG_SWITCH_MUSIC,
     SVG_SWITCH_HEADLINES,
+    SVG_DYNAMIC_LIST_20,
+    SVG_DYNAMIC_PLAYLIST_48,
     SVG_CONTENT_MUSIC,
     SVG_CONTENT_HEADLINES,
     SVG_TOPICS_48,

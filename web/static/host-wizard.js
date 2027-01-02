@@ -56,6 +56,28 @@
   <rect x="8" y="26.5" width="14" height="3.2" rx="1.6" fill="#FFC814" />
 </svg>`;
 
+  const SVG_DYNAMIC_LIST_20 = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <g fill="none" stroke-linecap="round">
+    <line class="tl-dyn-line-indigo" x1="3" y1="6.5" x2="10.5" y2="6.5" stroke="#201547" stroke-width="1.8" />
+    <line x1="3" y1="10.5" x2="9" y2="10.5" stroke="#1DC2E8" stroke-width="1.8" />
+    <line x1="3" y1="14.5" x2="12" y2="14.5" stroke="#6E1B8E" stroke-width="1.8" />
+  </g>
+  <path d="M 14.5 3 L 15.6 6.2 L 18.8 7.3 L 15.6 8.4 L 14.5 11.6 L 13.4 8.4 L 10.2 7.3 L 13.4 6.2 Z" fill="#F8245B" />
+  <circle cx="16.5" cy="14.5" r="1.5" fill="#FFC814" />
+</svg>`;
+
+  const SVG_DYNAMIC_PLAYLIST_48 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+  <circle cx="32" cy="24" r="12" fill="#201547" />
+  <path d="M 32 15.5 A 8.5 8.5 0 0 1 40.5 24" fill="none" stroke="#1DC2E8" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+  <circle cx="32" cy="24" r="4.8" fill="#F8245B" />
+  <circle cx="32" cy="24" r="1.6" fill="#FFFFFF" />
+  <rect x="4" y="10" width="24" height="28" rx="4" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+  <rect x="8" y="14.5" width="14" height="3.8" rx="1.9" fill="#F8245B" />
+  <rect x="8" y="21" width="10" height="3.2" rx="1.6" fill="#1DC2E8" />
+  <rect x="8" y="26.5" width="13" height="3.2" rx="1.6" fill="#FFC814" />
+  <path d="M 27 4 L 28.5 8.2 L 32.7 9.7 L 28.5 11.2 L 27 15.4 L 25.5 11.2 L 21.3 9.7 L 25.5 8.2 Z" fill="#FFC814" stroke="#201547" stroke-width="1.3" stroke-linejoin="round" />
+</svg>`;
+
   const SVG_RULES_48 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
   <g stroke-linecap="round">
     <line x1="8" y1="13" x2="40" y2="13" stroke="#201547" stroke-width="3" opacity="0.18" />
@@ -144,6 +166,10 @@
 
   function pressIcons() {
     return root.TuneLinePressIcons || null;
+  }
+
+  function wdMusic() {
+    return root.TuneLineWikidataMusic || null;
   }
 
   function normalizeContentType(raw) {
@@ -521,21 +547,32 @@
     const onDeleteCustomDeck = typeof opts.onDeleteCustomDeck === "function" ? opts.onDeleteCustomDeck : null;
     const onUpdateSongYear = typeof opts.onUpdateSongYear === "function" ? opts.onUpdateSongYear : null;
     const notify = typeof opts.notify === "function" ? opts.notify : () => {};
+    const liveUiState = opts.liveUiState || null;
+    const onSwitchSourceTab = typeof opts.onSwitchSourceTab === "function" ? opts.onSwitchSourceTab : null;
+    const onLoadLiveDeck = typeof opts.onLoadLiveDeck === "function" ? opts.onLoadLiveDeck : null;
+    const icons = pressIcons();
+    const wd = wdMusic();
 
     // Read-only view for non-host players
     if (readOnly) {
       const activeName = (snap && snap.activeDeckName) || "Playlist";
       const activeCount = (snap && snap.totalSongsInDeck) || 0;
       const activeSub = (snap && snap.activeDeckSubtitle) || "";
-      const iconBox = el("span", { className: "tl-setup-mini-icon is-playlist", "aria-hidden": "true" });
-      iconBox.innerHTML = SVG_PLAYLIST_48;
+      const isDyn = !!(snap && snap.activeDeckIsDynamic);
+      const iconBox = el("span", { className: "tl-setup-mini-icon is-playlist" + (isDyn ? " is-dynamic-live" : ""), "aria-hidden": "true" });
+      iconBox.innerHTML = isDyn
+        ? ((icons && icons.SVG_DYNAMIC_PLAYLIST_48) || SVG_DYNAMIC_PLAYLIST_48)
+        : SVG_PLAYLIST_48;
       container.appendChild(el("div", { className: "tl-section-card" }, [
         el("h3", { className: "tl-section-title", text: "Aktive Playlist" }),
         el("div", { className: "tl-deck-item selected is-readonly" }, [
           iconBox,
           el("div", { className: "tl-deck-meta" }, [
             el("div", { className: "tl-deck-name", text: activeName }),
-            el("div", { className: "tl-deck-sub", text: `${activeCount} Songs${activeSub ? " · " + activeSub : ""}` })
+            el("div", {
+              className: "tl-deck-sub",
+              text: isDyn && activeSub ? activeSub : `${activeCount} Songs${activeSub ? " · " + activeSub : ""}`
+            })
           ]),
           el("span", { className: "tl-deck-active-tag", text: "✓ Aktiv" })
         ]),
@@ -585,6 +622,391 @@
         return;
       }
       importUiState.editingDeckId = null;
+    }
+
+    // Top 2-Way Segmented Switch: Playlists | Live-Generator (only when wikidata-music service is available)
+    const activeTab = (wd && liveUiState && liveUiState.tab === "live") ? "live" : "playlists";
+    if (wd && liveUiState) {
+      const musicSvg = (icons && icons.SVG_SWITCH_MUSIC) || "";
+      const dynSvg = (icons && icons.SVG_DYNAMIC_LIST_20) || SVG_DYNAMIC_LIST_20;
+
+      const makeSourceBtn = (tabId, label, svgMarkup) => {
+        const isActive = activeTab === tabId;
+        return el("button", {
+          type: "button",
+          role: "radio",
+          className: "tl-content-seg-btn tl-playlist-seg-btn" + (isActive ? " is-active" : ""),
+          "aria-checked": isActive ? "true" : "false",
+          "data-playlist-source": tabId,
+          onclick: () => {
+            if (activeTab === tabId) return;
+            if (onSwitchSourceTab) onSwitchSourceTab(tabId);
+            else {
+              liveUiState.tab = tabId;
+              onRerender();
+            }
+          }
+        }, [
+          el("span", { className: "tl-content-seg-icon", "aria-hidden": "true", html: svgMarkup }),
+          el("span", { className: "tl-content-seg-label", text: label })
+        ]);
+      };
+
+      container.appendChild(el("div", { className: "tl-content-switch-wrap tl-playlist-source-wrap" }, [
+        el("div", {
+          className: "tl-content-switch tl-playlist-source-switch",
+          role: "radiogroup",
+          "aria-label": "Playlist-Quelle wählen"
+        }, [
+          makeSourceBtn("playlists", "Playlists", musicSvg),
+          makeSourceBtn("live", "Live-Generator", dynSvg)
+        ])
+      ]));
+    }
+
+    // Live-Generator Builder View
+    if (activeTab === "live" && wd && liveUiState) {
+      const filters = wd.normalizeFilters(liveUiState.filters);
+      liveUiState.filters = filters;
+      const isChartsMode = filters.theme === "charts";
+      const currentSig = wd.filtersSignature(filters);
+      const hasLoadedDeck = Boolean(
+        liveUiState.loadedDeck &&
+        Array.isArray(liveUiState.loadedDeck.songs) &&
+        liveUiState.loadedDeck.songs.length >= wd.MIN_VALID_SONGS
+      );
+      const matchesCurrent = hasLoadedDeck && liveUiState.loadedFilterSig === currentSig;
+      const isLoading = !!liveUiState.loading;
+
+      // 1. Thema & Genres (Multi-Select for Genres; Mega-Hits & Chart-Hits are exclusive modes)
+      const selectedThemes = Array.isArray(filters.themes) && filters.themes.length > 0
+        ? filters.themes
+        : [filters.theme];
+      const selectedThemeSet = new Set(selectedThemes);
+      const maxGenres = wd.MAX_SELECTED_GENRES || 5;
+      const builtInThemes = wd.THEMES.slice();
+      const dynamicCats = typeof wd.getDynamicCategories === "function" ? wd.getDynamicCategories() : [];
+      const showAllGenres = !!liveUiState.showAllGenres;
+      const COLLAPSED_DYNAMIC_COUNT = 4;
+      let visibleDynamicCats = showAllGenres ? dynamicCats : dynamicCats.slice(0, COLLAPSED_DYNAMIC_COUNT);
+      // Always keep all actively selected dynamic genres visible even if collapsed
+      if (!showAllGenres && dynamicCats.length > COLLAPSED_DYNAMIC_COUNT) {
+        const extraSelected = dynamicCats.filter((c) => selectedThemeSet.has(c.id) && !visibleDynamicCats.some((v) => v.id === c.id));
+        if (extraSelected.length > 0) {
+          visibleDynamicCats = visibleDynamicCats.concat(extraSelected);
+        }
+      }
+
+      const makeThemeChip = (t) => {
+        const isSel = selectedThemeSet.has(t.id);
+        const isChartChip = t.id === "charts";
+        const isExclusive = t.id === "all" || t.id === "charts";
+        return el("button", {
+          type: "button",
+          className: "tl-live-chip" + (isSel ? " is-active" : "") + (isChartChip ? " is-charts-chip" : "") + (t.isDynamicCategory ? " is-dynamic-cat" : ""),
+          "aria-pressed": isSel ? "true" : "false",
+          "data-live-theme": t.id,
+          disabled: isLoading,
+          text: t.label,
+          onclick: () => {
+            const nextLabels = Object.assign({}, filters.themeLabels || {});
+            let nextThemes;
+            let nextDifficulty = filters.difficulty;
+
+            if (isExclusive) {
+              if (selectedThemes.length === 1 && selectedThemes[0] === t.id) return;
+              nextThemes = [t.id];
+              if (t.id === "charts" && !isChartsMode && filters.difficulty === "party") {
+                nextDifficulty = "standard";
+              }
+            } else {
+              const genreSet = new Set(selectedThemes.filter((id) => id !== "all" && id !== "charts"));
+              if (genreSet.has(t.id)) {
+                genreSet.delete(t.id);
+              } else {
+                if (genreSet.size >= maxGenres) {
+                  notify(`Maximal ${maxGenres} Genres gleichzeitig wählbar.`);
+                  return;
+                }
+                genreSet.add(t.id);
+                if (t.isDynamicCategory && t.label) {
+                  nextLabels[t.id] = t.label;
+                }
+              }
+              nextThemes = genreSet.size > 0 ? Array.from(genreSet) : ["all"];
+            }
+
+            liveUiState.filters = wd.normalizeFilters(Object.assign({}, filters, {
+              theme: nextThemes[0],
+              themes: nextThemes,
+              themeLabels: nextLabels,
+              difficulty: nextDifficulty
+            }));
+            liveUiState.error = null;
+            liveUiState.errorCode = null;
+            onRerender();
+          }
+        });
+      };
+
+      const themeChips = builtInThemes.map(makeThemeChip).concat(visibleDynamicCats.map(makeThemeChip));
+
+      if (dynamicCats.length > COLLAPSED_DYNAMIC_COUNT) {
+        const extraCount = dynamicCats.length - COLLAPSED_DYNAMIC_COUNT;
+        themeChips.push(el("button", {
+          type: "button",
+          className: "tl-live-chip tl-live-chip-more",
+          "aria-expanded": showAllGenres ? "true" : "false",
+          "data-live-toggle-genres": "true",
+          disabled: isLoading,
+          text: showAllGenres ? "Weniger" : `+${extraCount} Genres`,
+          onclick: () => {
+            liveUiState.showAllGenres = !showAllGenres;
+            onRerender();
+          }
+        }));
+      }
+
+      // 1b. Land (only shown when Chart-Hits is selected)
+      const countryField = isChartsMode
+        ? el("div", { className: "tl-live-field tl-live-country-field" }, [
+            el("div", { className: "tl-live-label", text: "Land" }),
+            el(
+              "div",
+              { className: "tl-live-chip-grid", role: "group", "aria-label": "Land für Chart-Hits wählen" },
+              (wd.CHART_COUNTRIES || []).map((c) => {
+                const isSel = filters.country === c.code;
+                return el("button", {
+                  type: "button",
+                  className: "tl-live-chip tl-live-country-chip" + (isSel ? " is-active" : ""),
+                  "aria-pressed": isSel ? "true" : "false",
+                  "data-live-country": c.code,
+                  disabled: isLoading,
+                  text: c.label,
+                  onclick: () => {
+                    if (filters.country === c.code) return;
+                    liveUiState.filters = wd.normalizeFilters(Object.assign({}, filters, { country: c.code }));
+                    liveUiState.error = null;
+                    liveUiState.errorCode = null;
+                    onRerender();
+                  }
+                });
+              })
+            )
+          ])
+        : null;
+
+      // 2. Jahrzehnte (Multi-Select Chips with Alle snap-back)
+      const allDecadesActive = filters.decades.length === 0;
+      const decadeChips = [
+        el("button", {
+          type: "button",
+          className: "tl-live-chip" + (allDecadesActive ? " is-active" : ""),
+          "aria-pressed": allDecadesActive ? "true" : "false",
+          "data-live-decade": "all",
+          disabled: isLoading,
+          text: "Alle",
+          onclick: () => {
+            if (filters.decades.length === 0) return;
+            liveUiState.filters = wd.normalizeFilters(Object.assign({}, filters, { decades: [] }));
+            liveUiState.error = null;
+            liveUiState.errorCode = null;
+            onRerender();
+          }
+        })
+      ];
+      wd.DECADES.forEach((d) => {
+        const isSel = filters.decades.includes(d.key);
+        decadeChips.push(el("button", {
+          type: "button",
+          className: "tl-live-chip" + (isSel ? " is-active" : ""),
+          "aria-pressed": isSel ? "true" : "false",
+          "data-live-decade": String(d.key),
+          disabled: isLoading,
+          text: d.label,
+          onclick: () => {
+            const set = new Set(filters.decades);
+            if (set.has(d.key)) set.delete(d.key);
+            else set.add(d.key);
+            const nextDecades = Array.from(set).sort((a, b) => a - b);
+            liveUiState.filters = wd.normalizeFilters(Object.assign({}, filters, { decades: nextDecades }));
+            liveUiState.error = null;
+            liveUiState.errorCode = null;
+            onRerender();
+          }
+        }));
+      });
+
+      // 3. Bekanntheit / Chart-Platzierung (3-Way Segmented Control + Helper Text)
+      const diffOptions = typeof wd.getDifficultyOptions === "function"
+        ? wd.getDifficultyOptions(filters.theme)
+        : wd.DIFFICULTIES;
+      const activeDiffMeta = wd.getDifficultyMeta(filters.difficulty, filters.theme);
+      const diffButtons = diffOptions.map((diff) => {
+        const isSel = filters.difficulty === diff.id;
+        const btnChildren = isChartsMode && diff.badge
+          ? [
+              el("span", { className: "tl-live-diff-main", text: diff.label }),
+              el("span", { className: "tl-live-diff-sub", text: diff.badge })
+            ]
+          : null;
+        return el("button", {
+          type: "button",
+          role: "radio",
+          className: "tl-live-diff-btn" + (isSel ? " is-active" : "") + (isChartsMode ? " is-chart-tier" : ""),
+          "aria-checked": isSel ? "true" : "false",
+          "data-live-difficulty": diff.id,
+          disabled: isLoading,
+          text: btnChildren ? undefined : diff.label,
+          onclick: () => {
+            if (filters.difficulty === diff.id) return;
+            liveUiState.filters = wd.normalizeFilters(Object.assign({}, filters, { difficulty: diff.id }));
+            liveUiState.error = null;
+            liveUiState.errorCode = null;
+            onRerender();
+          }
+        }, btnChildren || []);
+      });
+
+      const themeHeadChildren = [
+        el("div", { className: "tl-live-label", text: "Thema & Genres" })
+      ];
+      if (!isChartsMode && selectedThemes.length > 1) {
+        themeHeadChildren.push(el("span", {
+          className: "tl-live-count-pill",
+          text: `${selectedThemes.length} gewählt`
+        }));
+      } else if (liveUiState.categoriesLoading && dynamicCats.length === 0) {
+        themeHeadChildren.push(el("span", {
+          className: "tl-live-label-hint",
+          text: "Weitere Genres werden geladen…"
+        }));
+      } else if (!isChartsMode) {
+        themeHeadChildren.push(el("span", {
+          className: "tl-live-label-sub",
+          text: "Mehrfachauswahl möglich"
+        }));
+      }
+
+      const builderFields = [
+        el("div", { className: "tl-live-field" }, [
+          el("div", { className: "tl-live-label-row" }, themeHeadChildren),
+          el("div", { className: "tl-live-chip-grid", role: "group", "aria-label": "Thema und Genres wählen" }, themeChips)
+        ])
+      ];
+      if (countryField) builderFields.push(countryField);
+      builderFields.push(
+        el("div", { className: "tl-live-field" }, [
+          el("div", { className: "tl-live-label", text: "Jahrzehnte" }),
+          el("div", { className: "tl-live-chip-grid", role: "group", "aria-label": "Jahrzehnte wählen" }, decadeChips)
+        ]),
+        el("div", { className: "tl-live-field" }, [
+          el("div", { className: "tl-live-label", text: isChartsMode ? "Chart-Platzierung" : "Bekanntheit" }),
+          el("div", {
+            className: "tl-live-diff-seg",
+            role: "radiogroup",
+            "aria-label": isChartsMode ? "Chart-Platzierung wählen" : "Bekanntheit wählen"
+          }, diffButtons),
+          el("div", { className: "tl-live-diff-helper", text: activeDiffMeta.helper })
+        ])
+      );
+
+      container.appendChild(el("div", { className: "tl-section-card tl-live-builder-card" }, builderFields));
+
+      // 4. Load & Status Card
+      const statusChildren = [];
+
+      if (isLoading) {
+        const themesSummary = typeof wd.formatThemesCompact === "function"
+          ? wd.formatThemesCompact(filters.themes, filters.themeLabels)
+          : wd.getThemeMeta(filters.theme, filters.themeLabel).label;
+        const loadingSummary = isChartsMode
+          ? `Charts ${wd.getCountryMeta(filters.country).label} · ${activeDiffMeta.label} · ${wd.formatDecadesCompact(filters.decades)}`
+          : `${themesSummary} · ${wd.formatDecadesCompact(filters.decades)} · ${activeDiffMeta.label}`;
+        const spinnerWrap = el("div", { className: "tl-live-loading-row", role: "status", "aria-live": "polite" }, [
+          el("span", {
+            className: "tl-live-spinner-slot",
+            "aria-hidden": "true",
+            html: SVG_ROOM_SPINNER.replace('width="72" height="72"', 'width="36" height="36"').replace(/svg-room-spinner/g, "svg-live-gen-spinner")
+          }),
+          el("div", { className: "tl-live-loading-copy" }, [
+            el("strong", { text: isChartsMode ? "Lade Chart-Hits…" : "Suche passende Songs…" }),
+            el("span", { text: loadingSummary })
+          ])
+        ]);
+        statusChildren.push(spinnerWrap);
+      } else if (liveUiState.error) {
+        statusChildren.push(el("div", { className: "tl-live-alert-card", role: "alert" }, [
+          el("div", { className: "tl-live-alert-text", text: liveUiState.error }),
+          el("div", { className: "tl-live-alert-actions" }, [
+            el("button", {
+              type: "button",
+              className: "tl-btn tl-btn-coral tl-btn-sm",
+              text: "Erneut versuchen",
+              onclick: () => { if (onLoadLiveDeck) onLoadLiveDeck(true); }
+            }),
+            el("button", {
+              type: "button",
+              className: "tl-btn tl-btn-outline tl-btn-sm",
+              text: "Zu kuratierten Playlists",
+              onclick: () => {
+                if (onSwitchSourceTab) onSwitchSourceTab("playlists");
+                else {
+                  liveUiState.tab = "playlists";
+                  onRerender();
+                }
+              }
+            })
+          ])
+        ]));
+      } else if (matchesCurrent) {
+        const deck = liveUiState.loadedDeck;
+        const sampleArtists = Array.isArray(deck.sampleArtists) && deck.sampleArtists.length > 0
+          ? deck.sampleArtists
+          : wd.extractSampleArtists(deck.songs, 3);
+        const successInner = [
+          el("div", { className: "tl-live-success-head" }, [
+            el("span", { className: "tl-live-success-badge", text: "✓ Bereit" }),
+            el("strong", {
+              className: "tl-live-success-title",
+              text: `${deck.songs.length} Songs bereit · ${deck.summaryTag || deck.name}`
+            })
+          ])
+        ];
+        if (sampleArtists.length > 0) {
+          successInner.push(el("div", {
+            className: "tl-live-success-artists",
+            text: `z. B. ${sampleArtists.join(", ")}…`
+          }));
+        }
+        statusChildren.push(el("div", { className: "tl-live-success-card", role: "status" }, successInner));
+      } else if (hasLoadedDeck) {
+        statusChildren.push(el("div", {
+          className: "tl-live-dirty-hint",
+          text: "Filter geändert – tippe auf „Songs laden“, um die neue Auswahl zu laden."
+        }));
+      }
+
+      const loadBtnLabel = isLoading
+        ? "Suche läuft…"
+        : (matchesCurrent ? "Neu laden" : "Songs laden");
+      const loadBtnClass = matchesCurrent
+        ? "tl-btn tl-btn-outline tl-live-load-btn"
+        : "tl-btn tl-btn-coral tl-live-load-btn";
+
+      statusChildren.push(el("button", {
+        id: "tlLiveGeneratorLoadBtn",
+        type: "button",
+        className: loadBtnClass,
+        disabled: isLoading,
+        text: loadBtnLabel,
+        onclick: () => {
+          if (onLoadLiveDeck) onLoadLiveDeck(matchesCurrent);
+        }
+      }));
+
+      container.appendChild(el("div", { className: "tl-section-card tl-live-status-card" }, statusChildren));
+      return;
     }
 
     // Loading state if decks are still being fetched
@@ -1352,17 +1774,137 @@
       mode: "CLASSIC",
       contentType: "MUSIC",
       playlistId: null,
+      dynamicDeck: null,
       headlineDeckId: "hl_world",
       rules: Object.assign({}, DEFAULT_RULES)
     },
     activeRoomMode: "CLASSIC",
     accordionState: { decades: false, advanced: false },
     importUiState: { open: false, tab: "deezer", editingDeckId: null },
+    liveUiState: {
+      tab: "playlists",
+      filters: { theme: "all", country: "DE", decades: [], difficulty: "party" },
+      loading: false,
+      loadedDeck: null,
+      loadedFilterSig: "",
+      error: null,
+      errorCode: null,
+      fromCache: false,
+      categoriesLoading: false,
+      categoriesRequested: false,
+      showAllGenres: false,
+      reqSeq: 0
+    },
     dataProvider: null,
     onFinish: null,
     onSkip: null,
     onCancel: null
   };
+
+  function createLiveUiState(initialPlaylistId, initialDynamicDeck) {
+    const wd = wdMusic();
+    const hasDyn = Boolean(
+      initialDynamicDeck &&
+      initialDynamicDeck.isDynamic &&
+      Array.isArray(initialDynamicDeck.songs) &&
+      initialDynamicDeck.songs.length >= (wd ? wd.MIN_VALID_SONGS : 15)
+    );
+    const filters = (hasDyn && initialDynamicDeck.dynamicFilters && wd)
+      ? wd.normalizeFilters(initialDynamicDeck.dynamicFilters)
+      : (wd ? wd.defaultFilters() : { theme: "all", country: "DE", decades: [], difficulty: "party" });
+    const isDynamicSelected = Boolean(hasDyn && initialPlaylistId && initialPlaylistId === initialDynamicDeck.id);
+    return {
+      tab: isDynamicSelected ? "live" : "playlists",
+      filters,
+      loading: false,
+      loadedDeck: hasDyn ? initialDynamicDeck : null,
+      loadedFilterSig: (hasDyn && wd) ? wd.filtersSignature(filters) : "",
+      error: null,
+      errorCode: null,
+      fromCache: false,
+      categoriesLoading: false,
+      categoriesRequested: false,
+      showAllGenres: false,
+      reqSeq: 0
+    };
+  }
+
+  async function ensureLiveCategoriesLoaded() {
+    const wd = wdMusic();
+    const live = overlayState.liveUiState;
+    if (!wd || typeof wd.fetchDynamicCategories !== "function" || !live) return;
+    if (live.categoriesRequested || live.categoriesLoading) return;
+    // Instant check if already populated from localStorage
+    const existing = typeof wd.getDynamicCategories === "function" ? wd.getDynamicCategories() : [];
+    if (existing.length > 0) {
+      live.categoriesRequested = true;
+      return;
+    }
+    live.categoriesRequested = true;
+    live.categoriesLoading = true;
+    if (overlayState.open && live.tab === "live") renderOverlay();
+    try {
+      await wd.fetchDynamicCategories();
+    } catch (_) {
+      // Non-fatal: built-in categories remain available
+    } finally {
+      live.categoriesLoading = false;
+      if (overlayState.open && overlayState.liveUiState === live && live.tab === "live") {
+        renderOverlay();
+      }
+    }
+  }
+
+  function isLivePlaylistReady() {
+    const wd = wdMusic();
+    const live = overlayState.liveUiState;
+    if (!wd || !live || live.loading) return false;
+    if (!live.loadedDeck || !Array.isArray(live.loadedDeck.songs) || live.loadedDeck.songs.length < wd.MIN_VALID_SONGS) {
+      return false;
+    }
+    return wd.filtersSignature(live.filters) === live.loadedFilterSig;
+  }
+
+  async function runLiveGeneratorLoad(forceRefresh = false) {
+    const wd = wdMusic();
+    const live = overlayState.liveUiState;
+    if (!wd || !live || live.loading) return;
+
+    const reqSeq = (live.reqSeq || 0) + 1;
+    live.reqSeq = reqSeq;
+    live.loading = true;
+    live.error = null;
+    live.errorCode = null;
+    renderOverlay();
+
+    const targetFilters = wd.normalizeFilters(live.filters);
+    const res = await wd.fetchDynamicPlaylist(targetFilters, { forceRefresh: !!forceRefresh });
+
+    if (!overlayState.open || overlayState.liveUiState !== live || live.reqSeq !== reqSeq) {
+      return;
+    }
+
+    live.loading = false;
+    if (res && res.ok && res.deck) {
+      live.loadedDeck = res.deck;
+      live.loadedFilterSig = wd.filtersSignature(targetFilters);
+      live.fromCache = !!res.fromCache;
+      live.error = null;
+      live.errorCode = null;
+      overlayState.draft.playlistId = res.deck.id;
+      overlayState.draft.dynamicDeck = res.deck;
+      // Clear secondary decade filter in Step 3 so it doesn't hide newly generated songs
+      overlayState.draft.rules = normalizeRules(Object.assign({}, overlayState.draft.rules, { selectedDecades: [] }));
+      const provider = overlayState.dataProvider || {};
+      if (typeof provider.setDynamicDeck === "function") {
+        provider.setDynamicDeck(res.deck);
+      }
+    } else {
+      live.error = (res && res.errorMessage) || "Keine Verbindung möglich – versuche es erneut oder wähle eine kuratierte Playlist.";
+      live.errorCode = (res && res.errorCode) || "NETWORK_ERROR";
+    }
+    renderOverlay();
+  }
 
   let keydownListener = null;
 
@@ -1596,10 +2138,30 @@
           customDecks,
           selectedDeckId: overlayState.draft.playlistId,
           importUiState: overlayState.importUiState,
+          liveUiState: overlayState.liveUiState,
           importProgress: typeof provider.getImportProgress === "function" ? provider.getImportProgress() : null,
           onSelectDeck: (deck) => {
             overlayState.draft.playlistId = deck.id;
             renderOverlay();
+          },
+          onSwitchSourceTab: (nextTab) => {
+            overlayState.liveUiState.tab = nextTab === "live" ? "live" : "playlists";
+            if (nextTab === "live") {
+              ensureLiveCategoriesLoaded();
+              if (isLivePlaylistReady() && overlayState.liveUiState.loadedDeck) {
+                overlayState.draft.playlistId = overlayState.liveUiState.loadedDeck.id;
+                overlayState.draft.dynamicDeck = overlayState.liveUiState.loadedDeck;
+              }
+            } else {
+              const isCurInStatic = allDecks.some((d) => d.id === overlayState.draft.playlistId);
+              if (!isCurInStatic && allDecks[0]) {
+                overlayState.draft.playlistId = allDecks[0].id;
+              }
+            }
+            renderOverlay();
+          },
+          onLoadLiveDeck: (forceRefresh) => {
+            runLiveGeneratorLoad(!!forceRefresh);
           },
           onRerender: () => renderOverlay(),
           onRunImport: typeof provider.runImport === "function"
@@ -1640,7 +2202,12 @@
         const builtInDecks = typeof provider.getBuiltInDecks === "function" ? provider.getBuiltInDecks() : [];
         const customDecks = typeof provider.getCustomDecks === "function" ? provider.getCustomDecks() : [];
         const allDecks = builtInDecks.concat(customDecks);
-        activeDeck = allDecks.find((d) => d.id === overlayState.draft.playlistId) || allDecks[0] || null;
+        const dynDeck = overlayState.draft.dynamicDeck || (typeof provider.getDynamicDeck === "function" ? provider.getDynamicDeck() : null);
+        if (dynDeck && overlayState.draft.playlistId === dynDeck.id) {
+          activeDeck = dynDeck;
+        } else {
+          activeDeck = allDecks.find((d) => d.id === overlayState.draft.playlistId) || allDecks[0] || null;
+        }
       }
       const totalSongs = activeDeck
         ? countFilteredSongsForDeck(activeDeck, overlayState.draft.rules.selectedDecades)
@@ -1675,12 +2242,23 @@
       ctaLabel = overlayState.readOnly ? "Schließen" : "Übernehmen";
     }
 
+    const requiresLiveLoad = Boolean(
+      !overlayState.readOnly &&
+      stepKey === "playlist" &&
+      !isHeadline &&
+      overlayState.liveUiState &&
+      overlayState.liveUiState.tab === "live" &&
+      !isLivePlaylistReady()
+    );
+
     const ctaBtn = el("button", {
       id: "tlWizardCtaBtn",
       type: "button",
       className: "tl-mode-cta-btn" + (overlayState.readOnly ? " is-indigo" : ""),
+      disabled: requiresLiveLoad,
       text: ctaLabel,
       onclick: async () => {
+        if (requiresLiveLoad) return;
         if (overlayState.readOnly) {
           handleBackOrClose();
           return;
@@ -1720,10 +2298,14 @@
   function cloneDraft() {
     const contentType = normalizeContentType(overlayState.draft.contentType);
     const rules = normalizeRules(Object.assign({}, overlayState.draft.rules, { contentType }));
+    const dynDeck = overlayState.draft.dynamicDeck && overlayState.draft.playlistId === overlayState.draft.dynamicDeck.id
+      ? overlayState.draft.dynamicDeck
+      : null;
     return {
       mode: normalizeMode(overlayState.draft.mode),
       contentType,
       playlistId: overlayState.draft.playlistId,
+      dynamicDeck: dynDeck,
       headlineDeckId: overlayState.draft.headlineDeckId || "hl_world",
       rules
     };
@@ -1733,6 +2315,8 @@
     closeOverlay(false);
     const saved = loadSavedWizardConfig();
     const contentType = normalizeContentType(options.initialContentType || saved.contentType);
+    const initialPlaylistId = options.initialPlaylistId || saved.playlistId || null;
+    const initialDynamicDeck = options.initialDynamicDeck || (wdMusic() ? wdMusic().loadLastDynamicDeck() : null);
     overlayState = {
       open: true,
       context: "wizard",
@@ -1743,19 +2327,24 @@
       draft: {
         mode: normalizeMode(options.initialMode || saved.mode),
         contentType,
-        playlistId: options.initialPlaylistId || saved.playlistId || null,
+        playlistId: initialPlaylistId,
+        dynamicDeck: initialDynamicDeck,
         headlineDeckId: options.initialHeadlineDeckId || saved.headlineDeckId || "hl_world",
         rules: normalizeRules(Object.assign({}, options.initialRules || saved.rules, { contentType }))
       },
       activeRoomMode: normalizeMode(options.initialMode || saved.mode),
       accordionState: { decades: false, advanced: false },
       importUiState: { open: false, tab: "deezer", editingDeckId: null },
+      liveUiState: createLiveUiState(initialPlaylistId, initialDynamicDeck),
       dataProvider: options.dataProvider || null,
       onFinish: typeof options.onFinish === "function" ? options.onFinish : null,
       onSkip: typeof options.onSkip === "function" ? options.onSkip : null,
       onCancel: typeof options.onCancel === "function" ? options.onCancel : null
     };
     renderOverlay();
+    if (overlayState.liveUiState && overlayState.liveUiState.tab === "live") {
+      ensureLiveCategoriesLoaded();
+    }
     attachKeydown();
   }
 
@@ -1765,6 +2354,8 @@
     const contentType = normalizeContentType(
       options.initialContentType || (options.initialRules && options.initialRules.contentType)
     );
+    const initialPlaylistId = options.initialPlaylistId || null;
+    const initialDynamicDeck = options.initialDynamicDeck || (wdMusic() ? wdMusic().loadLastDynamicDeck() : null);
     overlayState = {
       open: true,
       context: "edit",
@@ -1775,19 +2366,24 @@
       draft: {
         mode: normalizeMode(options.initialMode),
         contentType,
-        playlistId: options.initialPlaylistId || null,
+        playlistId: initialPlaylistId,
+        dynamicDeck: initialDynamicDeck,
         headlineDeckId: options.initialHeadlineDeckId || "hl_world",
         rules: normalizeRules(Object.assign({}, options.initialRules, { contentType }))
       },
       activeRoomMode: normalizeMode(options.initialMode),
       accordionState: { decades: false, advanced: false },
       importUiState: { open: false, tab: "deezer", editingDeckId: null },
+      liveUiState: createLiveUiState(initialPlaylistId, initialDynamicDeck),
       dataProvider: options.dataProvider || null,
       onFinish: typeof options.onFinish === "function" ? options.onFinish : null,
       onSkip: null,
       onCancel: typeof options.onCancel === "function" ? options.onCancel : null
     };
     renderOverlay();
+    if (overlayState.liveUiState && overlayState.liveUiState.tab === "live") {
+      ensureLiveCategoriesLoaded();
+    }
     attachKeydown();
   }
 
@@ -1818,6 +2414,8 @@
     RULE_PRESETS,
     DEFAULT_RULES,
     SVG_PLAYLIST_48,
+    SVG_DYNAMIC_LIST_20,
+    SVG_DYNAMIC_PLAYLIST_48,
     SVG_RULES_48,
     SVG_ROOM_SPINNER,
     SVG_CAT_CARDS,

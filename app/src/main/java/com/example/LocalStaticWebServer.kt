@@ -5,12 +5,15 @@ import android.content.res.AssetManager
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
@@ -226,6 +229,51 @@ class LocalStaticWebServer(
                     return
                 }
 
+                if (cleanPath == "__tuneline_wikidata") {
+                    if (method != "GET") {
+                        writeTextResponse(client, 405, "Method Not Allowed", "text/plain", "Method Not Allowed")
+                        return
+                    }
+                    val query = parseQueryParams(rawQuery)
+                    val sparql = query["query"].orEmpty().trim()
+                    if (sparql.isEmpty() || sparql.length > 4096) {
+                        writeJson(client, 400, "Bad Request", """{"ok":false,"error":"Invalid query"}""")
+                        return
+                    }
+                    val targetUrl = "https://query.wikidata.org/sparql?format=json&query=${URLEncoder.encode(sparql, "UTF-8")}"
+                    proxyReadOnlyJson(client, targetUrl, "application/sparql-results+json")
+                    return
+                }
+
+                if (cleanPath == "__tuneline_wiki") {
+                    if (method != "GET") {
+                        writeTextResponse(client, 405, "Method Not Allowed", "text/plain", "Method Not Allowed")
+                        return
+                    }
+                    val query = parseQueryParams(rawQuery)
+                    val lang = query["lang"].orEmpty().lowercase()
+                    if (lang != "de" && lang != "en") {
+                        writeJson(client, 400, "Bad Request", """{"ok":false,"error":"Unsupported wiki language"}""")
+                        return
+                    }
+                    val forwarded = buildString {
+                        for ((k, v) in query) {
+                            if (k == "lang" || k.isEmpty()) continue
+                            if (isNotEmpty()) append('&')
+                            append(URLEncoder.encode(k, "UTF-8"))
+                            append('=')
+                            append(URLEncoder.encode(v, "UTF-8"))
+                        }
+                    }
+                    if (forwarded.isEmpty() || forwarded.length > 4096) {
+                        writeJson(client, 400, "Bad Request", """{"ok":false,"error":"Missing parameters"}""")
+                        return
+                    }
+                    val targetUrl = "https://$lang.wikipedia.org/w/api.php?$forwarded"
+                    proxyReadOnlyJson(client, targetUrl, "application/json")
+                    return
+                }
+
                 if (method != "GET" && method != "HEAD") {
                     writeTextResponse(client, 405, "Method Not Allowed", "text/plain", "Method Not Allowed")
                     return
@@ -340,6 +388,38 @@ class LocalStaticWebServer(
             else -> {
                 writeJson(client, 400, "Bad Request", """{"ok":false,"error":"Unsupported signaling action"}""")
             }
+        }
+    }
+
+    private fun proxyReadOnlyJson(client: Socket, targetUrl: String, acceptHeader: String) {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 16_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "TuneLine/1.0 (https://tuneline.app)")
+                setRequestProperty("Accept", acceptHeader)
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            val statusText = if (code in 200..299) "OK" else "Upstream Error"
+            writeBytesResponse(
+                client = client,
+                statusCode = code,
+                statusText = statusText,
+                contentType = "application/json; charset=utf-8",
+                body = bytes,
+                cacheControl = "no-store",
+                headOnly = false
+            )
+        } catch (e: Exception) {
+            val msg = escapeJson(e.message ?: "Upstream request failed")
+            writeJson(client, 502, "Bad Gateway", """{"ok":false,"error":"$msg"}""")
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
         }
     }
 

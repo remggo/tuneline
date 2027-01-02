@@ -13,6 +13,7 @@
     "./static/press-icons.js",
     "./static/reveal-sfx.js",
     "./static/headlines.js",
+    "./static/wikidata-music.js",
     "./static/webrtc.js",
     "./static/mode-selection.js",
     "./static/host-wizard.js",

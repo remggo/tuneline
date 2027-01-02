@@ -702,6 +702,14 @@ html, body {
 .lobby-chip-icon.is-playlist {
   background: #FFF0F4;
 }
+.lobby-chip-icon.is-playlist.is-dynamic-live {
+  background: #FFF0F4;
+  border: 1px solid rgba(248, 36, 91, 0.22);
+}
+.lobby-setup-chip.is-playlist.is-dynamic-live {
+  border-color: rgba(248, 36, 91, 0.32);
+  background: linear-gradient(180deg, #FFF9FB 0%, #FFFFFF 100%);
+}
 .lobby-chip-icon.is-rules {
   background: #F6F7FB;
 }
@@ -710,6 +718,29 @@ html, body {
   flex: 1 1 auto;
   min-width: 0;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lobby-setup-chip.is-dynamic-live .lobby-chip-val {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: normal;
+  line-height: 1.15;
+}
+.lobby-chip-title-main {
+  font-size: 13px;
+  font-weight: 800;
+  color: #201547;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lobby-chip-title-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5B627A;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -2465,6 +2465,550 @@ test("Motion stability & visual artifact fixes: identical-geometry Reveal flip, 
   assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/);
 });
 
+test("Wikidata Dynamic Playlists: SPARQL builder (no RAND, whitelists, niche thresholds), sanitizer, dedup lowest year, and max 3 per artist", () => {
+  const wd = require("../web/static/wikidata-music.js");
+
+  // 1. Query builder across all 7 themes + whitelist injection guard
+  const expectedSnippets = {
+    all: "?song wdt:P31 wd:Q134556 .",
+    pop: "?song wdt:P136 wd:Q37073 .",
+    rock: "?song wdt:P136 wd:Q11399 .",
+    hiphop: "?song wdt:P136 wd:Q11401 .",
+    electronic: "?song wdt:P136 wd:Q9778 .",
+    german: "?song wdt:P407 wd:Q188 .",
+    esc: "?song wdt:P31 wd:Q63481999 ."
+  };
+  for (const [themeId, clause] of Object.entries(expectedSnippets)) {
+    const q = wd.buildSparqlQuery({ theme: themeId, decades: [1980, 1990], difficulty: "party" });
+    assert.ok(q.includes(clause), `Missing theme clause for ${themeId}`);
+    assert.ok(q.includes("MIN(YEAR(?pubDate)) AS ?year"));
+    assert.ok(q.includes("ORDER BY DESC(?popularity)"));
+    assert.ok(q.includes("LIMIT 220"));
+    assert.equal(/ORDER\s+BY\s+RAND/i.test(q), false, "SPARQL must NEVER use ORDER BY RAND()");
+    assert.ok(q.includes('"1980-01-01T00:00:00Z"^^xsd:dateTime && ?pubDate <= "1999-12-31T23:59:59Z"^^xsd:dateTime'));
+  }
+
+  // Non-contiguous decades produce separate xsd:dateTime OR clauses
+  const nonContigQ = wd.buildSparqlQuery({ theme: "pop", decades: [1970, 1990], difficulty: "party" });
+  assert.ok(nonContigQ.includes('"1970-01-01T00:00:00Z"^^xsd:dateTime && ?pubDate <= "1979-12-31T23:59:59Z"^^xsd:dateTime'));
+  assert.ok(nonContigQ.includes('"1990-01-01T00:00:00Z"^^xsd:dateTime && ?pubDate <= "1999-12-31T23:59:59Z"^^xsd:dateTime'));
+
+  // Niche themes use lower sitelink thresholds
+  assert.equal(wd.getMinSitelinks("rock", "party"), 15);
+  assert.equal(wd.getMinSitelinks("rock", "standard"), 7);
+  assert.equal(wd.getMinSitelinks("rock", "expert"), 2);
+  assert.equal(wd.getMinSitelinks("german", "party"), 4);
+  assert.equal(wd.getMinSitelinks("german", "standard"), 2);
+  assert.equal(wd.getMinSitelinks("german", "expert"), 1);
+  assert.equal(wd.getMinSitelinks("esc", "party"), 4);
+
+  // Unknown theme/decade/difficulty safely falls back to whitelisted defaults (no injection)
+  const safeQ = wd.buildSparqlQuery({ theme: "'; DROP TABLE --", decades: [9999, "bad"], difficulty: "hack" });
+  assert.ok(safeQ.includes("?song wdt:P31 wd:Q134556 ."));
+  assert.ok(safeQ.includes('"1955-01-01T00:00:00Z"^^xsd:dateTime && ?pubDate <= "2026-12-31T23:59:59Z"^^xsd:dateTime'));
+  assert.ok(safeQ.includes("FILTER(?sitelinks >= 15)"));
+
+  // 2. Title disambiguation cleanup
+  assert.equal(wd.cleanSongTitle("Bohemian Rhapsody (song)"), "Bohemian Rhapsody");
+  assert.equal(wd.cleanSongTitle("99 Luftballons (Lied)"), "99 Luftballons");
+  assert.equal(wd.cleanSongTitle("Thriller (Michael Jackson song)"), "Thriller");
+  assert.equal(wd.cleanSongTitle("Take On Me (Single)"), "Take On Me");
+  assert.equal(wd.cleanSongTitle("Don't Stop Me Now (Queen song)"), "Don't Stop Me Now");
+
+  // 3. Sanitization, Q-ID rejection, year plausibility, dedup keeping lowest year, max 3 per artist
+  const mkRow = (qid, songLabel, artistLabel, year, pop = 20, deezer = null, yt = null) => ({
+    song: { value: `http://www.wikidata.org/entity/${qid}` },
+    songLabel: { value: songLabel },
+    artistLabel: { value: artistLabel },
+    year: { value: String(year) },
+    popularity: { value: String(pop) },
+    ...(deezer ? { deezer: { value: String(deezer) } } : {}),
+    ...(yt ? { youtube: { value: String(yt) } } : {})
+  });
+
+  const bindings = [
+    // Duplicate song with remaster/later year vs original year -> must keep 1975!
+    mkRow("Q1", "Bohemian Rhapsody (song)", "Queen", 2011, 50, "111"),
+    mkRow("Q2", "Bohemian Rhapsody", "Queen", 1975, 40, "222", "fJ9rUzIMcZQ"),
+    // 4 distinct songs by Queen -> must cap at max 3!
+    mkRow("Q3", "Don't Stop Me Now (Queen song)", "Queen", 1978, 35),
+    mkRow("Q4", "Another One Bites the Dust (song)", "Queen", 1980, 34),
+    mkRow("Q5", "We Will Rock You (Lied)", "Queen", 1977, 33),
+    // Invalid rows that MUST be filtered out
+    mkRow("Q6", "Q123456", "Madonna", 1984, 30),
+    mkRow("Q7", "Like a Virgin", "Q98765", 1984, 30),
+    mkRow("Q8", "", "Prince", 1984, 30),
+    mkRow("Q9", "Too Old Song", "Old Artist", 1942, 30),
+    mkRow("Q10", "Future Song", "Time Traveler", 2099, 30),
+    // Valid song
+    mkRow("Q11", "Purple Rain (song)", "Prince", 1984, 45, "987654")
+  ];
+
+  const songs = wd.sanitizeAndBuildSongs(bindings, { maxYear: 2026, randomFn: () => 0.5 });
+  const queenSongs = songs.filter((s) => s.artist === "Queen");
+  assert.equal(queenSongs.length, 3, "Must enforce max 3 songs per artist");
+  const boRhap = songs.find((s) => s.title === "Bohemian Rhapsody");
+  assert.ok(boRhap, "Bohemian Rhapsody must exist");
+  assert.equal(boRhap.year, 1975, "Deduplication must keep the lowest original release year");
+  assert.equal(boRhap.source, "wikidata-dynamic");
+  assert.equal(boRhap.deezerTrackId, 222);
+  assert.equal(boRhap.youtubeId, "fJ9rUzIMcZQ");
+  assert.equal(songs.some((s) => s.title === "Q123456" || s.artist === "Q98765"), false);
+  assert.equal(songs.some((s) => s.year < 1950 || s.year > 2026), false);
+
+  // Remaster protection helper must never allow audio API metadata to overwrite Wikidata year
+  const protectedSong = wd.mergeAudioHintPreservingYear(boRhap, {
+    year: 2018,
+    resolvedPreviewUrl: "https://audio-ssl.itunes.apple.com/sample.m4a",
+    audioVerified: true
+  });
+  assert.equal(protectedSong.year, 1975, "Remaster protection must strictly preserve Wikidata year");
+  assert.equal(protectedSong._audioVerified, true);
+});
+
+test("Wikidata Dynamic Playlists: adaptive retry (< 25 songs), 24h localStorage cache, and error handling", async () => {
+  const wd = require("../web/static/wikidata-music.js");
+
+  const makeMockBindings = (count, offset = 0) =>
+    Array.from({ length: count }, (_, i) => ({
+      song: { value: `http://www.wikidata.org/entity/Q${1000 + offset + i}` },
+      songLabel: { value: `Hit Song ${offset + i} (song)` },
+      artistLabel: { value: `Band ${offset + i}` },
+      year: { value: String(1980 + (i % 10)) },
+      popularity: { value: String(30 - (i % 10)) }
+    }));
+
+  const storeData = new Map();
+  const mockStorage = {
+    getItem: (k) => (storeData.has(k) ? storeData.get(k) : null),
+    setItem: (k, v) => storeData.set(k, String(v))
+  };
+
+  // 1. Adaptive retry: first query returns 10 songs (< 25) -> retries once with halved sitelinks (15 -> 7) and gets 32 songs
+  const seenUrls = [];
+  let callNum = 0;
+  const fetchRetryMock = async (url, init) => {
+    seenUrls.push(decodeURIComponent(url));
+    assert.ok(url.includes("format=json&query="), "Must pass format=json in URL for zero-preflight CORS GET");
+    assert.equal(init && init.headers, undefined, "Direct CORS GET must NOT send custom headers that trigger 403 OPTIONS preflight");
+    callNum += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        results: { bindings: callNum === 1 ? makeMockBindings(10, 0) : makeMockBindings(32, 100) }
+      })
+    };
+  };
+
+  const t0 = 1700000000000;
+  const res1 = await wd.fetchDynamicPlaylist(
+    { theme: "rock", decades: [1980, 1990], difficulty: "party" },
+    { fetchFn: fetchRetryMock, storage: mockStorage, nowMs: t0, maxYear: 2026 }
+  );
+  assert.equal(res1.ok, true);
+  assert.equal(res1.fromCache, false);
+  assert.equal(res1.retriedWithLowerThreshold, true);
+  assert.equal(callNum, 2, "Must perform exactly 1 adaptive retry when < 25 valid songs");
+  assert.ok(seenUrls[0].includes("FILTER(?sitelinks >= 15)"));
+  assert.ok(seenUrls[1].includes("FILTER(?sitelinks >= 7)"));
+  assert.equal(res1.deck.isDynamic, true);
+  assert.equal(res1.deck.name, "Live: Rock · 80er–90er");
+  assert.equal(res1.deck.subtitle, "32 Songs · Party-Hits");
+  assert.equal(res1.deck.sampleArtists.length, 3);
+  assert.ok(storeData.has(`${wd.CACHE_KEY_PREFIX}rock_1980-1990_party`));
+
+  // 2. Cache hit within 24h makes ZERO network calls
+  let cacheFetchCalled = false;
+  const resCached = await wd.fetchDynamicPlaylist(
+    { theme: "rock", decades: [1980, 1990], difficulty: "party" },
+    {
+      fetchFn: async () => { cacheFetchCalled = true; throw new Error("Should not fetch"); },
+      storage: mockStorage,
+      nowMs: t0 + 60 * 60 * 1000
+    }
+  );
+  assert.equal(resCached.ok, true);
+  assert.equal(resCached.fromCache, true);
+  assert.equal(cacheFetchCalled, false);
+  assert.equal(resCached.deck.songs.length, 32);
+
+  // 3. Too few songs (< 15 even after retry) returns clean German error
+  const resTooFew = await wd.fetchDynamicPlaylist(
+    { theme: "esc", decades: [1960], difficulty: "expert" },
+    {
+      fetchFn: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ results: { bindings: makeMockBindings(6, 500) } })
+      }),
+      storage: mockStorage,
+      nowMs: t0
+    }
+  );
+  assert.equal(resTooFew.ok, false);
+  assert.equal(resTooFew.errorCode, "TOO_FEW_SONGS");
+  assert.ok(resTooFew.errorMessage.includes("Zu wenige Songs"));
+
+  // 4. Network error returns clean German error without SPARQL jargon
+  const resNetErr = await wd.fetchDynamicPlaylist(
+    { theme: "pop", decades: [], difficulty: "standard" },
+    {
+      fetchFn: async () => { throw new Error("Offline"); },
+      storage: mockStorage,
+      nowMs: t0
+    }
+  );
+  assert.equal(resNetErr.ok, false);
+  assert.equal(resNetErr.errorCode, "NETWORK_ERROR");
+  assert.ok(resNetErr.errorMessage.includes("Keine Verbindung"));
+  assert.equal(/sparql/i.test(resNetErr.errorMessage), false);
+});
+
+test("Dynamic Playlists engine silent skip, anti-spoiler, untouched audio.js, and Live-Generator UI / SVG wiring", () => {
+  const { WebGameEngine } = require("../web/static/engine.js");
+  const wd = require("../web/static/wikidata-music.js");
+  const pressIcons = require("../web/static/press-icons.js");
+
+  // Engine integration: dynamic metadata in snapshot + silent discard of unplayable songs
+  const engine = new WebGameEngine();
+  try {
+    const dynSongs = Array.from({ length: 20 }, (_, i) => ({
+      id: `wd_Q${i + 1}_${i + 1}`,
+      title: `Track ${i + 1}`,
+      artist: `Artist ${i + 1}`,
+      year: 1980 + i,
+      eraLabel: "80er",
+      eraHex: "#EC4899",
+      source: "wikidata-dynamic"
+    }));
+    const deck = wd.formatDynamicDeckMeta({ theme: "rock", decades: [1980, 1990], difficulty: "party" }, dynSongs);
+    engine.setActiveDeck(deck);
+    const p1 = engine.joinPlayer("Host", "#F8245B", "🎧");
+
+    const lobbySnap = engine.buildClientState(p1.id);
+    assert.equal(lobbySnap.activeDeckIsDynamic, true);
+    assert.equal(lobbySnap.activeDeckName, "Live: Rock · 80er–90er");
+    assert.equal(lobbySnap.activeDeckSubtitle, "20 Songs · Party-Hits");
+    assert.deepEqual(lobbySnap.activeDeckDynamicFilters, { theme: "rock", themes: ["rock"], decades: [1980, 1990], difficulty: "party" });
+
+    assert.equal(engine.startGame().ok, true);
+    const upcoming = engine.peekUpcomingDynamicSongs(3);
+    assert.equal(upcoming.length, 3);
+    const beforeRemaining = engine.state.remainingSongsInDeck;
+
+    // Silent discard from drawPile reduces remainingSongsInDeck without altering active turn
+    const activeBefore = engine.state.currentMysterySong.id;
+    const discardPileRes = engine.discardUnplayableDynamicSong(upcoming[1].id);
+    assert.equal(discardPileRes.ok, true);
+    assert.equal(discardPileRes.removedFrom, "drawPile");
+    assert.equal(engine.state.remainingSongsInDeck, beforeRemaining - 1);
+    assert.equal(engine.state.currentMysterySong.id, activeBefore);
+
+    // Silent discard of unplayable active turn song advances transparently to next song
+    const discardCurRes = engine.discardUnplayableDynamicSong(activeBefore);
+    assert.equal(discardCurRes.ok, true);
+    assert.equal(discardCurRes.removedFrom, "currentTurn");
+    assert.notEqual(engine.state.currentMysterySong.id, activeBefore);
+
+    // Anti-spoiler strictly preserved in TURN_ACTIVE
+    const activeSnap = engine.buildClientState(p1.id);
+    assert.equal(activeSnap.phase, "TURN_ACTIVE");
+    assert.equal(activeSnap.mysteryCard, null);
+    assert.equal(activeSnap.reveal, null);
+  } finally {
+    engine.returnToLobby();
+  }
+
+  // Wiring & SVG verification across files
+  const bootstrapJs = fs.readFileSync(path.resolve("web/static/bootstrap.js"), "utf8");
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const hostUiJs = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const indexHtml = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+
+  assert.ok(bootstrapJs.includes("./static/wikidata-music.js"));
+  assert.ok(indexHtml.includes('id="icon-dynamic-list"'));
+  assert.ok(pressIcons.SVG_DYNAMIC_LIST_20.includes('viewBox="0 0 20 20"'));
+  assert.ok(pressIcons.SVG_DYNAMIC_PLAYLIST_48.includes('viewBox="0 0 48 48"'));
+  assert.ok(wizardJs.includes("Live-Generator"));
+  assert.ok(wizardJs.includes("Suche passende Songs…"));
+  assert.ok(wizardJs.includes("Zu kuratierten Playlists"));
+  assert.ok(wizardJs.includes("isLivePlaylistReady()"));
+  assert.equal(/SPARQL/i.test(wizardJs), false, "User-facing wizard UI must not leak technical SPARQL jargon");
+  assert.ok(hostUiJs.includes("prefetchUpcomingDynamicSongs"));
+  assert.ok(hostUiJs.includes("maybeSilentSkipUnplayableActiveSong"));
+  assert.ok(appJs.includes("state.activeDeckIsDynamic"));
+  assert.ok(appJs.includes("SVG_DYNAMIC_PLAYLIST_48"));
+  assert.ok(hostCss.includes(".tl-live-builder-card"));
+});
+
+test("Chart-Hits by Country (Top 10/30/100 difficulty), Live Wikidata Categories, and Android local proxy wiring", async () => {
+  const wd = require("../web/static/wikidata-music.js");
+
+  // 1. Chart-Hits difficulty mapping: party=Top 10 (Leicht), standard=Top 30 (Normal), expert=Top 100 (Schwer)
+  assert.equal(wd.getDifficultyMeta("party", "charts").maxRank, 10);
+  assert.equal(wd.getDifficultyMeta("party", "charts").label, "Top 10");
+  assert.equal(wd.getDifficultyMeta("party", "charts").badge, "Leicht");
+  assert.equal(wd.getDifficultyMeta("standard", "charts").maxRank, 30);
+  assert.equal(wd.getDifficultyMeta("standard", "charts").label, "Top 30");
+  assert.equal(wd.getDifficultyMeta("standard", "charts").badge, "Normal");
+  assert.equal(wd.getDifficultyMeta("expert", "charts").maxRank, 100);
+  assert.equal(wd.getDifficultyMeta("expert", "charts").label, "Top 100");
+  assert.equal(wd.getDifficultyMeta("expert", "charts").badge, "Schwer");
+
+  // Country normalization & filter signature / cache key differentiation
+  assert.equal(wd.normalizeCountry("de"), "DE");
+  assert.equal(wd.normalizeCountry("invalid"), "DE");
+  assert.notEqual(
+    wd.filtersSignature({ theme: "charts", country: "DE", decades: [1990], difficulty: "standard" }),
+    wd.filtersSignature({ theme: "charts", country: "US", decades: [1990], difficulty: "standard" })
+  );
+
+  // 2. de.wikipedia.org Chart parser reads peak rank BEFORE Jahrescharts
+  const dePage = {
+    pageid: 42,
+    title: "Earth Song",
+    revisions: [{
+      slots: {
+        main: {
+          "*": `{{Infobox Song
+| Titel = Earth Song
+| Interpret = [[Michael Jackson]]
+| Veröffentlichung = [[Musikjahr 1995|27. November 1995]]
+}}
+{{Chartplatzierungen
+| Titel = Chartplatzierungen
+|{{Charts|DEU-S|1|Jahr=1995|36}}
+|{{Charts|AUT|2|25}}
+}}
+{{Chartplatzierungen
+| Titel = Jahrescharts
+| Jahr = 1995
+|{{Charts|DEU-S|48}}
+}}`
+        }
+      }
+    }]
+  };
+  const parsedDe = wd.parseDeWikiChartPage(dePage, wd.getCountryMeta("DE"));
+  assert.equal(parsedDe.title, "Earth Song");
+  assert.equal(parsedDe.artist, "Michael Jackson");
+  assert.equal(parsedDe.year, 1995);
+  assert.equal(parsedDe.chartRank, 1, "Must read weekly peak rank #1 before Jahrescharts #48");
+
+  // 3. en.wikipedia.org Chart parser extracts year from {{Start date|YYYY|MM|DD}}
+  const enPage = {
+    pageid: 99,
+    title: "Alors on danse",
+    revisions: [{
+      slots: {
+        main: {
+          "*": `{{Infobox song
+| name = Alors on danse
+| artist = [[Stromae]]
+| released = {{Start date|2009|09|26}}
+}}
+{{Single chart|France|1|artist=Stromae|song=Alors on danse}}`
+        }
+      }
+    }]
+  };
+  const parsedFr = wd.parseEnWikiChartPage(enPage, wd.getCountryMeta("FR"));
+  assert.equal(parsedFr.title, "Alors on danse");
+  assert.equal(parsedFr.artist, "Stromae");
+  assert.equal(parsedFr.year, 2009);
+  assert.equal(parsedFr.chartRank, 1);
+
+  // 4. Chart-Hits strict Top 10 vs Top 30 vs Top 100 filtering via fetchDynamicPlaylist
+  const makeChartPages = () => {
+    const pages = {};
+    for (let i = 1; i <= 40; i++) {
+      const rank = i <= 16 ? ((i - 1) % 10) + 1 : (i <= 28 ? 11 + (i % 20) : 31 + (i % 65));
+      pages[String(i)] = {
+        pageid: 500 + i,
+        title: `Chart Song ${i}`,
+        revisions: [{
+          slots: {
+            main: {
+              "*": `{{Infobox Song\n| Titel = Chart Hit ${i}\n| Interpret = [[Chart Artist ${i}]]\n| Veröffentlichung = 199${i % 10}\n}}\n{{Charts|DEU-S|${rank}|Jahr=199${i % 10}}}`
+            }
+          }
+        }]
+      };
+    }
+    return { query: { pages } };
+  };
+
+  const mockChartFetch = async (url, init) => {
+    assert.equal(init && init.headers, undefined, "Chart Wikipedia fetch must send zero custom headers");
+    assert.ok(url.includes("origin=*"), "Chart Wikipedia fetch must include origin=*");
+    return { ok: true, status: 200, json: async () => makeChartPages() };
+  };
+
+  const storeMap = new Map();
+  const mockStore = {
+    getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => storeMap.set(k, String(v))
+  };
+
+  const top10Res = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [1990], difficulty: "party" },
+    { fetchFn: mockChartFetch, storage: mockStore, nowMs: 1700000000000 }
+  );
+  assert.equal(top10Res.ok, true);
+  assert.equal(top10Res.deck.name, "Live: Charts DE (Top 10) · 90er");
+  assert.equal(top10Res.deck.subtitle, `${top10Res.deck.songs.length} Songs · Top 10 (Leicht)`);
+  assert.ok(top10Res.deck.songs.every((s) => s.chartRank >= 1 && s.chartRank <= 10 && s.chartCountry === "DE"));
+
+  const top30Res = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [1990], difficulty: "standard" },
+    { fetchFn: mockChartFetch, storage: mockStore, nowMs: 1700000000000 }
+  );
+  assert.equal(top30Res.ok, true);
+  assert.equal(top30Res.deck.name, "Live: Charts DE (Top 30) · 90er");
+  assert.ok(top30Res.deck.songs.every((s) => s.chartRank >= 1 && s.chartRank <= 30));
+  assert.ok(top30Res.deck.songs.some((s) => s.chartRank > 10));
+
+  const top100Res = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [1990], difficulty: "expert" },
+    { fetchFn: mockChartFetch, storage: mockStore, nowMs: 1700000000000 }
+  );
+  assert.equal(top100Res.ok, true);
+  assert.equal(top100Res.deck.name, "Live: Charts DE (Top 100) · 90er");
+  assert.ok(top100Res.deck.songs.some((s) => s.chartRank > 30));
+
+  // 5. Dynamic Wikidata categories discovery + whitelist safety + caching
+  const catRes = await wd.fetchDynamicCategories({
+    fetchFn: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        results: {
+          bindings: [
+            { genre: { value: "http://www.wikidata.org/entity/Q37073" }, genreLabel: { value: "Popmusik" }, cnt: { value: "136" } },
+            { genre: { value: "http://www.wikidata.org/entity/Q38848" }, genreLabel: { value: "Heavy Metal" }, cnt: { value: "109" } },
+            { genre: { value: "http://www.wikidata.org/entity/Q58339" }, genreLabel: { value: "Disco" }, cnt: { value: "78" } },
+            { genre: { value: "http://www.wikidata.org/entity/Q1344" }, genreLabel: { value: "Oper" }, cnt: { value: "172" } },
+            { genre: { value: "http://www.wikidata.org/entity/Q999999" }, genreLabel: { value: "Q999999" }, cnt: { value: "60" } }
+          ]
+        }
+      })
+    }),
+    storage: mockStore,
+    nowMs: 1700000000000
+  });
+  assert.equal(catRes.ok, true);
+  assert.deepEqual(catRes.categories.map((c) => c.label), ["Metal", "Disco"]);
+  const metalQ = wd.buildSparqlQuery({ theme: "genre_Q38848", themeLabel: "Metal", decades: [1980], difficulty: "standard" });
+  assert.ok(metalQ.includes("?song wdt:P136 wd:Q38848 ."));
+  // Injection attempt on genre_ prefix must fall back to "all"
+  assert.equal(wd.normalizeTheme("genre_Q38848;DROP"), "all");
+
+  // 6. UI & Android LocalStaticWebServer wiring
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+  const serverKt = fs.readFileSync(path.resolve("app/src/main/java/com/example/LocalStaticWebServer.kt"), "utf8");
+  assert.ok(wizardJs.includes("data-live-country"));
+  assert.ok(wizardJs.includes("Chart-Platzierung"));
+  assert.ok(wizardJs.includes("ensureLiveCategoriesLoaded"));
+  assert.ok(hostCss.includes(".tl-live-country-field"));
+  assert.ok(hostCss.includes(".tl-live-diff-btn.is-chart-tier"));
+  assert.ok(serverKt.includes('"__tuneline_wikidata"'));
+  assert.ok(serverKt.includes('"__tuneline_wiki"'));
+  assert.ok(serverKt.includes('lang != "de" && lang != "en"'));
+});
+
+test("Multi-Genre Live-Generator: normalizeThemes, VALUES/UNION SPARQL, balanced multi-genre fetch & deck naming", async () => {
+  const wd = require("../web/static/wikidata-music.js");
+
+  // 1. Normalization & order-independent signatures/cache keys
+  assert.deepEqual(wd.normalizeThemes(["rock", "pop"]), ["pop", "rock"]);
+  assert.deepEqual(wd.normalizeThemes(["all", "rock", "hiphop"]), ["hiphop", "rock"]);
+  assert.deepEqual(wd.normalizeThemes(["charts"]), ["charts"]);
+  assert.deepEqual(wd.normalizeThemes([]), ["all"]);
+  assert.equal(
+    wd.filtersSignature({ themes: ["rock", "pop"], decades: [1980], difficulty: "standard" }),
+    wd.filtersSignature({ themes: ["pop", "rock"], decades: [1980], difficulty: "standard" })
+  );
+  assert.equal(
+    wd.buildCacheKey({ themes: ["rock", "pop"], decades: [1980], difficulty: "standard" }),
+    wd.buildCacheKey({ themes: ["pop", "rock"], decades: [1980], difficulty: "standard" })
+  );
+
+  // 2. VALUES ?genre for multiple P136 genres & UNION when mixing with Deutsch/Eurovision
+  const qMulti = wd.buildSparqlQuery({
+    themes: ["rock", "pop", "genre_Q38848"],
+    themeLabels: { genre_Q38848: "Metal" },
+    decades: [1980, 1990],
+    difficulty: "standard"
+  });
+  assert.ok(qMulti.includes("VALUES ?genre { wd:Q38848 wd:Q37073 wd:Q11399 }"));
+  assert.ok(qMulti.includes("?song wdt:P136 ?genre ."));
+
+  const qUnion = wd.buildSparqlQuery({
+    themes: ["rock", "german"],
+    decades: [1990],
+    difficulty: "standard"
+  });
+  assert.ok(qUnion.includes("UNION"));
+  assert.ok(qUnion.includes("wdt:P136 wd:Q11399"));
+  assert.ok(qUnion.includes("wdt:P407 wd:Q188"));
+
+  // 3. Balanced multi-genre fetch executes per-genre queries with each genre's threshold & merges cleanly
+  const seenQueries = [];
+  const mockMultiFetch = async (url) => {
+    const decoded = decodeURIComponent(url);
+    seenQueries.push(decoded);
+    const isGerman = decoded.includes("wdt:P407 wd:Q188");
+    const prefix = isGerman ? "DE" : "RK";
+    const bindings = Array.from({ length: 15 }, (_, i) => ({
+      song: { value: `http://www.wikidata.org/entity/Q${isGerman ? 5000 + i : 6000 + i}` },
+      songLabel: { value: `${prefix} Hit ${i}` },
+      artistLabel: { value: `${prefix} Band ${i}` },
+      year: { value: String(1980 + (i % 10)) },
+      popularity: { value: "25" }
+    }));
+    return { ok: true, status: 200, json: async () => ({ results: { bindings } }) };
+  };
+
+  const storeMap = new Map();
+  const mockStore = {
+    getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => storeMap.set(k, String(v))
+  };
+
+  const res = await wd.fetchDynamicPlaylist(
+    { themes: ["rock", "german"], decades: [1980], difficulty: "party" },
+    { fetchFn: mockMultiFetch, storage: mockStore, nowMs: 1700000000000 }
+  );
+  assert.equal(res.ok, true);
+  assert.equal(seenQueries.length, 2, "Must query both selected genres independently for balanced mixing");
+  assert.ok(seenQueries.some((q) => q.includes("wdt:P407 wd:Q188") && q.includes("FILTER(?sitelinks >= 4)")));
+  assert.ok(seenQueries.some((q) => q.includes("wdt:P136 wd:Q11399") && q.includes("FILTER(?sitelinks >= 15)")));
+  assert.equal(res.deck.songs.length, 30);
+  assert.equal(res.deck.name, "Live: Deutsch & Rock · 80er");
+  assert.equal(res.deck.summaryTag, "Deutsch, Rock (80er)");
+  assert.deepEqual(res.deck.dynamicFilters.themes, ["german", "rock"]);
+
+  // 4. Compact formatting for 3+ genres
+  assert.equal(
+    wd.formatThemesCompact(["pop", "rock", "hiphop"]),
+    "Hip-Hop, Pop +1"
+  );
+
+  // 5. UI multi-select wiring
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+  assert.ok(wizardJs.includes("Mehrfachauswahl möglich"));
+  assert.ok(wizardJs.includes("tl-live-count-pill"));
+  assert.ok(hostCss.includes(".tl-live-count-pill"));
+});
+
+
+
+
 
 
 

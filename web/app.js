@@ -2030,18 +2030,23 @@
 
     const playlistChip = $("lobbyChipPlaylist");
     const playlistChipIconEl = $("lobbyPlaylistChipIcon");
+    const isDynamicMusic = !isHeadline && !!state.activeDeckIsDynamic;
     if (playlistChipIconEl && !cachedMusicPlaylistChipSvg) {
       cachedMusicPlaylistChipSvg = playlistChipIconEl.innerHTML;
     }
     if (playlistChipIconEl) {
       const icons = pressIcons();
+      playlistChipIconEl.classList.toggle("is-dynamic-live", isDynamicMusic);
       if (isHeadline && icons && icons.SVG_TOPICS_48) {
         playlistChipIconEl.innerHTML = icons.SVG_TOPICS_48.replace('width="48" height="48"', 'width="22" height="22"');
+      } else if (isDynamicMusic && icons && icons.SVG_DYNAMIC_PLAYLIST_48) {
+        playlistChipIconEl.innerHTML = icons.SVG_DYNAMIC_PLAYLIST_48.replace('width="48" height="48"', 'width="24" height="24"');
       } else if (cachedMusicPlaylistChipSvg) {
         playlistChipIconEl.innerHTML = cachedMusicPlaylistChipSvg;
       }
     }
     if (playlistChip) {
+      playlistChip.classList.toggle("is-dynamic-live", isDynamicMusic);
       playlistChip.setAttribute(
         "aria-label",
         isHeadline
@@ -2053,7 +2058,12 @@
     if (playlistChipVal) {
       const deckName = state.activeDeckName || (isHeadline ? "Alle Schlagzeilen" : "Playlist");
       const songCount = state.totalSongsInDeck || 0;
-      playlistChipVal.textContent = songCount > 0 ? `${deckName} (${songCount})` : deckName;
+      if (isDynamicMusic) {
+        const subText = state.activeDeckSubtitle || (songCount > 0 ? `${songCount} Songs` : "");
+        playlistChipVal.innerHTML = `<span class="lobby-chip-title-main">${escapeHtml(deckName)}</span>${subText ? `<span class="lobby-chip-title-sub">${escapeHtml(subText)}</span>` : ""}`;
+      } else {
+        playlistChipVal.textContent = songCount > 0 ? `${deckName} (${songCount})` : deckName;
+      }
     }
     const playlistChipEdit = $("lobbyPlaylistChipEdit");
     if (playlistChipEdit) playlistChipEdit.textContent = editCue;

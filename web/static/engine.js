@@ -1303,6 +1303,74 @@
       return { ok: true };
     }
 
+    /**
+     * Returns up to `count` upcoming songs from the draw pile that originate from
+     * the Wikidata live generator so the Host can silently prefetch audio previews.
+     */
+    peekUpcomingDynamicSongs(count = 3) {
+      const limit = Math.max(1, Math.min(12, Number(count) || 3));
+      const out = [];
+      for (let i = 0; i < this.drawPile.length && out.length < limit; i++) {
+        const s = this.drawPile[i];
+        if (s && s.source === "wikidata-dynamic") {
+          out.push(s);
+        }
+      }
+      return out;
+    }
+
+    /**
+     * Silently removes a `wikidata-dynamic` song whose audio preview could not be
+     * resolved — either from the upcoming draw pile or (if currently active) by
+     * transparently advancing to the next playable song without error messages.
+     */
+    discardUnplayableDynamicSong(songId) {
+      if (!songId) return { ok: false, removedFrom: null };
+      const idx = this.drawPile.findIndex((s) => s && s.id === songId && s.source === "wikidata-dynamic");
+      if (idx >= 0) {
+        this.drawPile.splice(idx, 1);
+        this._commit({
+          remainingSongsInDeck: this.drawPile.length
+        });
+        return { ok: true, removedFrom: "drawPile", remaining: this.drawPile.length };
+      }
+
+      if (
+        this.state.phase === "TURN_ACTIVE" &&
+        this.state.currentMysterySong &&
+        this.state.currentMysterySong.id === songId &&
+        this.state.currentMysterySong.source === "wikidata-dynamic" &&
+        this.drawPile.length > 0
+      ) {
+        this._stopTimer();
+        const isHeadline = this.isHeadlineMode();
+        this.turnStartedAtMs = this.clockNowMs();
+        this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
+        const drawn = this.drawPile.shift();
+        const turnSec = this.state.settings.turnDurationSec;
+        const timerState = turnSec > 0
+          ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
+          : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
+
+        this._commit({
+          currentMysterySong: drawn,
+          pendingSlotIndex: null,
+          pendingObjection: null,
+          spectatorBets: {},
+          battleSubmissions: {},
+          sureActiveByPlayer: {},
+          remainingSongsInDeck: this.drawPile.length,
+          timer: timerState
+        });
+        if (!isHeadline) {
+          this.onTurnSongChanged(drawn, !!this.state.settings.autoPlayOnTurnStart);
+        }
+        return { ok: true, removedFrom: "currentTurn", remaining: this.drawPile.length };
+      }
+
+      return { ok: false, removedFrom: null };
+    }
+
     returnToLobby() {
       this._stopTimer();
       this.turnStartedAtMs = 0;
@@ -1881,6 +1949,10 @@
         activeDeckCategory: this.activeDeck ? (this.activeDeck.category || null) : null,
         activeDeckSubtitle: this.activeDeck ? (this.activeDeck.subtitle || "") : "",
         activeDeckAccentHex: this.activeDeck ? (this.activeDeck.accentHex || "#FF4D6D") : "#FF4D6D",
+        activeDeckIsDynamic: Boolean(this.activeDeck && this.activeDeck.isDynamic),
+        activeDeckDynamicFilters: (this.activeDeck && this.activeDeck.isDynamic && this.activeDeck.dynamicFilters)
+          ? Object.assign({}, this.activeDeck.dynamicFilters)
+          : null,
         totalSongsInDeck: st.totalSongsInDeck,
         remainingSongsInDeck: st.remainingSongsInDeck,
         roundNumber: st.roundNumber,

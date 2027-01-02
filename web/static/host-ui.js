@@ -180,6 +180,14 @@
   let preloadHeadlinesPromise = null;
   let lastMusicDeckId = null;
   let lastHeadlineDeckId = "hl_world";
+  let activeDynamicDeck = null;
+  let dynamicPrefetch = {
+    gen: 0,
+    inFlight: new Set(),
+    verifiedIds: new Set(),
+    silentSkipBurst: 0,
+    lastTurnKey: ""
+  };
   let gameEngine = null;
   let audioController = null;
   let hostServer = null;
@@ -1211,6 +1219,123 @@
       customDecks = root.TuneLineImporter.loadCustomDecks();
     }
     allDecks = builtInDecks.concat(customDecks);
+    if (!activeDynamicDeck && root.TuneLineWikidataMusic && typeof root.TuneLineWikidataMusic.loadLastDynamicDeck === "function") {
+      activeDynamicDeck = root.TuneLineWikidataMusic.loadLastDynamicDeck();
+    }
+  }
+
+  function getDynamicDeck() {
+    if (!activeDynamicDeck && root.TuneLineWikidataMusic && typeof root.TuneLineWikidataMusic.loadLastDynamicDeck === "function") {
+      activeDynamicDeck = root.TuneLineWikidataMusic.loadLastDynamicDeck();
+    }
+    return activeDynamicDeck;
+  }
+
+  function setActiveDynamicDeck(deck) {
+    if (deck && deck.isDynamic && Array.isArray(deck.songs) && deck.songs.length > 0) {
+      activeDynamicDeck = deck;
+      if (root.TuneLineWikidataMusic && typeof root.TuneLineWikidataMusic.saveLastDynamicDeck === "function") {
+        root.TuneLineWikidataMusic.saveLastDynamicDeck(deck);
+      }
+    }
+  }
+
+  function findMusicDeckById(deckId) {
+    const dyn = getDynamicDeck();
+    if (deckId && dyn && dyn.id === deckId) return dyn;
+    if (deckId) {
+      const found = allDecks.find((d) => d.id === deckId);
+      if (found) return found;
+    }
+    return allDecks[0] || dyn || null;
+  }
+
+  function resetDynamicPrefetch() {
+    dynamicPrefetch.gen += 1;
+    dynamicPrefetch.inFlight.clear();
+    dynamicPrefetch.verifiedIds.clear();
+    dynamicPrefetch.silentSkipBurst = 0;
+    dynamicPrefetch.lastTurnKey = "";
+  }
+
+  /**
+   * Host-only silent background prefetcher for Wikidata dynamic playlists.
+   * Resolves previews for the next 2–3 unresolved songs in `drawPile`, silently
+   * discards songs with no resolvable preview, and strictly preserves `song.year`
+   * (Remaster Protection). Never modifies existing audio.js playback behavior.
+   */
+  function prefetchUpcomingDynamicSongs() {
+    if (role !== "host" || !gameEngine || !audioController) return;
+    if (gameEngine.isHeadlineMode()) return;
+    if (!gameEngine.activeDeck || !gameEngine.activeDeck.isDynamic) return;
+    const phase = gameEngine.state && gameEngine.state.phase;
+    if (phase !== "TURN_ACTIVE" && phase !== "TURN_OBJECTION" && phase !== "TURN_REVEALED") return;
+    if (typeof gameEngine.peekUpcomingDynamicSongs !== "function") return;
+    if (typeof audioController.resolvePreviewUrl !== "function") return;
+
+    const gen = dynamicPrefetch.gen;
+    const candidates = gameEngine.peekUpcomingDynamicSongs(8);
+    let readyOrPending = 0;
+    for (const c of candidates) {
+      if (dynamicPrefetch.verifiedIds.has(c.id) || dynamicPrefetch.inFlight.has(c.id)) {
+        readyOrPending += 1;
+      }
+    }
+
+    const TARGET_BUFFER = 3;
+    for (const song of candidates) {
+      if (readyOrPending >= TARGET_BUFFER) break;
+      if (!song || !song.id) continue;
+      if (dynamicPrefetch.verifiedIds.has(song.id) || dynamicPrefetch.inFlight.has(song.id)) continue;
+
+      readyOrPending += 1;
+      dynamicPrefetch.inFlight.add(song.id);
+      const wikidataYear = song.year;
+
+      Promise.resolve()
+        .then(() => audioController.resolvePreviewUrl(song))
+        .then((previewUrl) => {
+          dynamicPrefetch.inFlight.delete(song.id);
+          if (gen !== dynamicPrefetch.gen || role !== "host" || !gameEngine) return;
+          // Remaster Protection: original Wikidata year must NEVER change
+          if (song.year !== wikidataYear) {
+            song.year = wikidataYear;
+          }
+          if (previewUrl) {
+            dynamicPrefetch.verifiedIds.add(song.id);
+            // Only cache non-expiring preview URLs (audio.js ignores expiring dzcdn.net URLs by design)
+            if (!/dzcdn\.net/i.test(previewUrl) && !song.previewUrl) {
+              song.previewUrl = previewUrl;
+            }
+          } else if (typeof gameEngine.discardUnplayableDynamicSong === "function") {
+            gameEngine.discardUnplayableDynamicSong(song.id);
+            // Immediately top up the prefetch buffer with the next candidate
+            setTimeout(() => {
+              if (gen === dynamicPrefetch.gen) prefetchUpcomingDynamicSongs();
+            }, 0);
+          }
+        })
+        .catch(() => {
+          dynamicPrefetch.inFlight.delete(song.id);
+        });
+    }
+  }
+
+  function maybeSilentSkipUnplayableActiveSong() {
+    if (role !== "host" || !gameEngine || !audioController) return;
+    if (gameEngine.isHeadlineMode()) return;
+    if (gameEngine.state.phase !== "TURN_ACTIVE") return;
+    const curSong = gameEngine.state.currentMysterySong;
+    if (!curSong || curSong.source !== "wikidata-dynamic") return;
+    if (!audioController.state || audioController.state.status !== "ERROR") return;
+    if (audioController.currentSong && audioController.currentSong.id !== curSong.id) return;
+    if (dynamicPrefetch.silentSkipBurst >= 5) return;
+    if (!gameEngine.drawPile || gameEngine.drawPile.length === 0) return;
+
+    dynamicPrefetch.silentSkipBurst += 1;
+    if (typeof gameEngine.discardUnplayableDynamicSong === "function") {
+      gameEngine.discardUnplayableDynamicSong(curSong.id);
+    }
   }
 
   function ensureHeadlineDecksLoaded() {
@@ -1329,7 +1454,7 @@
     } else {
       refreshDeckListsFromStorage();
       const targetId = explicitDeckId || lastMusicDeckId;
-      const chosen = allDecks.find((d) => d.id === targetId) || allDecks[0] || null;
+      const chosen = findMusicDeckById(targetId);
       if (chosen) {
         lastMusicDeckId = chosen.id;
         gameEngine.setActiveDeck(chosen);
@@ -1360,6 +1485,8 @@
     return {
       getBuiltInDecks: () => builtInDecks,
       getCustomDecks: () => customDecks,
+      getDynamicDeck: () => getDynamicDeck(),
+      setDynamicDeck: (deck) => setActiveDynamicDeck(deck),
       getHeadlineDecks: () => headlineDecks,
       getHeadlineLiveStatus: () => headlineLiveStatus,
       refreshLiveHeadlines: (cb) => refreshLiveHeadlines(cb),
@@ -1405,6 +1532,7 @@
         if (gameEngine) gameEngine.onAudioStartedPlaying(songId);
       },
       onStateChanged: () => {
+        maybeSilentSkipUnplayableActiveSong();
         if (hostServer) hostServer.broadcastState();
         syncHostTopbarAudioControls();
         renderRoomMenuIfOpen();
@@ -1421,7 +1549,13 @@
       initialSettings,
       onTurnSongChanged: (song, autoPlay) => {
         if (song && audioController) {
+          const turnKey = `${gameEngine ? gameEngine.state.roundNumber : 0}_${gameEngine ? gameEngine.state.activePlayerIndex : 0}`;
+          if (turnKey !== dynamicPrefetch.lastTurnKey) {
+            dynamicPrefetch.lastTurnKey = turnKey;
+            dynamicPrefetch.silentSkipBurst = 0;
+          }
           audioController.prepareAndPlay(song, gameEngine.state.settings.snippetDurationSec, autoPlay);
+          prefetchUpcomingDynamicSongs();
         } else if (audioController) {
           audioController.stop();
         }
@@ -1464,7 +1598,7 @@
         const hlDeck = headlineDecks.find((d) => d.id === saved.headlineDeckId) || headlineDecks[0];
         if (hlDeck) bgEngine.setActiveDeck(hlDeck);
       } else {
-        const fallbackDeck = allDecks.find((d) => d.id === saved.playlistId) || allDecks[0];
+        const fallbackDeck = findMusicDeckById(saved.playlistId);
         if (fallbackDeck) {
           bgEngine.setActiveDeck(fallbackDeck);
         }
@@ -1578,14 +1712,19 @@
     lastMusicDeckId = cleanConfig.playlistId || lastMusicDeckId || (allDecks[0] ? allDecks[0].id : null);
     lastHeadlineDeckId = cleanConfig.headlineDeckId || lastHeadlineDeckId || "hl_world";
 
+    if (config && config.dynamicDeck && config.dynamicDeck.isDynamic) {
+      setActiveDynamicDeck(config.dynamicDeck);
+    }
+
     if (chosenType === "HEADLINES") {
       const chosenHl = headlineDecks.find((d) => d.id === lastHeadlineDeckId) || headlineDecks[0];
       if (chosenHl) {
         gameEngine.setActiveDeck(chosenHl);
       }
     } else {
-      const chosenDeck = allDecks.find((d) => d.id === lastMusicDeckId) || allDecks[0];
+      const chosenDeck = findMusicDeckById(lastMusicDeckId);
       if (chosenDeck) {
+        lastMusicDeckId = chosenDeck.id;
         gameEngine.setActiveDeck(chosenDeck);
       }
     }
@@ -1625,9 +1764,15 @@
   }
 
   function enterLobbyWithConfig(config) {
+    if (config && config.dynamicDeck && config.dynamicDeck.isDynamic) {
+      setActiveDynamicDeck(config.dynamicDeck);
+    }
     const cleanConfig = root.TuneLineSetup
       ? root.TuneLineSetup.saveWizardConfig(config)
       : config;
+    if (config && config.dynamicDeck && config.dynamicDeck.isDynamic) {
+      cleanConfig.dynamicDeck = config.dynamicDeck;
+    }
 
     if (roomInitState === "ready" && preparedHost && preparedHost.roomCode) {
       finalizePreparedHostToLobby(cleanConfig);
@@ -1676,6 +1821,7 @@
         allowSkip: !!saved.hasCompleted,
         initialMode: saved.mode,
         initialPlaylistId: saved.playlistId,
+        initialDynamicDeck: getDynamicDeck(),
         initialRules: saved.rules,
         dataProvider: buildSetupDataProvider(false),
         onFinish: (config) => enterLobbyWithConfig(config),
@@ -1752,6 +1898,9 @@
       initialMode: currentMode,
       initialContentType: currentContentType,
       initialPlaylistId: activePlId || null,
+      initialDynamicDeck: (gameEngine && gameEngine.activeDeck && gameEngine.activeDeck.isDynamic)
+        ? gameEngine.activeDeck
+        : getDynamicDeck(),
       initialHeadlineDeckId: activeHlId || "hl_world",
       initialRules: snap.settings || {},
       dataProvider: buildSetupDataProvider(true),
@@ -1781,10 +1930,14 @@
             }
           } else {
             refreshDeckListsFromStorage();
-            const chosen = allDecks.find((d) => d.id === draft.playlistId);
+            if (draft.dynamicDeck && draft.dynamicDeck.isDynamic && draft.playlistId === draft.dynamicDeck.id) {
+              setActiveDynamicDeck(draft.dynamicDeck);
+            }
+            const chosen = findMusicDeckById(draft.playlistId);
             if (chosen) {
               lastMusicDeckId = chosen.id;
-              if (chosen.id !== gameEngine.state.activeDeckId) {
+              resetDynamicPrefetch();
+              if (chosen.id !== gameEngine.state.activeDeckId || chosen.isDynamic) {
                 gameEngine.setActiveDeck(chosen);
               }
               root.TuneLineImporter.saveActiveDeckId(chosen.id);
@@ -1912,6 +2065,7 @@
       playerTransport = null;
     }
     gameEngine = null;
+    resetDynamicPrefetch();
     hostStatus = { status: "idle", connectedPeers: 0, roomCode: null };
     joinedRoomCode = null;
     menuAccordions = { connDetails: false, guide: false };
@@ -2156,6 +2310,10 @@
         activeDeckName: st.activeDeckName,
         activeDeckSubtitle: gameEngine.activeDeck ? (gameEngine.activeDeck.subtitle || "") : "",
         activeDeckAccentHex: gameEngine.activeDeck ? (gameEngine.activeDeck.accentHex || "#FF4D6D") : "#FF4D6D",
+        activeDeckIsDynamic: Boolean(gameEngine.activeDeck && gameEngine.activeDeck.isDynamic),
+        activeDeckDynamicFilters: (gameEngine.activeDeck && gameEngine.activeDeck.isDynamic && gameEngine.activeDeck.dynamicFilters)
+          ? Object.assign({}, gameEngine.activeDeck.dynamicFilters)
+          : null,
         totalSongsInDeck: st.totalSongsInDeck,
         remainingSongsInDeck: st.remainingSongsInDeck,
         settings: st.settings,
