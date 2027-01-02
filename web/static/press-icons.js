@@ -1638,6 +1638,224 @@
 
   const SVG_EXACT_YEAR_REWARD = renderExactYearRewardSvg({ size: 96 });
 
+  const SVG_FEATURE_OBJECTION = `<svg id="svg-feature-objection" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Einspruch Aktion Animation: Karte gegen 1 Extra klauen">
+  <style>
+    #svg-feature-objection .obj-card {
+      transform-origin: 75px 86px;
+      animation: tlObjCardSteal 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-objection .obj-shield {
+      transform-origin: 147px 24px;
+      animation: tlObjShieldPop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-objection .obj-sonar {
+      transform-origin: 147px 24px;
+      animation: tlObjSonar 4.8s ease-out infinite;
+    }
+    #svg-feature-objection .obj-cost {
+      transform-origin: 114px 24px;
+      animation: tlObjCostPop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-objection .obj-target-arrow {
+      stroke-dasharray: 32;
+      stroke-dashoffset: 32;
+      animation: tlObjArrowDown 4.8s ease-out infinite;
+    }
+    #svg-feature-objection .obj-target-slot {
+      animation: tlObjSlotGlow 4.8s ease-in-out infinite;
+    }
+    #svg-feature-objection .obj-miss {
+      transform-origin: 75px 86px;
+      animation: tlObjMissPop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-objection .obj-arc {
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: tlObjStealArc 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-objection .obj-win {
+      transform-origin: 158px 70px;
+      animation: tlObjWinPop 4.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-objection .obj-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlObjSpark 4.8s ease-out infinite;
+    }
+    @keyframes tlObjCardSteal {
+      0%, 6%   { opacity: 0; transform: translate(0px, -18px) scale(0.86); }
+      16%, 40% { opacity: 1; transform: translate(0px, 0px) scale(1); }
+      49%      { opacity: 1; transform: translate(36px, -24px) rotate(10deg) scale(1.06); }
+      57%      { opacity: 1; transform: translate(72px, 1px) rotate(-2deg) scale(1.03); }
+      62%, 86% { opacity: 1; transform: translate(72px, 0px) rotate(0deg) scale(1); }
+      94%, 100%{ opacity: 0; transform: translate(72px, 0px) scale(0.92); }
+    }
+    @keyframes tlObjShieldPop {
+      0%, 16%  { opacity: 0; transform: scale(0.35); }
+      25%      { opacity: 1; transform: scale(1.12); }
+      30%, 86% { opacity: 1; transform: scale(1); }
+      94%, 100%{ opacity: 0; transform: scale(0.85); }
+    }
+    @keyframes tlObjSonar {
+      0%, 18%  { opacity: 0; transform: scale(0.75); }
+      24%      { opacity: 0.8; }
+      42%, 100%{ opacity: 0; transform: scale(1.65); }
+    }
+    @keyframes tlObjCostPop {
+      0%, 20%  { opacity: 0; transform: translateX(8px) scale(0.75); }
+      29%, 86% { opacity: 1; transform: translateX(0px) scale(1); }
+      94%, 100%{ opacity: 0; transform: translateX(0px) scale(0.85); }
+    }
+    @keyframes tlObjArrowDown {
+      0%, 24%  { stroke-dashoffset: 32; opacity: 0; }
+      32%, 84% { stroke-dashoffset: 0; opacity: 1; }
+      92%, 100%{ stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes tlObjSlotGlow {
+      0%, 26%  { stroke: #201547; stroke-opacity: 0.2; fill: transparent; }
+      34%, 54% { stroke: #6E1B8E; stroke-opacity: 0.9; fill: #F3E8FF; }
+      58%, 86% { stroke: #10B981; stroke-opacity: 0.95; fill: #ECFDF5; }
+      94%, 100%{ stroke: #201547; stroke-opacity: 0.2; fill: transparent; }
+    }
+    @keyframes tlObjMissPop {
+      0%, 42%  { opacity: 0; transform: scale(0.2); }
+      50%, 86% { opacity: 1; transform: scale(1); }
+      94%, 100%{ opacity: 0; transform: scale(0.8); }
+    }
+    @keyframes tlObjStealArc {
+      0%, 40%  { stroke-dashoffset: 100; opacity: 0; }
+      44%      { opacity: 0.9; }
+      58%, 84% { stroke-dashoffset: 0; opacity: 0.85; }
+      92%, 100%{ stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes tlObjWinPop {
+      0%, 56%  { opacity: 0; transform: scale(0); }
+      65%      { opacity: 1; transform: scale(1.18); }
+      71%, 86% { opacity: 1; transform: scale(1); }
+      94%, 100%{ opacity: 0; transform: scale(0); }
+    }
+    @keyframes tlObjSpark {
+      0%, 58%  { opacity: 0; transform: scale(0) rotate(-30deg); }
+      68%      { opacity: 1; transform: scale(1.15) rotate(12deg); }
+      82%      { opacity: 0.9; transform: scale(0.95) rotate(24deg); }
+      92%, 100%{ opacity: 0; transform: scale(0) rotate(40deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-feature-objection * { animation: none !important; }
+      #svg-feature-objection .obj-card { opacity: 1; transform: translate(72px, 0px); }
+      #svg-feature-objection .obj-shield,
+      #svg-feature-objection .obj-cost,
+      #svg-feature-objection .obj-miss,
+      #svg-feature-objection .obj-win,
+      #svg-feature-objection .obj-spark { opacity: 1; transform: none; }
+      #svg-feature-objection .obj-target-arrow,
+      #svg-feature-objection .obj-arc { opacity: 0.85; stroke-dashoffset: 0; }
+      #svg-feature-objection .obj-target-slot { stroke: #10B981; stroke-opacity: 0.9; fill: #ECFDF5; }
+      #svg-feature-objection .obj-sonar { opacity: 0; }
+    }
+  </style>
+  <g>
+    <circle cx="35" cy="25" r="9.5" fill="#1DC2E8" stroke="#201547" stroke-width="2.2" />
+    <circle cx="35" cy="25" r="3" fill="#FFFFFF" />
+    <path d="M 46 27 Q 68 32 73 61" fill="none" stroke="#1DC2E8" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.7" />
+  </g>
+  <circle class="obj-sonar" cx="147" cy="24" r="13" fill="none" stroke="#F8245B" stroke-width="2.4" />
+  <g class="obj-cost">
+    <rect x="96" y="16" width="34" height="16" rx="8" fill="#201547" />
+    <path d="M 105 19.6 L 106.2 22.1 L 108.9 22.4 L 106.9 24.3 L 107.4 27 L 105 25.6 L 102.6 27 L 103.1 24.3 L 101.1 22.4 L 103.8 22.1 Z" fill="#FFC814" />
+    <text x="119.5" y="27.3" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">-1</text>
+  </g>
+  <g class="obj-shield">
+    <path d="M 147 11 L 158 15.6 V 23.2 C 158 29.5 153.2 33.8 147 36.2 C 140.8 33.8 136 29.5 136 23.2 V 15.6 Z" fill="#F8245B" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+    <line x1="147" y1="17.5" x2="147" y2="25.2" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+    <circle cx="147" cy="29.8" r="1.6" fill="#FFC814" />
+  </g>
+  <path class="obj-target-arrow" d="M 147 41 V 61 M 143.5 57.5 L 147 61.5 L 150.5 57.5" fill="none" stroke="#6E1B8E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="14" y1="86" x2="166" y2="86" stroke="#1DC2E8" stroke-width="3.8" stroke-linecap="round" />
+  <circle cx="14" cy="86" r="2.8" fill="#1DC2E8" />
+  <circle cx="166" cy="86" r="2.8" fill="#1DC2E8" />
+  <g>
+    <rect x="24" y="70" width="22" height="32" rx="4.5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="28" y="74" width="14" height="4.5" rx="1.8" fill="#1DC2E8" />
+    <rect x="29" y="84" width="12" height="2.8" rx="1.4" fill="#201547" />
+    <rect x="31" y="90" width="8" height="2.4" rx="1.2" fill="#201547" opacity="0.35" />
+    <rect x="104" y="70" width="22" height="32" rx="4.5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="108" y="74" width="14" height="4.5" rx="1.8" fill="#FFC814" />
+    <rect x="109" y="84" width="12" height="2.8" rx="1.4" fill="#201547" />
+    <rect x="111" y="90" width="8" height="2.4" rx="1.2" fill="#201547" opacity="0.35" />
+  </g>
+  <rect x="64" y="70" width="22" height="32" rx="4.5" fill="none" stroke="#201547" stroke-opacity="0.2" stroke-width="1.8" stroke-dasharray="3 3" />
+  <rect class="obj-target-slot" x="136" y="70" width="22" height="32" rx="4.5" fill="none" stroke="#201547" stroke-opacity="0.2" stroke-width="2" stroke-dasharray="3 3" />
+  <g class="obj-miss">
+    <circle cx="75" cy="86" r="7.5" fill="#FFF0F4" stroke="#F8245B" stroke-width="2" />
+    <path d="M 72.3 83.3 L 77.7 88.7 M 77.7 83.3 L 72.3 88.7" stroke="#F8245B" stroke-width="2" stroke-linecap="round" />
+  </g>
+  <path class="obj-arc" pathLength="100" d="M 75 66 Q 111 42 145 64" fill="none" stroke="#6E1B8E" stroke-width="2.6" stroke-linecap="round" />
+  <g class="obj-card">
+    <rect x="64" y="70" width="22" height="32" rx="4.5" fill="#F8245B" stroke="#201547" stroke-width="2.3" />
+    <circle cx="75" cy="86" r="5.5" fill="#FFFFFF" />
+    <circle cx="75" cy="86" r="1.9" fill="#201547" />
+  </g>
+  <g class="obj-win">
+    <circle cx="158" cy="70" r="7.5" fill="#10B981" stroke="#201547" stroke-width="1.8" />
+    <path d="M 154.8 70.2 L 157 72.4 L 161.4 67.8" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <path class="obj-spark" fill="#FFC814" d="M 169 51 Q 169.8 55.2 174 56 Q 169.8 56.8 169 61 Q 168.2 56.8 164 56 Q 168.2 55.2 169 51 Z" />
+  <path class="obj-spark" fill="#6E1B8E" d="M 131 54 Q 131.7 57.3 135 58 Q 131.7 58.7 131 62 Q 130.3 58.7 127 58 Q 130.3 57.3 131 54 Z" />
+</svg>`;
+
+  function renderActionObjectionSvg(opts = {}) {
+    const size = Number(opts.size) > 0 ? Number(opts.size) : 32;
+    const svgId = opts.id ? String(opts.id).replace(/[^a-zA-Z0-9_-]/g, "") : "svg-action-objection";
+    return `<svg id="${svgId}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}" role="img" aria-hidden="true">
+  <style>
+    #${svgId} .ao-ring {
+      transform-origin: 16px 16px;
+      animation: tlAoPulse 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+    }
+    #${svgId} .ao-shield {
+      transform-origin: 16px 16px;
+      animation: tlAoWiggle 1.8s ease-in-out infinite;
+    }
+    #${svgId} .ao-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlAoSpark 1.8s ease-in-out infinite;
+    }
+    @keyframes tlAoPulse {
+      0%        { transform: scale(0.85); opacity: 0.85; }
+      65%, 100% { transform: scale(1.42); opacity: 0; }
+    }
+    @keyframes tlAoWiggle {
+      0%, 58%, 100% { transform: rotate(0deg) scale(1); }
+      66%           { transform: rotate(-9deg) scale(1.06); }
+      74%           { transform: rotate(8deg) scale(1.06); }
+      82%           { transform: rotate(-4deg) scale(1.02); }
+      90%           { transform: rotate(0deg) scale(1); }
+    }
+    @keyframes tlAoSpark {
+      0%, 55%, 100% { transform: scale(0.45) rotate(0deg); opacity: 0.35; }
+      74%           { transform: scale(1.15) rotate(35deg); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #${svgId} * { animation: none !important; }
+      #${svgId} .ao-ring { opacity: 0; }
+      #${svgId} .ao-spark { opacity: 1; transform: none; }
+    }
+  </style>
+  <circle class="ao-ring" cx="16" cy="16" r="10.5" fill="none" stroke="#FFC814" stroke-width="2.2" />
+  <g class="ao-shield">
+    <path d="M 16 4.5 L 26 8.8 V 15.8 C 26 21.8 21.6 25.8 16 28 C 10.4 25.8 6 21.8 6 15.8 V 8.8 Z" fill="#F8245B" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+    <path d="M 16 7.5 L 23 10.5 V 15.3" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round" />
+    <line x1="16" y1="10.8" x2="16" y2="17.8" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" />
+    <circle cx="16" cy="22.1" r="1.7" fill="#FFC814" />
+  </g>
+  <path class="ao-spark" fill="#FFC814" d="M 27 2.2 Q 27.5 4.7 30 5.2 Q 27.5 5.7 27 8.2 Q 26.5 5.7 24 5.2 Q 26.5 4.7 27 2.2 Z" />
+</svg>`;
+  }
+
+  const SVG_ACTION_OBJECTION = renderActionObjectionSvg({ size: 32 });
+
   const exported = {
     MONTH_LABELS_DE,
     CATEGORY_META,
@@ -1662,6 +1880,8 @@
     SVG_EXACT_YEAR,
     SVG_SUMMARY,
     SVG_OBJECTION,
+    SVG_FEATURE_OBJECTION,
+    SVG_ACTION_OBJECTION,
     SVG_BET,
     SVG_WIKI_SOURCE,
     SVG_EXT_LINK,
@@ -1686,6 +1906,7 @@
     renderRevealSparksSvg,
     renderBattleRoundIntroSvg,
     renderExactYearRewardSvg,
+    renderActionObjectionSvg,
     renderWikiRefreshSvg,
     renderPressHeaderSvg,
     renderMusicCardBackSvg,

@@ -1314,3 +1314,108 @@
   }
 }
 
+/* Einspruch! – Karten klauen Tutorial Card (Step 4: Modi) */
+.tl-tut-objection-card {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F5EEF8 100%);
+  border: 2px solid rgba(110, 27, 142, 0.28);
+  box-shadow: 0 6px 18px rgba(32, 21, 71, 0.06);
+}
+
+.tl-tut-objection-art {
+  flex: 0 0 180px;
+  width: 180px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #E2E6F3;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tl-tut-objection-art svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tl-tut-objection-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tl-tut-objection-copy h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #201547;
+}
+
+.tl-tut-objection-lead {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #201547;
+}
+
+.tl-tut-objection-tip {
+  margin: 2px 0 0;
+  font-size: 0.77rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: #6E1B8E;
+  background: rgba(110, 27, 142, 0.08);
+  border-radius: 10px;
+  padding: 6px 9px;
+}
+
+.tl-tut-mode-tag.is-objection {
+  align-self: flex-start;
+  background: #6E1B8E;
+  color: #FFFFFF;
+}
+
+@media (max-width: 560px) {
+  .tl-tut-objection-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .tl-tut-objection-art {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 210px;
+    align-self: center;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .tl-tut-objection-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .tl-tut-objection-art {
+    flex: 0 0 132px;
+    width: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-tut-objection-card svg * {
+    animation: none !important;
+  }
+}
+
+

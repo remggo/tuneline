@@ -3404,6 +3404,50 @@ test("Sonderrunde Jahr raten exports all 4 TuneLine SVGs, 2 Web-Audio SFX recipe
   assert.ok(tutCss.includes(".tl-tut-special-card"));
 });
 
+test("Einspruch! exports #svg-feature-objection (180x124) & #svg-action-objection (32x32), live button slot, and tutorial/menu help blocks", () => {
+  const icons = require("../web/static/press-icons.js");
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const tutJs = fs.readFileSync(path.resolve("web/static/tutorial.js"), "utf8");
+  const hostUiJs = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  const tutCss = fs.readFileSync(path.resolve("web/static/tutorial.css"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  assert.equal(typeof icons.SVG_FEATURE_OBJECTION, "string");
+  assert.equal(typeof icons.SVG_ACTION_OBJECTION, "string");
+  assert.equal(emojiRe.test(icons.SVG_FEATURE_OBJECTION), false);
+  assert.equal(emojiRe.test(icons.SVG_ACTION_OBJECTION), false);
+
+  assert.ok(icons.SVG_FEATURE_OBJECTION.includes('id="svg-feature-objection"'));
+  assert.ok(icons.SVG_FEATURE_OBJECTION.includes('viewBox="0 0 180 124"'));
+  assert.ok(icons.SVG_ACTION_OBJECTION.includes('id="svg-action-objection"'));
+  assert.ok(icons.SVG_ACTION_OBJECTION.includes('viewBox="0 0 32 32"'));
+
+  const customAction = icons.renderActionObjectionSvg({ size: 22, id: "svg-action-objection-help" });
+  assert.ok(customAction.includes('id="svg-action-objection-help"'));
+  assert.ok(customAction.includes('width="22" height="22"'));
+
+  assert.ok(html.includes('id="btnObjectionStartIcon"'));
+  assert.ok(appJs.includes("btnObjectionStartIcon"));
+  assert.ok(appJs.includes("SVG_ACTION_OBJECTION"));
+
+  assert.ok(tutJs.includes("SVG_FEATURE_OBJECTION"));
+  assert.ok(tutJs.includes("tl-tut-objection-card"));
+  assert.ok(tutJs.includes("Einspruch! – Karten klauen"));
+  assert.ok(tutJs.includes("deiner eigenen Zeitachse"));
+
+  assert.ok(hostUiJs.includes("svg-action-objection-help"));
+  assert.ok(hostUiJs.includes("tl-help-block-objection"));
+  assert.ok(hostUiJs.includes("Einspruch! (Klassisch)"));
+
+  assert.ok(mainCss.includes(".objection-action-svg-slot"));
+  assert.ok(tutCss.includes(".tl-tut-objection-card"));
+  assert.ok(hostCss.includes(".tl-help-block-objection"));
+});
+
+
 
 
 

@@ -2533,8 +2533,17 @@
         const subEl = $("objectionBarSub");
         const badgeEl = $("objectionCountdownBadge");
         const btnStart = $("btnObjectionStart");
+        const btnStartIcon = $("btnObjectionStartIcon");
         const btnPass = $("btnObjectionPass");
         const btnCancel = $("btnObjectionCancel");
+
+        if (btnStartIcon && !btnStartIcon.dataset.aoMounted) {
+          const icons = pressIcons();
+          if (icons && icons.SVG_ACTION_OBJECTION) {
+            btnStartIcon.innerHTML = icons.SVG_ACTION_OBJECTION;
+            btnStartIcon.dataset.aoMounted = "1";
+          }
+        }
 
         if (badgeEl) badgeEl.textContent = `${secs} s`;
         objBar.classList.toggle("is-eligible", !!obj.canObject && !obj.hasClaimed);

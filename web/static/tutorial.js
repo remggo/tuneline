@@ -939,12 +939,36 @@
       ])
     ]);
 
+    const objectionFeatureSvg = icons && icons.SVG_FEATURE_OBJECTION ? icons.SVG_FEATURE_OBJECTION : "";
+    const objectionCard = el("article", { className: "tl-tut-objection-card rule-feature-card is-selected" }, [
+      objectionFeatureSvg
+        ? el("div", { className: "tl-tut-objection-art", "aria-hidden": "true", html: objectionFeatureSvg })
+        : null,
+      el("div", { className: "tl-tut-objection-copy" }, [
+        el("span", { className: "tl-tut-mode-tag is-objection", text: "Einspruch! · Klassisch-Modus" }),
+        el("h3", { text: "Einspruch! – Karten klauen" }),
+        el("p", {
+          className: "tl-tut-objection-lead",
+          text: "Glaubst du, dass dein Mitspieler gerade falsch liegt? Dann schnapp dir seine Karte!"
+        }),
+        el("ul", { className: "tl-tut-mode-list" }, [
+          el("li", { text: "5-Sekunden-Fenster: Sobald der aktive Spieler seine Karte ablegt, öffnet sich kurz das Einspruch-Fenster – vorausgesetzt, jemand hat mindestens 1 Extra-Punkt." }),
+          el("li", { text: "1 Extra einsetzen: Tippe auf Einspruch! (1 Extra) und wähle die richtige Lücke auf deiner eigenen Zeitachse." }),
+          el("li", { text: "Auflösung: Liegt der aktive Spieler falsch und du richtig, gehört die Karte dir (dein 1 Extra wird eingelöst). Sonst ist dein 1 Extra weg." })
+        ]),
+        el("p", {
+          className: "tl-tut-objection-tip",
+          text: "Tipp: „Passt / Weiter“ verkürzt den Countdown sofort. Legst du Einspruch ein, wird eine eigene „Schafft er“-Zuschauer-Wette aus derselben Runde automatisch gestrichen."
+        })
+      ])
+    ]);
+
     const contentHint = el("p", {
       className: "tl-tut-content-note",
       text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer mit gemeinsamer Extra-Währung für Nadelöhr (+1) und Sicher! (+1 / −1)."
     });
 
-    return el("div", { className: "tl-tut-modes-wrap" }, [cards, specialCard, contentHint]);
+    return el("div", { className: "tl-tut-modes-wrap" }, [cards, objectionCard, specialCard, contentHint]);
   }
 
   function renderStep4Join() {

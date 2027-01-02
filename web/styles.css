@@ -6733,10 +6733,29 @@ body.ios-focus-mode .board-header {
   .special-intro-overlay,
   .special-intro-card,
   #svg-battle-round-intro *,
-  #svg-exact-year-reward * {
+  #svg-exact-year-reward *,
+  #svg-feature-objection *,
+  #svg-action-objection * {
     animation: none !important;
   }
 }
+
+/* Einspruch! Animated Action Icon Slot (Live 5-Second Button) */
+.objection-action-svg-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.objection-action-svg-slot svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
 
 
 

@@ -2650,6 +2650,10 @@
   }
 
   function buildGuideBlocks() {
+    const icons = root.TuneLinePressIcons || null;
+    const actionObjSvg = icons && typeof icons.renderActionObjectionSvg === "function"
+      ? icons.renderActionObjectionSvg({ size: 22, id: "svg-action-objection-help" })
+      : (icons && icons.SVG_OBJECTION ? icons.SVG_OBJECTION : "");
     return [
       el("div", { className: "tl-help-block" }, [
         el("strong", { text: "Klassisch (reihum)" }),
@@ -2658,6 +2662,16 @@
           el("li", { text: "Ziehe die verdeckte Karte per Drag & Drop in die passende Lücke deiner Zeitachse." }),
           el("li", { text: "Stimmt das Jahr, behältst du die Karte. Titel & Interpret bringen bis zu +3 Extrapunkte." })
         ])
+      ]),
+      el("div", { className: "tl-help-block tl-help-block-objection" }, [
+        el("div", { className: "tl-help-objection-head" }, [
+          actionObjSvg ? el("span", { className: "tl-help-objection-icon", "aria-hidden": "true", html: actionObjSvg }) : null,
+          el("strong", { text: "Einspruch! (Klassisch)" })
+        ]),
+        el("p", {
+          className: "tl-help-compact-text",
+          text: "Legt jemand eine Karte ab, kannst du innerhalb von 5 Sekunden 1 Extra einsetzen und die richtige Lücke auf deiner eigenen Zeitachse wählen. Liegt der aktive Spieler falsch und du richtig, klaust du die Karte direkt. Sonst ist dein 1 Extra verloren."
+        })
       ]),
       el("div", { className: "tl-help-block" }, [
         el("strong", { text: "Battle (alle gleichzeitig)" }),

@@ -3493,4 +3493,42 @@ body.is-lobby-view .toast {
   }
 }
 
+/* Einspruch! Compact Help Block (☰-Menü Spielanleitung) */
+.tl-help-block-objection {
+  background: linear-gradient(135deg, #FFFFFF 0%, #F5EEF8 100%);
+  border-color: rgba(110, 27, 142, 0.25);
+  gap: 5px;
+}
+
+.tl-help-objection-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #201547;
+}
+
+.tl-help-objection-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.tl-help-objection-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.tl-help-compact-text {
+  margin: 0;
+  color: #5B627A;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+
 
