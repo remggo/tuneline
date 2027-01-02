@@ -2680,6 +2680,36 @@
           el("li", { text: "Du kannst deine abgelegte Karte noch verschieben – erst wenn alle liegen, wird aufgedeckt." }),
           el("li", { text: "Richtige und schnelle Tipps kassieren gestaffelte Speed-Bonus-Sterne." })
         ])
+      ]),
+      el("div", { className: "tl-help-block tl-help-block-special" }, [
+        el("div", { className: "tl-help-objection-head" }, [
+          (icons && icons.SVG_SPECIAL_SLIDER_20) ? el("span", { className: "tl-help-objection-icon", "aria-hidden": "true", html: icons.SVG_SPECIAL_SLIDER_20 }) : null,
+          el("strong", { text: "Jahr raten (±2 Jahre)" })
+        ]),
+        el("p", {
+          className: "tl-help-compact-text",
+          text: "Taucht zufällig mitten im Spiel auf: Alle schätzen gleichzeitig per Jahres-Slider. Bis ±2 Jahre behältst du die Karte – ein exakter Treffer (±0) bringt zusätzlich +1 Extra."
+        })
+      ]),
+      el("div", { className: "tl-help-block tl-help-block-sure" }, [
+        el("div", { className: "tl-help-objection-head" }, [
+          (icons && icons.SVG_SURE_CHIP) ? el("span", { className: "tl-help-objection-icon", "aria-hidden": "true", html: icons.SVG_SURE_CHIP }) : null,
+          el("strong", { text: "Sicher! (ab 1 Extra)" })
+        ]),
+        el("p", {
+          className: "tl-help-compact-text",
+          text: "Aktiviere Sicher! vor dem Ablegen. Liegst du richtig, gewinnst du +1 Extra; liegst du falsch, verlierst du 1 Extra. Im Battle bleibt deine Ansage bis zur Auflösung geheim."
+        })
+      ]),
+      el("div", { className: "tl-help-block tl-help-block-needle" }, [
+        el("div", { className: "tl-help-objection-head" }, [
+          (icons && icons.SVG_NEEDLE) ? el("span", { className: "tl-help-objection-icon", "aria-hidden": "true", html: icons.SVG_NEEDLE }) : null,
+          el("strong", { text: "Nadelöhr (automatisch)" })
+        ]),
+        el("p", {
+          className: "tl-help-compact-text",
+          text: "Landet eine Karte richtig zwischen zwei Nachbarkarten mit höchstens 2 Jahren Abstand (nicht ganz außen), gibt es automatisch +1 Extra – ohne Risiko."
+        })
       ])
     ];
   }

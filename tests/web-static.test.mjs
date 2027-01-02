@@ -3447,12 +3447,45 @@ test("Einspruch! exports #svg-feature-objection (180x124) & #svg-action-objectio
   assert.ok(hostCss.includes(".tl-help-block-objection"));
 });
 
+test("Sicher! & Nadelöhr export 180x124 animated SVGs and all feature help blocks exist in tutorial & menu", () => {
+  const icons = require("../web/static/press-icons.js");
+  const tutJs = fs.readFileSync(path.resolve("web/static/tutorial.js"), "utf8");
+  const hostUiJs = fs.readFileSync(path.resolve("web/static/host-ui.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  const tutCss = fs.readFileSync(path.resolve("web/static/tutorial.css"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
 
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  assert.equal(typeof icons.SVG_FEATURE_SURE, "string");
+  assert.equal(typeof icons.SVG_FEATURE_NEEDLE, "string");
+  assert.equal(emojiRe.test(icons.SVG_FEATURE_SURE), false);
+  assert.equal(emojiRe.test(icons.SVG_FEATURE_NEEDLE), false);
 
+  assert.ok(icons.SVG_FEATURE_SURE.includes('id="svg-feature-sure"'));
+  assert.ok(icons.SVG_FEATURE_SURE.includes('viewBox="0 0 180 124"'));
+  assert.ok(icons.SVG_FEATURE_NEEDLE.includes('id="svg-feature-needle"'));
+  assert.ok(icons.SVG_FEATURE_NEEDLE.includes('viewBox="0 0 180 124"'));
 
+  assert.ok(tutJs.includes("SVG_FEATURE_SURE"));
+  assert.ok(tutJs.includes("SVG_FEATURE_NEEDLE"));
+  assert.ok(tutJs.includes("tl-tut-sure-card"));
+  assert.ok(tutJs.includes("tl-tut-needle-card"));
 
+  assert.ok(hostUiJs.includes("tl-help-block-sure"));
+  assert.ok(hostUiJs.includes("tl-help-block-needle"));
+  assert.ok(hostUiJs.includes("tl-help-block-special"));
+  assert.ok(hostUiJs.includes("Sicher! (ab 1 Extra)"));
+  assert.ok(hostUiJs.includes("Nadelöhr (automatisch)"));
+  assert.ok(hostUiJs.includes("Jahr raten (±2 Jahre)"));
 
-
-
-
+  assert.ok(mainCss.includes("#svg-feature-sure *"));
+  assert.ok(mainCss.includes("#svg-feature-needle *"));
+  assert.ok(tutCss.includes(".tl-tut-sure-card"));
+  assert.ok(tutCss.includes(".tl-tut-needle-card"));
+  assert.ok(tutCss.includes(".tl-tut-mode-tag.is-sure"));
+  assert.ok(tutCss.includes(".tl-tut-mode-tag.is-needle"));
+  assert.ok(hostCss.includes(".tl-help-block-sure"));
+  assert.ok(hostCss.includes(".tl-help-block-needle"));
+  assert.ok(hostCss.includes(".tl-help-block-special"));
+});
 

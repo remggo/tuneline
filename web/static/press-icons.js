@@ -1856,6 +1856,299 @@
 
   const SVG_ACTION_OBJECTION = renderActionObjectionSvg({ size: 32 });
 
+  const SVG_FEATURE_SURE = `<svg id="svg-feature-sure" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Sicher Aktion Animation: 1 Extra einsetzen und bei Treffer plus 1 Extra gewinnen">
+  <style>
+    #svg-feature-sure .fs-sonar {
+      transform-origin: 34px 28px;
+      animation: tlFsSonar 4.6s ease-out infinite;
+    }
+    #svg-feature-sure .fs-diamond {
+      transform-origin: 34px 28px;
+      animation: tlFsDiamond 4.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-sure .fs-gem-fill {
+      animation: tlFsGemColor 4.6s ease-in-out infinite;
+    }
+    #svg-feature-sure .fs-stake {
+      transform-origin: 34px 50px;
+      animation: tlFsStake 4.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-sure .fs-link {
+      stroke-dasharray: 60;
+      stroke-dashoffset: 60;
+      animation: tlFsLink 4.6s ease-out infinite;
+    }
+    #svg-feature-sure .fs-card {
+      transform-origin: 90px 90px;
+      animation: tlFsCardDrop 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-sure .fs-slot {
+      animation: tlFsSlotGlow 4.6s ease-in-out infinite;
+    }
+    #svg-feature-sure .fs-check {
+      transform-origin: 102px 74px;
+      animation: tlFsPop 4.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-sure .fs-arc {
+      stroke-dasharray: 80;
+      stroke-dashoffset: 80;
+      animation: tlFsArc 4.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-sure .fs-reward {
+      transform-origin: 140px 30px;
+      animation: tlFsRewardPop 4.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-sure .fs-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlFsSpark 4.6s ease-out infinite;
+    }
+    @keyframes tlFsSonar {
+      0%, 8%   { opacity: 0; transform: scale(0.75); }
+      14%      { opacity: 0.8; }
+      32%, 100%{ opacity: 0; transform: scale(1.65); }
+    }
+    @keyframes tlFsDiamond {
+      0%, 6%   { transform: scale(0.88); }
+      16%, 44% { transform: scale(1.04); }
+      52%      { transform: scale(1.16); }
+      60%, 88% { transform: scale(1); }
+      96%, 100%{ transform: scale(0.88); }
+    }
+    @keyframes tlFsGemColor {
+      0%, 44%  { fill: #F8245B; }
+      52%, 88% { fill: #FFC814; }
+      96%, 100%{ fill: #F8245B; }
+    }
+    @keyframes tlFsStake {
+      0%, 8%   { opacity: 0; transform: translateY(-4px) scale(0.8); }
+      18%, 88% { opacity: 1; transform: translateY(0px) scale(1); }
+      95%, 100%{ opacity: 0; transform: translateY(0px) scale(0.85); }
+    }
+    @keyframes tlFsLink {
+      0%, 14%  { stroke-dashoffset: 60; opacity: 0; }
+      26%, 84% { stroke-dashoffset: 0; opacity: 0.7; }
+      94%, 100%{ stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes tlFsCardDrop {
+      0%, 24%  { opacity: 0; transform: translateY(-20px) scale(0.86); }
+      38%      { opacity: 1; transform: translateY(1.5px) scale(1.04); }
+      44%, 88% { opacity: 1; transform: translateY(0px) scale(1); }
+      95%, 100%{ opacity: 0; transform: translateY(0px) scale(0.92); }
+    }
+    @keyframes tlFsSlotGlow {
+      0%, 38%  { stroke: #201547; stroke-opacity: 0.2; fill: transparent; }
+      46%, 88% { stroke: #10B981; stroke-opacity: 0.95; fill: #ECFDF5; }
+      95%, 100%{ stroke: #201547; stroke-opacity: 0.2; fill: transparent; }
+    }
+    @keyframes tlFsPop {
+      0%, 44%  { opacity: 0; transform: scale(0); }
+      54%      { opacity: 1; transform: scale(1.18); }
+      60%, 88% { opacity: 1; transform: scale(1); }
+      95%, 100%{ opacity: 0; transform: scale(0); }
+    }
+    @keyframes tlFsArc {
+      0%, 46%  { stroke-dashoffset: 80; opacity: 0; }
+      52%      { opacity: 0.9; }
+      62%, 86% { stroke-dashoffset: 0; opacity: 0.85; }
+      94%, 100%{ stroke-dashoffset: 0; opacity: 0; }
+    }
+    @keyframes tlFsRewardPop {
+      0%, 52%  { opacity: 0; transform: translateY(6px) scale(0.5); }
+      62%      { opacity: 1; transform: translateY(-2px) scale(1.1); }
+      68%, 88% { opacity: 1; transform: translateY(0px) scale(1); }
+      95%, 100%{ opacity: 0; transform: translateY(0px) scale(0.85); }
+    }
+    @keyframes tlFsSpark {
+      0%, 52%  { opacity: 0; transform: scale(0) rotate(-30deg); }
+      64%      { opacity: 1; transform: scale(1.15) rotate(12deg); }
+      82%      { opacity: 0.9; transform: scale(0.95) rotate(24deg); }
+      94%, 100%{ opacity: 0; transform: scale(0) rotate(40deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-feature-sure * { animation: none !important; }
+      #svg-feature-sure .fs-sonar { opacity: 0; }
+      #svg-feature-sure .fs-gem-fill { fill: #FFC814; }
+      #svg-feature-sure .fs-stake,
+      #svg-feature-sure .fs-card,
+      #svg-feature-sure .fs-check,
+      #svg-feature-sure .fs-reward,
+      #svg-feature-sure .fs-spark { opacity: 1; transform: none; }
+      #svg-feature-sure .fs-link,
+      #svg-feature-sure .fs-arc { opacity: 0.8; stroke-dashoffset: 0; }
+      #svg-feature-sure .fs-slot { stroke: #10B981; stroke-opacity: 0.9; fill: #ECFDF5; }
+    }
+  </style>
+  <circle class="fs-sonar" cx="34" cy="28" r="13" fill="none" stroke="#F8245B" stroke-width="2.4" />
+  <g class="fs-diamond">
+    <path class="fs-gem-fill" d="M 26.5 16.5 H 41.5 L 47.5 24 L 34 39.5 L 20.5 24 Z" fill="#F8245B" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+    <path d="M 26.5 16.5 L 34 24 L 41.5 16.5 M 20.5 24 H 47.5" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round" opacity="0.72" />
+  </g>
+  <g class="fs-stake">
+    <rect x="17" y="43" width="34" height="15" rx="7.5" fill="#201547" />
+    <path d="M 27 46.7 L 27.94 49.2 L 30.61 49.33 L 28.52 50.99 L 29.23 53.57 L 27 52.1 L 24.77 53.57 L 25.48 50.99 L 23.39 49.33 L 26.06 49.2 Z" fill="#FFC814" />
+    <text x="39.5" y="53.8" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">1</text>
+  </g>
+  <path class="fs-link" pathLength="60" d="M 50 28 Q 76 30 84 62" fill="none" stroke="#F8245B" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round" />
+  <line x1="14" y1="90" x2="166" y2="90" stroke="#1DC2E8" stroke-width="3.8" stroke-linecap="round" />
+  <circle cx="14" cy="90" r="2.8" fill="#1DC2E8" />
+  <circle cx="166" cy="90" r="2.8" fill="#1DC2E8" />
+  <g>
+    <rect x="22" y="74" width="22" height="32" rx="4.5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="26" y="78" width="14" height="4.5" rx="1.8" fill="#1DC2E8" />
+    <rect x="27" y="88" width="12" height="2.8" rx="1.4" fill="#201547" />
+    <rect x="29" y="94" width="8" height="2.4" rx="1.2" fill="#201547" opacity="0.35" />
+    <rect x="136" y="74" width="22" height="32" rx="4.5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="140" y="78" width="14" height="4.5" rx="1.8" fill="#6E1B8E" />
+    <rect x="141" y="88" width="12" height="2.8" rx="1.4" fill="#201547" />
+    <rect x="143" y="94" width="8" height="2.4" rx="1.2" fill="#201547" opacity="0.35" />
+  </g>
+  <rect class="fs-slot" x="79" y="74" width="22" height="32" rx="4.5" fill="none" stroke="#201547" stroke-opacity="0.2" stroke-width="2" stroke-dasharray="3 3" />
+  <g class="fs-card">
+    <rect x="79" y="74" width="22" height="32" rx="4.5" fill="#F8245B" stroke="#201547" stroke-width="2.3" />
+    <circle cx="90" cy="90" r="5.5" fill="#FFFFFF" />
+    <circle cx="90" cy="90" r="1.9" fill="#201547" />
+  </g>
+  <g class="fs-check">
+    <circle cx="102" cy="74" r="7.5" fill="#10B981" stroke="#201547" stroke-width="1.8" />
+    <path d="M 98.8 74.2 L 101 76.4 L 105.4 71.8" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <path class="fs-arc" pathLength="80" d="M 105 64 Q 124 54 134 43" fill="none" stroke="#FFC814" stroke-width="2.6" stroke-linecap="round" />
+  <g class="fs-reward">
+    <rect x="116" y="20" width="48" height="20" rx="10" fill="#201547" stroke="#10B981" stroke-width="1.8" />
+    <path d="M 128 25.5 L 129.12 28.46 L 132.28 28.61 L 129.81 30.59 L 130.64 33.64 L 128 31.9 L 125.36 33.64 L 126.19 30.59 L 123.72 28.61 L 126.88 28.46 Z" fill="#FFC814" />
+    <text x="147.5" y="33.8" text-anchor="middle" fill="#10B981" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="800">+1</text>
+  </g>
+  <path class="fs-spark" fill="#FFC814" d="M 167 11 Q 167.8 15.2 172 16 Q 167.8 16.8 167 21 Q 166.2 16.8 162 16 Q 166.2 15.2 167 11 Z" />
+  <path class="fs-spark" fill="#1DC2E8" d="M 111 45 Q 111.7 48.3 115 49 Q 111.7 49.7 111 53 Q 110.3 49.7 107 49 Q 110.3 48.3 111 45 Z" />
+</svg>`;
+
+  const SVG_FEATURE_NEEDLE = `<svg id="svg-feature-needle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Nadelöhr Bonus Animation: Karte in enge Luecke bis 2 Jahre einordnen bringt automatisch plus 1 Extra">
+  <style>
+    #svg-feature-needle .fn-bar-l {
+      animation: tlFnBarL 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-needle .fn-bar-r {
+      animation: tlFnBarR 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-needle .fn-card {
+      transform-origin: 90px 70px;
+      animation: tlFnCardDrop 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-feature-needle .fn-beam {
+      transform-origin: 90px 70px;
+      animation: tlFnBeam 4.4s ease-out infinite;
+    }
+    #svg-feature-needle .fn-check {
+      transform-origin: 102px 52px;
+      animation: tlFnPop 4.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-needle .fn-reward {
+      transform-origin: 90px 20px;
+      animation: tlFnReward 4.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-feature-needle .fn-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlFnSpark 4.4s ease-out infinite;
+    }
+    #svg-feature-needle .fn-gap-pill {
+      transform-origin: 90px 110px;
+      animation: tlFnGapPulse 4.4s ease-in-out infinite;
+    }
+    @keyframes tlFnBarL {
+      0%, 24%  { transform: translateX(-3px); }
+      38%, 86% { transform: translateX(2.5px); }
+      95%, 100%{ transform: translateX(-3px); }
+    }
+    @keyframes tlFnBarR {
+      0%, 24%  { transform: translateX(3px); }
+      38%, 86% { transform: translateX(-2.5px); }
+      95%, 100%{ transform: translateX(3px); }
+    }
+    @keyframes tlFnCardDrop {
+      0%, 10%  { opacity: 0; transform: translateY(-16px) scale(0.86); }
+      28%      { opacity: 1; transform: translateY(1.5px) scale(1.03); }
+      34%, 86% { opacity: 1; transform: translateY(0px) scale(1); }
+      94%, 100%{ opacity: 0; transform: translateY(0px) scale(0.92); }
+    }
+    @keyframes tlFnBeam {
+      0%, 30%  { opacity: 0; transform: scaleY(0.15); }
+      40%      { opacity: 1; transform: scaleY(1.05); }
+      52%, 84% { opacity: 0.85; transform: scaleY(1); }
+      93%, 100%{ opacity: 0; transform: scaleY(0.4); }
+    }
+    @keyframes tlFnPop {
+      0%, 34%  { opacity: 0; transform: scale(0); }
+      44%      { opacity: 1; transform: scale(1.2); }
+      50%, 86% { opacity: 1; transform: scale(1); }
+      94%, 100%{ opacity: 0; transform: scale(0); }
+    }
+    @keyframes tlFnReward {
+      0%, 40%  { opacity: 0; transform: translateY(6px) scale(0.5); }
+      50%      { opacity: 1; transform: translateY(-1.5px) scale(1.1); }
+      56%, 86% { opacity: 1; transform: translateY(0px) scale(1); }
+      94%, 100%{ opacity: 0; transform: translateY(0px) scale(0.85); }
+    }
+    @keyframes tlFnSpark {
+      0%, 42%  { opacity: 0; transform: scale(0) rotate(-30deg); }
+      54%      { opacity: 1; transform: scale(1.15) rotate(12deg); }
+      78%      { opacity: 0.9; transform: scale(0.95) rotate(24deg); }
+      92%, 100%{ opacity: 0; transform: scale(0) rotate(40deg); }
+    }
+    @keyframes tlFnGapPulse {
+      0%, 34%  { transform: scale(1); }
+      44%      { transform: scale(1.08); }
+      54%, 100%{ transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-feature-needle * { animation: none !important; }
+      #svg-feature-needle .fn-card,
+      #svg-feature-needle .fn-beam,
+      #svg-feature-needle .fn-check,
+      #svg-feature-needle .fn-reward,
+      #svg-feature-needle .fn-spark { opacity: 1; transform: none; }
+    }
+  </style>
+  <g class="fn-reward">
+    <rect x="66" y="10" width="48" height="20" rx="10" fill="#201547" stroke="#FFC814" stroke-width="1.8" />
+    <path d="M 79 15.6 L 80.09 18.5 L 83.18 18.64 L 80.76 20.57 L 81.59 23.56 L 79 21.85 L 76.41 23.56 L 77.24 20.57 L 74.82 18.64 L 77.91 18.5 Z" fill="#FFC814" />
+    <text x="97" y="23.8" text-anchor="middle" fill="#FFC814" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="800">+1</text>
+  </g>
+  <path class="fn-spark" fill="#1DC2E8" d="M 52 15 Q 52.8 19.2 57 20 Q 52.8 20.8 52 25 Q 51.2 20.8 47 20 Q 51.2 19.2 52 15 Z" />
+  <path class="fn-spark" fill="#F8245B" d="M 128 15 Q 128.8 19.2 133 20 Q 128.8 20.8 128 25 Q 127.2 20.8 123 20 Q 127.2 19.2 128 15 Z" />
+  <line x1="14" y1="70" x2="166" y2="70" stroke="#1DC2E8" stroke-width="3.8" stroke-linecap="round" />
+  <circle cx="14" cy="70" r="2.8" fill="#1DC2E8" />
+  <circle cx="166" cy="70" r="2.8" fill="#1DC2E8" />
+  <line class="fn-beam" x1="90" y1="35" x2="90" y2="94" stroke="#FFC814" stroke-width="3.2" stroke-linecap="round" />
+  <g>
+    <rect x="30" y="52" width="24" height="36" rx="5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="34.5" y="56.5" width="15" height="5" rx="2" fill="#1DC2E8" />
+    <rect x="35.5" y="68" width="13" height="3" rx="1.5" fill="#201547" />
+    <rect x="38" y="75" width="8" height="2.5" rx="1.25" fill="#201547" opacity="0.35" />
+    <rect x="126" y="52" width="24" height="36" rx="5" fill="#FFFFFF" stroke="#201547" stroke-width="2.3" />
+    <rect x="130.5" y="56.5" width="15" height="5" rx="2" fill="#FFC814" />
+    <rect x="131.5" y="68" width="13" height="3" rx="1.5" fill="#201547" />
+    <rect x="134" y="75" width="8" height="2.5" rx="1.25" fill="#201547" opacity="0.35" />
+  </g>
+  <rect class="fn-bar-l" x="65" y="49" width="4.5" height="42" rx="2.25" fill="#201547" />
+  <rect class="fn-bar-r" x="110.5" y="49" width="4.5" height="42" rx="2.25" fill="#201547" />
+  <g class="fn-card">
+    <rect x="78" y="52" width="24" height="36" rx="5" fill="#F8245B" stroke="#201547" stroke-width="2.3" />
+    <circle cx="90" cy="70" r="6" fill="#FFFFFF" />
+    <circle cx="90" cy="70" r="2" fill="#201547" />
+  </g>
+  <g class="fn-check">
+    <circle cx="102" cy="52" r="7.5" fill="#10B981" stroke="#201547" stroke-width="1.8" />
+    <path d="M 98.8 52.2 L 101 54.4 L 105.4 49.8" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <path d="M 54 93 V 98 H 126 V 93" fill="none" stroke="#201547" stroke-opacity="0.35" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+  <g class="fn-gap-pill">
+    <rect x="68" y="102" width="44" height="16" rx="8" fill="#201547" />
+    <text x="90" y="113.2" text-anchor="middle" fill="#10B981" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">≤ 2 J.</text>
+  </g>
+</svg>`;
+
   const exported = {
     MONTH_LABELS_DE,
     CATEGORY_META,
@@ -1875,8 +2168,10 @@
     SVG_BONUS_CATEGORY,
     SVG_BONUS_YEAR_ONLY,
     SVG_NEEDLE,
+    SVG_FEATURE_NEEDLE,
     SVG_SURE_CHIP,
     SVG_SURE_CHIP_ANIM,
+    SVG_FEATURE_SURE,
     SVG_EXACT_YEAR,
     SVG_SUMMARY,
     SVG_OBJECTION,

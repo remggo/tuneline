@@ -963,12 +963,60 @@
       ])
     ]);
 
+    const sureFeatureSvg = icons && icons.SVG_FEATURE_SURE ? icons.SVG_FEATURE_SURE : "";
+    const sureCard = el("article", { className: "tl-tut-objection-card tl-tut-sure-card rule-feature-card is-selected" }, [
+      sureFeatureSvg
+        ? el("div", { className: "tl-tut-objection-art", "aria-hidden": "true", html: sureFeatureSvg })
+        : null,
+      el("div", { className: "tl-tut-objection-copy" }, [
+        el("span", { className: "tl-tut-mode-tag is-sure", text: "Sicher! · Klassisch & Battle" }),
+        el("h3", { text: "Sicher! – Auf dein Bauchgefühl wetten" }),
+        el("p", {
+          className: "tl-tut-objection-lead",
+          text: "Du bist dir absolut sicher, wohin die Karte gehört? Setze einen Extra-Punkt ein und hol dir noch einen dazu!"
+        }),
+        el("ul", { className: "tl-tut-mode-list" }, [
+          el("li", { text: "Voraussetzung: Du brauchst mindestens 1 Extra-Punkt (alle starten bei 0 – verdiene deinen ersten Punkt über Titel/Interpret, Exaktes Jahr, Nadelöhr, Speed-Bonus oder Zuschauer-Wetten)." }),
+          el("li", { text: "Vor dem Ablegen aktivieren: Tippe auf Sicher! (1 Extra), bevor du deine Karte ablegst bzw. einloggst. Im Battle-Modus bleibt deine Ansage bis zur Auflösung geheim." }),
+          el("li", { text: "Auflösung: Richtig eingeordnet behältst du deinen Einsatz und kassierst +1 Extra obendrauf. Falsch eingeordnet ist dein 1 Extra-Punkt weg (−1 Extra)." })
+        ]),
+        el("p", {
+          className: "tl-tut-objection-tip is-sure-tip",
+          text: "Tipp: Sicher! lässt sich frei mit dem Nadelöhr-Bonus sowie Wissens- oder Speed-Boni kombinieren – ideal, um schnell Munition für den nächsten Einspruch! zu sammeln."
+        })
+      ])
+    ]);
+
+    const needleFeatureSvg = icons && icons.SVG_FEATURE_NEEDLE ? icons.SVG_FEATURE_NEEDLE : "";
+    const needleCard = el("article", { className: "tl-tut-objection-card tl-tut-needle-card rule-feature-card is-selected" }, [
+      needleFeatureSvg
+        ? el("div", { className: "tl-tut-objection-art", "aria-hidden": "true", html: needleFeatureSvg })
+        : null,
+      el("div", { className: "tl-tut-objection-copy" }, [
+        el("span", { className: "tl-tut-mode-tag is-needle", text: "Nadelöhr · Klassisch & Battle" }),
+        el("h3", { text: "Nadelöhr – Automatischer Präzisions-Bonus" }),
+        el("p", {
+          className: "tl-tut-objection-lead",
+          text: "Je voller deine Zeitachse wird, desto kniffliger werden die Lücken – genaue Treffer werden deshalb automatisch belohnt!"
+        }),
+        el("ul", { className: "tl-tut-mode-list" }, [
+          el("li", { text: "Enge Lücke treffen: Ordne deine Karte korrekt zwischen zwei vorhandenen Nachbarkarten ein, deren Abstand höchstens 2 Jahre beträgt (z. B. 1989 – 1991 oder 1989 – 1989)." }),
+          el("li", { text: "Automatisch +1 Extra: Du musst nichts aktivieren und gehst kein Risiko ein – bei einem Treffer wandert automatisch +1 Extra auf dein Konto." }),
+          el("li", { text: "Keine Rand-Lücken: Ganz außen links („Vor …“) und ganz außen rechts („Nach …“) zählt kein Nadelöhr." })
+        ]),
+        el("p", {
+          className: "tl-tut-objection-tip is-needle-tip",
+          text: "Tipp: Ziehst du eine Karte über eine passende enge Lücke, zeigt dir das kleine Nadelöhr-Symbol (+1) direkt an, dass hier ein Bonus drin ist."
+        })
+      ])
+    ]);
+
     const contentHint = el("p", {
       className: "tl-tut-content-note",
       text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer mit gemeinsamer Extra-Währung für Nadelöhr (+1) und Sicher! (+1 / −1)."
     });
 
-    return el("div", { className: "tl-tut-modes-wrap" }, [cards, objectionCard, specialCard, contentHint]);
+    return el("div", { className: "tl-tut-modes-wrap" }, [cards, sureCard, needleCard, objectionCard, specialCard, contentHint]);
   }
 
   function renderStep4Join() {

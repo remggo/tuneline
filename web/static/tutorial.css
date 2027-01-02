@@ -1418,4 +1418,36 @@
   }
 }
 
+/* Sicher! – Risiko-Ansage Tutorial Card Variant */
+.tl-tut-sure-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF0F4 100%);
+  border-color: rgba(248, 36, 91, 0.28);
+}
 
+.tl-tut-mode-tag.is-sure {
+  align-self: flex-start;
+  background: #F8245B;
+  color: #FFFFFF;
+}
+
+.tl-tut-objection-tip.is-sure-tip {
+  color: #BE123C;
+  background: rgba(248, 36, 91, 0.08);
+}
+
+/* Nadelöhr – Präzisions-Bonus Tutorial Card Variant */
+.tl-tut-needle-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.tl-tut-mode-tag.is-needle {
+  align-self: flex-start;
+  background: #10B981;
+  color: #201547;
+}
+
+.tl-tut-objection-tip.is-needle-tip {
+  color: #065F46;
+  background: rgba(16, 185, 129, 0.12);
+}

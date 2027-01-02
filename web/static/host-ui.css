@@ -3530,5 +3530,21 @@ body.is-lobby-view .toast {
   font-weight: 500;
 }
 
+/* Sicher!, Nadelöhr & Sonderrunde Compact Help Blocks (☰-Menü Spielanleitung) */
+.tl-help-block-sure {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF0F4 100%);
+  border-color: rgba(248, 36, 91, 0.25);
+  gap: 5px;
+}
 
+.tl-help-block-needle {
+  background: linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%);
+  border-color: rgba(16, 185, 129, 0.28);
+  gap: 5px;
+}
 
+.tl-help-block-special {
+  background: linear-gradient(135deg, #FFFFFF 0%, #EEF9FD 100%);
+  border-color: rgba(29, 194, 232, 0.3);
+  gap: 5px;
+}

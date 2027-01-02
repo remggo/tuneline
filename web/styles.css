@@ -6735,7 +6735,9 @@ body.ios-focus-mode .board-header {
   #svg-battle-round-intro *,
   #svg-exact-year-reward *,
   #svg-feature-objection *,
-  #svg-action-objection * {
+  #svg-action-objection *,
+  #svg-feature-sure *,
+  #svg-feature-needle * {
     animation: none !important;
   }
 }
