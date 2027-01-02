@@ -9,7 +9,7 @@
 
   let currentState = null;
   let selectedSlot = null;
-  let objectionDraftSlot = null;
+  let objectionSubmitInFlight = false;
   let spectatorBetEditing = false;
   let lastObjectionPhaseActive = false;
   let lastObjScrolledTurnKey = "";
@@ -1410,10 +1410,8 @@
         selectedSlot = null;
         $("confirmBar").classList.add("hidden");
         if (isObjClaimDrop) {
-          // Battle-style secrecy: keep card in local draft slot until user clicks "Einloggen" in #objectionBar
-          objectionDraftSlot = dropSlot;
-          lastRenderedBoardKey = "";
-          if (currentState) applyState(currentState);
+          // Immediate lock-in on drop (identical to normal turn — stops host timer & deducts −2 Extra immediately)
+          await submitImmediateObjection(dropSlot);
           return;
         }
         try {
@@ -1426,9 +1424,7 @@
           if (currentState) applyState(currentState);
         }
       } else {
-        if (droppedOnForbiddenObjSlot) {
-          showToast("Bereits belegt – wähle eine andere Stelle.");
-        }
+        // Dropped on origin slot ("Wahl von [Name]") or outside any drop zone: snap back safely with zero cost
         sendSlotPreviewIfClassic(null);
         if (isBattleUnloggedDrag && currentState) {
           lastRenderedBoardKey = "";
@@ -1439,6 +1435,24 @@
 
     cardEl.addEventListener("pointerup", (e) => finishDrag(e, false));
     cardEl.addEventListener("pointercancel", (e) => finishDrag(e, true));
+  }
+
+  async function submitImmediateObjection(slotIndex) {
+    if (!currentState || !playerId || objectionSubmitInFlight) return;
+    if (!isObjectionClaimingState(currentState)) return;
+    const activeSlot = (currentState.objection && typeof currentState.objection.activeSlotIndex === "number")
+      ? currentState.objection.activeSlotIndex
+      : null;
+    if (activeSlot !== null && slotIndex === activeSlot) return;
+    objectionSubmitInFlight = true;
+    try {
+      await apiPost("/api/objection", { playerId, slotIndex });
+    } catch (err) {
+      showToast(err.message);
+      if (currentState) applyState(currentState);
+    } finally {
+      objectionSubmitInFlight = false;
+    }
   }
 
   function setupCardDragAndDrop() {
@@ -2002,6 +2016,8 @@
       if (confirmBarEl) confirmBarEl.classList.add("hidden");
       const thumbDockEl = $("thumbDockZone");
       if (thumbDockEl) thumbDockEl.classList.add("hidden");
+      const viewGameEl = $("viewGame");
+      if (viewGameEl) viewGameEl.classList.remove("has-bottom-dock");
 
       renderSpecialTopbarAndStage(state, me);
 
@@ -2349,7 +2365,7 @@
     if (activeTurnKey !== lastActiveTurnKey) {
       lastActiveTurnKey = activeTurnKey;
       selectedSlot = null;
-      objectionDraftSlot = null;
+      objectionSubmitInFlight = false;
       spectatorBetEditing = false;
       lastObjScrolledTurnKey = "";
       lastSpecHoveredSlot = null;
@@ -2361,7 +2377,7 @@
       selectedSlot = null;
     }
     if (!isObjectionPhase || (obj && !obj.hasClaimed)) {
-      objectionDraftSlot = null;
+      objectionSubmitInFlight = false;
     }
     lastObjectionPhaseActive = isObjectionPhase;
 
@@ -2370,7 +2386,7 @@
       selectedSlot = null;
     }
 
-    // Clear stale tap selection / draft if it now points to the locked card's own slot or active player's Einspruch origin slot
+    // Clear stale tap selection if it now points to the locked card's own slot or active player's Einspruch origin slot
     const objOriginSlot = (isObjectionPhase && obj && typeof obj.activeSlotIndex === "number")
       ? obj.activeSlotIndex
       : null;
@@ -2379,9 +2395,6 @@
     }
     if (isObjectionClaiming && objOriginSlot !== null && selectedSlot === objOriginSlot) {
       selectedSlot = null;
-    }
-    if (isObjectionClaiming && objOriginSlot !== null && objectionDraftSlot === objOriginSlot) {
-      objectionDraftSlot = null;
     }
 
     // Compact Single-Row Topbar Turn Chip
@@ -2666,8 +2679,6 @@
         const btnStart = $("btnObjectionStart");
         const btnStartLabel = $("btnObjectionStartLabel");
         const btnStartIcon = $("btnObjectionStartIcon");
-        const btnLock = $("btnObjectionLock");
-        const btnLockLabel = $("btnObjectionLockLabel");
         const btnPass = $("btnObjectionPass");
         const btnCancel = $("btnObjectionCancel");
 
@@ -2681,9 +2692,6 @@
         if (btnStartLabel) {
           btnStartLabel.innerHTML = `Einspruch! (−${objCost} ${svgIcon("icon-star", 12)})`;
         }
-        if (btnLockLabel) {
-          btnLockLabel.innerHTML = `Einloggen (−${objCost} ${svgIcon("icon-star", 12)})`;
-        }
 
         objBar.classList.toggle("is-eligible", !!obj.canObject && !obj.hasClaimed);
         objBar.classList.toggle("is-claiming", !!obj.hasClaimed);
@@ -2691,14 +2699,9 @@
         objBar.classList.toggle("is-calm", !obj.canObject && !obj.hasClaimed && !obj.hasObjected);
 
         if (obj.hasClaimed) {
-          // State 5: Claiming — local drag on active player's timeline
-          if (objectionDraftSlot !== null) {
-            const draftLabel = describeSlotCompact(activePlayer.timeline || [], objectionDraftSlot);
-            if (titleEl) titleEl.textContent = `Einspruch: ${draftLabel}`;
-            if (btnLock) btnLock.classList.remove("hidden");
-          } else {
-            if (titleEl) titleEl.textContent = "Ziehe die Karte an eine andere Stelle";
-            if (btnLock) btnLock.classList.add("hidden");
+          // State 5: Claiming — immediate lock-in on drop (no intermediate draft confirmation)
+          if (titleEl) {
+            titleEl.innerHTML = `<span>Ziehe die Karte in eine andere Lücke (Loslassen = Einloggen · −${objCost}</span>${svgIcon("icon-star", 12)}<span>)</span>`;
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
@@ -2711,11 +2714,10 @@
               : `${activePlayer.name} hat gelegt`;
           }
           if (btnStart) btnStart.classList.remove("hidden");
-          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.remove("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else if (obj.hasObjected) {
-          // State 6: Locked in — calm violet pill
+          // State 6: Locked in — calm violet confirmation pill
           const lockedSlotLabel = (obj.myObjection && typeof obj.myObjection.slotIndex === "number")
             ? describeSlotCompact(activePlayer.timeline || [], obj.myObjection.slotIndex)
             : "";
@@ -2725,21 +2727,21 @@
           if (titleEl) {
             const locPart = lockedSlotLabel ? ` ${escapeHtml(lockedSlotLabel)}` : "";
             const timePart = lockedTimeStr ? `nach ${escapeHtml(lockedTimeStr)} · ` : "";
-            titleEl.innerHTML = `${svgIcon("icon-check", 12)}<span>Einspruch:${locPart} (${timePart}−${objCost}</span>${svgIcon("icon-star", 12)}<span>) · Warte…</span>`;
+            titleEl.innerHTML = `${svgIcon("icon-check", 12)}<span>Einspruch:${locPart} (${timePart}−${objCost}</span>${svgIcon("icon-star", 12)}<span>) · Warte auf Auflösung…</span>`;
           }
           if (btnStart) btnStart.classList.add("hidden");
-          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else {
           // State 4: Calm status pill (< 2 Extra, active player, or passed)
+          const isBeingPlaced = !!(obj.claimExtended || obj.hasActiveClaim);
+          const calmPrefix = isBeingPlaced ? "Einspruch wird platziert…" : "Einspruch-Fenster";
           if (titleEl) {
             titleEl.textContent = placedCompact
-              ? `Einspruch-Fenster · ${activePlayer.name}: ${placedCompact}`
-              : "Einspruch-Fenster";
+              ? `${calmPrefix} · ${activePlayer.name}: ${placedCompact}`
+              : calmPrefix;
           }
           if (btnStart) btnStart.classList.add("hidden");
-          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         }
@@ -2777,20 +2779,17 @@
     const myPrivateObjElapsedMs = (isObjectionPhase && obj && obj.hasObjected && obj.myObjection && typeof obj.myObjection.elapsedMs === "number")
       ? obj.myObjection.elapsedMs
       : null;
-    const objDraftForBoard = (isObjectionClaiming && objectionDraftSlot !== null && viewedPlayer.id === activePlayer.id)
-      ? objectionDraftSlot
-      : null;
 
     $("boardTitle").textContent = isObjectionClaiming
       ? `Einspruch · ${formatPossessive(activePlayer.name)} Zeitachse`
       : "Deine Karten";
     $("myStatsLine").textContent = `${viewedPlayer.cardCount} / ${state.settings.targetCards}`;
 
-    // Rebuild timeline ONLY when cards, mode, locked Battle position/time, Einspruch markers/draft, or viewed player actually change!
+    // Rebuild timeline ONLY when cards, mode, locked Battle position/time, Einspruch markers, or viewed player actually change!
     const bonusMechFlag = !(state.settings && state.settings.enableBonusMechanics === false) ? 1 : 0;
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
     const lockedSig = lockedBattleSlot !== null ? `${lockedBattleSlot}@${battle.myElapsedMs}` : "none";
-    const objSig = `${objOriginIdxForBoard !== null ? objOriginIdxForBoard : "n"}_${objDraftForBoard !== null ? objDraftForBoard : "n"}_${myPrivateObjSlotForBoard !== null ? myPrivateObjSlotForBoard : "n"}`;
+    const objSig = `${objOriginIdxForBoard !== null ? objOriginIdxForBoard : "n"}_${myPrivateObjSlotForBoard !== null ? myPrivateObjSlotForBoard : "n"}`;
     const mysterySig = (isHeadline && state.mysteryCard && state.mysteryCard.id) ? state.mysteryCard.id : "music";
     const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${isObjectionClaiming ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${objSig}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
     if (!dragActive && (boardKey !== lastRenderedBoardKey || $("timelineScroll").children.length === 0)) {
@@ -2806,7 +2805,6 @@
         {
           isObjectionClaiming,
           activePlacedSlotIndex: objOriginIdxForBoard,
-          objectionDraftSlot: objDraftForBoard,
           myPrivateObjectionSlot: myPrivateObjSlotForBoard,
           myPrivateObjectionElapsedMs: myPrivateObjElapsedMs
         }
@@ -2832,7 +2830,7 @@
       lastSpecHoveredSlot = null;
     }
 
-    // Tap-fallback confirm pill (never shown during Einspruch! — Einspruch uses #objectionBar inside #thumbDockZone)
+    // Tap-fallback confirm pill (never shown during Einspruch! — Einspruch locks immediately on drop/tap)
     const showConfirm = !isObjectionClaiming && canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
     $("confirmBar").classList.toggle("hidden", !showConfirm);
     if (showConfirm) {
@@ -2846,11 +2844,15 @@
         : "Karte hier umdrehen";
     }
 
-    // Dedicated bottom #thumbDockZone collapses cleanly to 0px when no dock pill is active
+    // Dedicated in-flow bottom #thumbDockZone sits strictly below .personal-board; collapses to 0px when idle
     const thumbDockEl = $("thumbDockZone");
+    const hasDockAction = showBetBar || isObjectionPhase || showConfirm;
     if (thumbDockEl) {
-      const hasDockAction = showBetBar || isObjectionPhase || showConfirm;
       thumbDockEl.classList.toggle("hidden", !hasDockAction);
+    }
+    const viewGameEl = $("viewGame");
+    if (viewGameEl) {
+      viewGameEl.classList.toggle("has-bottom-dock", hasDockAction);
     }
   }
 
@@ -2874,9 +2876,6 @@
     const isObjClaim = !!(objOptions && objOptions.isObjectionClaiming);
     const activePlacedSlotIdx = (objOptions && typeof objOptions.activePlacedSlotIndex === "number")
       ? objOptions.activePlacedSlotIndex
-      : null;
-    const objDraftSlotIdx = (objOptions && typeof objOptions.objectionDraftSlot === "number")
-      ? objOptions.objectionDraftSlot
       : null;
     const myPrivateObjSlot = (objOptions && typeof objOptions.myPrivateObjectionSlot === "number")
       ? objOptions.myPrivateObjectionSlot
@@ -2909,8 +2908,8 @@
     const addObjOriginMarker = (slotIdx) => {
       if (activePlacedSlotIdx === null || slotIdx !== activePlacedSlotIdx) return false;
       const choiceLabel = `Wahl von ${activePlayerName || "Spieler"}`;
-      // Once challenger moved the card to a draft slot, leave a dashed forbidden ghost behind!
-      if (isObjClaim && objDraftSlotIdx !== null) {
+      // Once challenger locked an Einspruch in another slot, show a subtle dashed ghost at active player's original spot
+      if (myPrivateObjSlot !== null) {
         const ghostMarker = document.createElement("div");
         ghostMarker.className = "active-placed-marker is-obj-ghost playing-card";
         ghostMarker.dataset.slotIndex = String(slotIdx);
@@ -2942,25 +2941,6 @@
       return true;
     };
 
-    const addObjDraftCard = (slotIdx) => {
-      if (!isObjClaim || objDraftSlotIdx === null || slotIdx !== objDraftSlotIdx) return false;
-      const draftCard = document.createElement("div");
-      draftCard.className = "active-placed-marker is-obj-draft playing-card card-back-face mystery-card has-animated-back draggable-card"
-        + (isHeadlineNow ? " is-press-back" : "")
-        + (isAudioPausedNow ? " is-paused" : "");
-      draftCard.dataset.slotIndex = String(slotIdx);
-      draftCard.setAttribute("aria-label", `Dein Einspruch-Entwurf bei ${describeSlot(cards, slotIdx)} – zum Verschieben ziehen`);
-      draftCard.innerHTML = buildObjCardHtml(
-        isHeadlineNow ? "svg-card-back-press-obj-draft" : "svg-card-back-music-obj-draft",
-        isHeadlineNow ? "obj-dp" : "obj-dm",
-        "Dein Entwurf",
-        "is-draft"
-      );
-      attachDraggableCard(draftCard, slotIdx);
-      container.appendChild(draftCard);
-      return true;
-    };
-
     const addPrivateObjCard = (slotIdx) => {
       if (myPrivateObjSlot === null || slotIdx !== myPrivateObjSlot) return false;
       const timeLabel = myPrivateObjElapsedMs !== null ? ` · nach ${formatObjectionTimeDe(myPrivateObjElapsedMs)}` : "";
@@ -2973,7 +2953,7 @@
       lockedObj.innerHTML = buildObjCardHtml(
         isHeadlineNow ? "svg-card-back-press-obj-lock" : "svg-card-back-music-obj-lock",
         isHeadlineNow ? "obj-lp" : "obj-lm",
-        escapeHtml(`Dein Einspruch${timeLabel}`),
+        "Dein Einspruch",
         "is-locked-obj"
       );
       container.appendChild(lockedObj);
@@ -2982,7 +2962,6 @@
 
     const addInteractiveSlot = (slotIdx) => {
       if (addObjOriginMarker(slotIdx)) return;
-      if (addObjDraftCard(slotIdx)) return;
       if (addPrivateObjCard(slotIdx)) return;
       if (!canPlace) return;
 
@@ -3029,18 +3008,16 @@
         : escapeHtml(slotDesc);
       btn.innerHTML = `
         <div class="slot-inner">
-          <span class="slot-hint-icon">↓</span>
+          ${isObjClaim ? '<span class="slot-obj-hint">Einspruch hier!</span>' : '<span class="slot-hint-icon">↓</span>'}
           <span class="slot-caption${isNeedle ? " is-needle" : ""}">${captionHtml}</span>
         </div>
       `;
       btn.onclick = () => {
         const isObjClaimNow = isObjectionClaimingState(currentState);
         if (isObjClaimNow) {
-          // Local draft placement only — user confirms via "Einloggen" in top #objectionBar (never bottom #confirmBar)
-          objectionDraftSlot = slotIdx;
+          // Direct touch-tap alternative: lock Einspruch immediately into tapped slot
           selectedSlot = null;
-          lastRenderedBoardKey = "";
-          if (currentState) applyState(currentState);
+          submitImmediateObjection(slotIdx);
           return;
         }
         selectedSlot = slotIdx;
@@ -3051,6 +3028,8 @@
         $("confirmBar").classList.remove("hidden");
         const dockEl = $("thumbDockZone");
         if (dockEl) dockEl.classList.remove("hidden");
+        const viewGameEl = $("viewGame");
+        if (viewGameEl) viewGameEl.classList.add("has-bottom-dock");
         $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
         const isBattleNow = currentState && currentState.gameMode === "BATTLE";
         const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
@@ -4803,25 +4782,11 @@
     };
   }
 
-  const btnObjectionLockEl = $("btnObjectionLock");
-  if (btnObjectionLockEl) {
-    btnObjectionLockEl.onclick = async () => {
-      if (!currentState || !playerId || objectionDraftSlot === null) return;
-      const chosenSlot = objectionDraftSlot;
-      try {
-        await apiPost("/api/objection", { playerId, slotIndex: chosenSlot });
-        objectionDraftSlot = null;
-      } catch (err) {
-        showToast(err.message);
-      }
-    };
-  }
-
   const btnObjectionPassEl = $("btnObjectionPass");
   if (btnObjectionPassEl) {
     btnObjectionPassEl.onclick = async () => {
       if (!currentState || !playerId) return;
-      objectionDraftSlot = null;
+      objectionSubmitInFlight = false;
       try {
         await apiPost("/api/objection/pass", { playerId });
       } catch (err) {
@@ -4895,7 +4860,7 @@
     btnObjectionCancelEl.onclick = async () => {
       if (!currentState || !playerId) return;
       selectedSlot = null;
-      objectionDraftSlot = null;
+      objectionSubmitInFlight = false;
       try {
         await apiPost("/api/objection/cancel", { playerId });
       } catch (err) {

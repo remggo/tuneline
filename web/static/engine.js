@@ -2572,6 +2572,8 @@
         myObjection,
         myObjectionSlot: myObjection ? myObjection.slotIndex : null,
         hasPassed: !!(viewerPlayerId && po.passedPlayerIds && po.passedPlayerIds[viewerPlayerId]),
+        claimExtended: !!po.claimExtended,
+        hasActiveClaim: Object.keys(po.claimedPlayerIds || {}).length > 0,
         objectionCount: Object.keys(po.objections || {}).length,
         eligibleCount: (po.eligiblePlayerIds || []).length
       } : null;

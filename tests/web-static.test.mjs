@@ -1638,7 +1638,7 @@ test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Pre
 
   // 2. Portrait layout (balanced full-height board) + narrow top-bar single icon + unified utility buttons
   assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.tabletop-stage\s*\{[^}]*gap:\s*12px;[^}]*justify-content:\s*flex-start;/);
-  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.timeline-track\s*\{[^}]*flex:\s*1\s+1\s+auto;/);
+  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.timeline-track\s*\{[^}]*flex:\s*1\s+1\s+0;[^}]*min-height:\s*0;/);
   assert.match(mainCss, /#headlineSourceWikiIcon\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*background:\s*#F1F3F9(?:\s*!important)?;[^}]*color:\s*#201547(?:\s*!important)?;/);
 
@@ -3558,13 +3558,14 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
     }
   }
 
-  // Option B: 4-zone layout, floating bottom #thumbDockZone, Top-Bar own Extra, slim frameless 32px header, single violet timer
+  // In-flow 3-zone layout, bottom #thumbDockZone strictly below board panel (0% overlap), Top-Bar own Extra, single violet timer, immediate drop lock-in
   assert.ok(html.includes('id="thumbDockZone"'));
   assert.ok(html.includes('id="spectatorBetOpen"'));
   assert.ok(html.includes('id="spectatorBetPicked"'));
   assert.ok(html.includes('id="boardHeaderMini"'));
-  assert.ok(html.includes('id="btnObjectionLock"'));
   assert.ok(html.includes('id="classicBonusTitle"'));
+  assert.ok(html.includes('id="btnRoomMenu" class="topbar-circle-btn topbar-utility-btn topbar-menu-btn hidden"'));
+  assert.equal(html.includes('id="btnObjectionLock"'), false, "Separate Einloggen button must be removed (immediate lock-in on drop)");
   assert.equal(html.includes('id="objectionCountdownBadge"'), false, "Duplicate countdown badge must be removed (single Top-Bar timer)");
   assert.equal(html.includes('id="objectionBalancePill"'), false, "Own Extra belongs permanently in Top-Bar rank pill");
   assert.equal(html.includes('id="myExtraPill"'), false, "Board-header Extra pill must be removed");
@@ -3573,18 +3574,27 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
   assert.ok(appJs.includes("rank-extra-badge"));
   assert.ok(appJs.includes("Live: ${activePlayer.name} (${activePlayer.cardCount}/${state.settings.targetCards})"));
   assert.ok(appJs.includes("Deine (${me.cardCount})"));
-  assert.ok(appJs.includes("objectionDraftSlot"));
+  assert.ok(appJs.includes("async function submitImmediateObjection(slotIndex)"));
+  assert.equal(appJs.includes("Dein Entwurf"), false, "Intermediate 'Dein Entwurf' draft state must be removed");
+  assert.equal(appJs.includes("objectionDraftSlot"), false, "objectionDraftSlot must be removed");
+  assert.ok(appJs.includes("Einspruch hier!"));
+  assert.ok(appJs.includes("Dein Einspruch"));
+  assert.ok(appJs.includes("Loslassen = Einloggen"));
+  assert.ok(appJs.includes("Warte auf Auflösung…"));
+  assert.ok(appJs.includes("Einspruch wird platziert…"));
+  assert.ok(appJs.includes("has-bottom-dock"));
   assert.ok(appJs.includes("Wahl von "));
   assert.ok(appJs.includes("Bereits belegt"));
   assert.ok(appJs.includes("const showConfirm = !isObjectionClaiming"));
-  assert.ok(appJs.includes("btnObjectionLock"));
   assert.ok(appJs.includes("spectatorBetPicked"));
   assert.ok(appJs.includes("is-objection"));
   assert.ok(appJs.includes("Tipp aufgehoben wegen Einspruch"));
 
   assert.match(mainCss, /\.timer-fill\.is-objection\s*\{[^}]*background:\s*#6E1B8E;/);
-  assert.match(mainCss, /\.thumb-dock-zone\s*\{/);
-  assert.match(mainCss, /\.dock-pill\s*\{[^}]*border-radius:\s*999px;/);
+  assert.match(mainCss, /\.thumb-dock-zone\s*\{[^}]*position:\s*static;/);
+  assert.match(mainCss, /\.dock-pill\s*\{[^}]*position:\s*static;[^}]*border-radius:\s*999px;/);
+  assert.match(mainCss, /body\.is-game-view\s+#viewGame\.has-bottom-dock\s+\.tabletop-stage\s*\{[^}]*margin-bottom:\s*0;/);
+  assert.match(mainCss, /#btnFullscreen,\s*#btnRoomMenu,\s*\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*border:\s*1px\s+solid\s+rgba\(32,\s*21,\s*71,\s*0\.1\)\s*!important;/);
   assert.match(mainCss, /\.rank-extra-badge\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/);
   assert.match(mainCss, /\.spectator-switch\s*\{[^}]*height:\s*32px;/);
 
@@ -3647,10 +3657,15 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
     assert.equal(placed.ok, true);
     assert.equal(eng.state.phase, "TURN_OBJECTION");
     assert.equal(eng.state.pendingObjection.startedAtMs, 50_000);
+    assert.equal(eng.buildClientState(pA.id).objection.claimExtended, false);
 
-    // Anna claims + locks at +1800ms, Tobi claims + locks at +3400ms (both on slot 3)
+    // Anna claims -> active player sees claimExtended=true (for "Einspruch wird platziert…") with zero name/slot leak
     t = 50_500;
     assert.equal(eng.claimObjection(pC.id).ok, true);
+    const activeViewAfterClaim = eng.buildClientState(pA.id);
+    assert.equal(activeViewAfterClaim.objection.claimExtended, true);
+    assert.equal(activeViewAfterClaim.objection.hasActiveClaim, true);
+    assert.equal(activeViewAfterClaim.objection.myObjection, null);
     assert.equal(eng.claimObjection(pB.id).ok, true);
     t = 51_800;
     assert.equal(eng.submitObjection(pC.id, 3).ok, true);
