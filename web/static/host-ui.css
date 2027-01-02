@@ -3420,3 +3420,77 @@ body.is-lobby-view .toast {
   background: #FFF0F4;
 }
 
+/* ============================================================================
+   Sonderrunde „Jahr raten (±2 J.)“ Rule Feature Card
+   ============================================================================ */
+.tl-special-rule-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.tl-special-rule-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-special-rule-sub {
+  margin: 0;
+  font-size: 0.81rem;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #5B627A;
+}
+
+.tl-special-rule-art {
+  flex: 0 0 132px;
+  width: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #F6F7FB;
+  border: 1.5px solid #E2E6F3;
+  padding: 6px;
+}
+
+.tl-special-rule-art svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.rule-feature-card.is-selected {
+  border-color: rgba(248, 36, 91, 0.32);
+}
+
+.rule-feature-card:not(.is-selected):not(:hover) svg * {
+  animation-play-state: paused;
+}
+
+@media (max-width: 520px) {
+  .tl-special-rule-layout {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .tl-special-rule-art {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 180px;
+    align-self: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rule-feature-card svg * {
+    animation: none !important;
+  }
+}
+
+

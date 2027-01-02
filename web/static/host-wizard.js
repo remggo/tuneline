@@ -153,6 +153,7 @@
   const DEFAULT_RULES = {
     contentType: "MUSIC",
     headlineBonusMode: "YEAR_AND_BONUS",
+    battleSpecialRoundMode: "RANDOM",
     enableBonusMechanics: true,
     objectionEnabled: true,
     spectatorBetsEnabled: true,
@@ -178,6 +179,12 @@
 
   function normalizeHeadlineBonusMode(raw) {
     return String(raw || "").toUpperCase() === "YEAR_ONLY" ? "YEAR_ONLY" : "YEAR_AND_BONUS";
+  }
+
+  function normalizeSpecialRoundMode(raw) {
+    const upper = String(raw || "").toUpperCase();
+    if (upper === "EVERY_5" || upper === "OFF" || upper === "RANDOM") return upper;
+    return "RANDOM";
   }
 
   function el(tag, attrs = {}, children = []) {
@@ -219,6 +226,7 @@
     return {
       contentType: normalizeContentType(r.contentType),
       headlineBonusMode: normalizeHeadlineBonusMode(r.headlineBonusMode),
+      battleSpecialRoundMode: normalizeSpecialRoundMode(r.battleSpecialRoundMode),
       enableBonusMechanics: r.enableBonusMechanics !== false,
       objectionEnabled: r.objectionEnabled !== false,
       spectatorBetsEnabled: r.spectatorBetsEnabled !== false,
@@ -1575,6 +1583,43 @@
         bonusSwitchRow
       ])
     ]));
+
+    // 2c. Sonderrunde: Jahr raten (±2 Jahre) — Battle & Classic (between full cycles)
+    const specialMode = normalizeSpecialRoundMode(rules.battleSpecialRoundMode);
+    const sliderIconSvg = icons && icons.SVG_SPECIAL_SLIDER_20 ? icons.SVG_SPECIAL_SLIDER_20 : SVG_CAT_DECADES;
+    const featureSvg = icons && icons.SVG_BATTLE_GUESS_FEATURE ? icons.SVG_BATTLE_GUESS_FEATURE : "";
+    const specialModeOptions = [
+      { value: "RANDOM", label: "Zufällig (Empfohlen)" },
+      { value: "EVERY_5", label: "Alle 5 Runden" },
+      { value: "OFF", label: "Aus" }
+    ];
+    const specialRuleCard = el("div", {
+      className: "tl-section-card tl-rules-group-card rule-feature-card" + (specialMode !== "OFF" ? " is-selected" : ""),
+      "data-rule-control": "battle-special-round"
+    }, [
+      el("div", { className: "tl-special-rule-layout" }, [
+        el("div", { className: "tl-special-rule-copy" }, [
+          makeCategoryTitle(sliderIconSvg, "Sonderrunde: Jahr raten (±2 J.)"),
+          el("p", {
+            className: "tl-special-rule-sub",
+            text: "Alle raten gleichzeitig per Slider: ±2 Jahre = Karte behalten, ±0 = +1 Extra. Im Klassisch-Modus nur zwischen vollen Runden."
+          }),
+          el("div", { className: "tl-chip-row", role: "radiogroup", "aria-label": "Sonderrunde Jahr raten" }, specialModeOptions.map((opt) =>
+            el("button", {
+              type: "button",
+              role: "radio",
+              className: "tl-chip" + (specialMode === opt.value ? " active" : ""),
+              "aria-checked": specialMode === opt.value ? "true" : "false",
+              "data-special-mode": opt.value,
+              text: opt.label,
+              onclick: () => onChange({ battleSpecialRoundMode: opt.value })
+            })
+          ))
+        ]),
+        featureSvg ? el("div", { className: "tl-special-rule-art", "aria-hidden": "true", html: featureSvg }) : null
+      ])
+    ]);
+    container.appendChild(specialRuleCard);
 
     const makeChevronIcon = (isOpen) => {
       const span = el("span", {

@@ -1109,7 +1109,7 @@
   }
 
   function syncHostRevealGuard(st) {
-    if (!st || st.phase !== "TURN_REVEALED") {
+    if (!st || (st.phase !== "TURN_REVEALED" && st.phase !== "BATTLE_SPECIAL_REVEAL")) {
       if (hostRevealGuardTimer) {
         clearTimeout(hostRevealGuardTimer);
         hostRevealGuardTimer = null;
@@ -1118,9 +1118,11 @@
       lastHostRevealSig = "";
       return;
     }
-    const sig = st.battleReveal
-      ? `B_${st.roundNumber}_${st.battleReveal.song.id}`
-      : (st.reveal ? `C_${st.roundNumber}_${st.reveal.song.id}_${st.reveal.playerId}` : "");
+    const sig = st.specialReveal
+      ? `S_${st.roundNumber}_${st.specialReveal.song.id}`
+      : (st.battleReveal
+          ? `B_${st.roundNumber}_${st.battleReveal.song.id}`
+          : (st.reveal ? `C_${st.roundNumber}_${st.reveal.song.id}_${st.reveal.playerId}` : ""));
     if (sig && sig !== lastHostRevealSig) {
       lastHostRevealSig = sig;
       revealGuardUntilMs = performance.now() + 1000;
@@ -1269,7 +1271,14 @@
     if (gameEngine.isHeadlineMode()) return;
     if (!gameEngine.activeDeck || !gameEngine.activeDeck.isDynamic) return;
     const phase = gameEngine.state && gameEngine.state.phase;
-    if (phase !== "TURN_ACTIVE" && phase !== "TURN_OBJECTION" && phase !== "TURN_REVEALED") return;
+    if (
+      phase !== "TURN_ACTIVE" &&
+      phase !== "TURN_OBJECTION" &&
+      phase !== "TURN_REVEALED" &&
+      phase !== "BATTLE_SPECIAL_INTRO" &&
+      phase !== "BATTLE_SPECIAL_ACTIVE" &&
+      phase !== "BATTLE_SPECIAL_REVEAL"
+    ) return;
     if (typeof gameEngine.peekUpcomingDynamicSongs !== "function") return;
     if (typeof audioController.resolvePreviewUrl !== "function") return;
 
@@ -1324,7 +1333,7 @@
   function maybeSilentSkipUnplayableActiveSong() {
     if (role !== "host" || !gameEngine || !audioController) return;
     if (gameEngine.isHeadlineMode()) return;
-    if (gameEngine.state.phase !== "TURN_ACTIVE") return;
+    if (gameEngine.state.phase !== "TURN_ACTIVE" && gameEngine.state.phase !== "BATTLE_SPECIAL_ACTIVE") return;
     const curSong = gameEngine.state.currentMysterySong;
     if (!curSong || curSong.source !== "wikidata-dynamic") return;
     if (!audioController.state || audioController.state.status !== "ERROR") return;
@@ -2204,7 +2213,7 @@
     }
 
     if (skipBtn) {
-      skipBtn.classList.toggle("hidden", st.phase !== "TURN_ACTIVE");
+      skipBtn.classList.toggle("hidden", st.phase !== "TURN_ACTIVE" && st.phase !== "BATTLE_SPECIAL_ACTIVE");
     }
   }
 
@@ -2845,7 +2854,13 @@
 
     // 4. Game & Room Actions: Secondary "Zurück zur Lobby" (Host) + clearly separated Danger Zone below
     if (isHost) {
-      const isActiveRound = snap.phase === "TURN_ACTIVE" || snap.phase === "TURN_OBJECTION" || snap.phase === "TURN_REVEALED";
+      const isActiveRound =
+        snap.phase === "TURN_ACTIVE" ||
+        snap.phase === "TURN_OBJECTION" ||
+        snap.phase === "TURN_REVEALED" ||
+        snap.phase === "BATTLE_SPECIAL_INTRO" ||
+        snap.phase === "BATTLE_SPECIAL_ACTIVE" ||
+        snap.phase === "BATTLE_SPECIAL_REVEAL";
       container.appendChild(el("button", {
         type: "button",
         className: "tl-btn tl-btn-outline",

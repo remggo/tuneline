@@ -512,8 +512,71 @@
 
     <!-- View 3: Active Tabletop Game Screen (Maximum Vertical Space for Cards!) -->
     <main id="viewGame" class="screen hidden">
+      <!-- Special Round Stage: "Jahr raten (±2 Jahre)" (replaces tabletop drag-drop during BATTLE_SPECIAL_ACTIVE) -->
+      <section id="specialSliderStage" class="special-slider-stage hidden" aria-label="Sonderrunde Jahr raten">
+        <div class="special-stage-card">
+          <div class="special-prompt-pane">
+            <div class="special-rule-chip">
+              <span id="specialRuleChipIcon" class="tl-icon-slot" aria-hidden="true"></span>
+              <span>Sonderrunde · ±2 J. = Karte · ±0 = +1 Extra</span>
+            </div>
+
+            <div id="specialMusicCue" class="special-cue-box is-music">
+              <div class="special-cue-vinyl" aria-hidden="true">
+                <div id="specialMusicCueBackSlot" class="special-cue-svg-slot"></div>
+              </div>
+              <div class="special-cue-copy">
+                <div class="special-cue-eyebrow">HÖRPROBE LÄUFT</div>
+                <div id="specialMusicCueText" class="special-cue-title">Aus welchem Jahr stammt dieser Song?</div>
+              </div>
+            </div>
+
+            <div id="specialHeadlineCue" class="special-cue-box is-headline hidden">
+              <div id="specialHeadlineHeaderSlot" class="special-press-header-slot" aria-hidden="true"></div>
+              <div id="specialHeadlineText" class="special-headline-text"></div>
+            </div>
+          </div>
+
+          <div class="special-control-pane">
+            <div class="special-year-row">
+              <button id="btnSpecialYearMinus" class="special-step-btn" type="button" aria-label="Ein Jahr früher">−1</button>
+              <div class="special-year-readout">
+                <span class="special-year-caption">DEIN TIPP</span>
+                <div id="specialYearDisplay" class="special-year-value" aria-live="polite">1990</div>
+              </div>
+              <button id="btnSpecialYearPlus" class="special-step-btn" type="button" aria-label="Ein Jahr später">+1</button>
+            </div>
+
+            <div class="special-range-wrap">
+              <input
+                id="specialYearRange"
+                class="special-year-range"
+                type="range"
+                min="1950"
+                max="2026"
+                step="1"
+                value="1990"
+                aria-label="Erscheinungsjahr schätzen"
+              />
+              <div id="specialRangeTicks" class="special-range-ticks" aria-hidden="true"></div>
+            </div>
+
+            <button id="btnSpecialLock" class="btn-primary btn-full special-lock-btn" type="button">
+              Jahr einloggen (1990)
+            </button>
+
+            <div id="specialLockedPill" class="special-locked-pill hidden" aria-live="polite">
+              <span class="special-locked-check" aria-hidden="true">
+                <svg class="tl-svg-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><use href="#icon-check" /></svg>
+              </span>
+              <span id="specialLockedText">1990 eingeloggt · Warte auf 1/2</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Tabletop Workspace: Left = Draw Deck (Face-down draggable card when MY turn) + Right = Card Row -->
-      <section class="tabletop-stage">
+      <section id="tabletopStage" class="tabletop-stage">
         <!-- Draggable Face-Down Mystery Card (ONLY shown when it is YOUR turn!) -->
         <aside id="mysteryDeckZone" class="deck-dock hidden">
           <div class="deck-dock-label">GEZOGENE KARTE</div>
@@ -722,6 +785,15 @@
                 <div id="revealOutcomeSub" class="reveal-outcome-sub hidden"></div>
               </div>
             </div>
+            <div id="specialRevealHeader" class="special-reveal-header hidden" aria-live="polite">
+              <div id="specialExactSvgSlot" class="special-exact-svg-slot hidden" aria-hidden="true"></div>
+              <div class="special-reveal-copy">
+                <div id="specialRevealBadge" class="reveal-badge ok">±0 JAHRE · VOLLTREFFER!</div>
+                <h2 id="specialRevealTitle" class="reveal-headline">Auf das Jahr genau getroffen!</h2>
+                <div id="specialRevealSub" class="reveal-outcome-sub"></div>
+              </div>
+            </div>
+            <div id="specialRevealScale" class="special-reveal-scale hidden" aria-label="Jahres-Skala mit Toleranzzone"></div>
             <div id="revealPlacementStrip" class="reveal-placement-strip hidden" aria-live="polite"></div>
             <div id="revealSongSummary" class="reveal-song-summary">
               <span id="revealSongSummaryIcon" class="tl-icon-slot" aria-hidden="true">
@@ -790,8 +862,10 @@
             <div id="battleOutcomesBox" class="battle-outcomes-box hidden">
               <div class="bonus-box-header">
                 <span class="bonus-box-title">
-                  <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-battle" /></svg>
-                  <span>Runden-Ergebnis &amp; Speed-Bonus</span>
+                  <span id="battleOutcomesIcon" class="tl-icon-slot" aria-hidden="true">
+                    <svg class="tl-svg-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><use href="#icon-battle" /></svg>
+                  </span>
+                  <span id="battleOutcomesTitle">Runden-Ergebnis &amp; Speed-Bonus</span>
                 </span>
                 <strong id="battleCorrectSummary">0/0 richtig</strong>
               </div>
@@ -806,6 +880,17 @@
           <button id="btnNextTurn" class="btn-primary btn-full" type="button">Nächster Zug →</button>
           <div id="waitHostNextNote" class="muted center-text hidden">Warte auf den Host für den nächsten Zug…</div>
         </div>
+      </div>
+    </div>
+
+    <!-- Special Round Intro Overlay ("SONDERRUNDE · JAHR RATEN!", ~1.9s, tap to continue) -->
+    <div id="specialIntroOverlay" class="special-intro-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="specialIntroTitle">
+      <div class="special-intro-card">
+        <div id="specialIntroSvgSlot" class="special-intro-svg-slot" aria-hidden="true"></div>
+        <div class="special-intro-eyebrow">SONDERRUNDE</div>
+        <h2 id="specialIntroTitle" class="special-intro-title">JAHR RATEN!</h2>
+        <div class="special-intro-rule-pill">±2 Jahre = Karte behalten · ±0 = +1 Extra</div>
+        <div class="special-intro-tap-hint">Gleich geht’s los · Tippen zum Starten</div>
       </div>
     </div>
 

@@ -124,6 +124,20 @@
         scheduleTone(ctx, { type: "sine", freqStart: 261.63, freqEnd: 233.08, delay: 0.12, duration: 0.14, gain: 0.11 });
         return true;
       }
+      case "SPECIAL_ROUND_INTRO": {
+        // Crisp ascending TuneLine sweep/whoosh for Sonderrunde intro (~270 ms)
+        scheduleTone(ctx, { type: "sine", freqStart: 220, freqEnd: 660, delay: 0.0, duration: 0.16, gain: 0.11, filterFreq: 1100, filterType: "bandpass" });
+        scheduleTone(ctx, { type: "triangle", freqStart: 587.33, freqEnd: 880, delay: 0.11, duration: 0.16, gain: 0.13 });
+        return true;
+      }
+      case "EXACT_YEAR_BULLSEYE": {
+        // Bright celebratory fanfare triad for ±0 exact year hit (~320 ms)
+        scheduleTone(ctx, { type: "triangle", freqStart: 523.25, freqEnd: 523.25, delay: 0.0, duration: 0.10, gain: 0.14 });
+        scheduleTone(ctx, { type: "triangle", freqStart: 659.25, freqEnd: 659.25, delay: 0.07, duration: 0.11, gain: 0.15 });
+        scheduleTone(ctx, { type: "triangle", freqStart: 783.99, freqEnd: 783.99, delay: 0.14, duration: 0.13, gain: 0.15 });
+        scheduleTone(ctx, { type: "sine", freqStart: 1046.5, freqEnd: 1174.66, delay: 0.20, duration: 0.16, gain: 0.12 });
+        return true;
+      }
       default:
         return false;
     }

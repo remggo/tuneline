@@ -14,6 +14,14 @@
   const DEFAULT_EMOJIS = ["🎧", "🎸", "🎤", "🎹", "🥁", "🎺", "💿", "⭐"];
   const OBJECTION_WINDOW_MS = 5000;
   const OBJECTION_CLAIM_EXTEND_MS = 10000;
+  const SPECIAL_INTRO_MS = 1900;
+  const SPECIAL_TOLERANCE_YEARS = 2;
+  const EXACT_YEAR_PHRASES = [
+    "Auf das Jahr genau getroffen!",
+    "Absolutes Zeitgefühl!",
+    "Punktlandung auf ±0!",
+    "Messerscharfes Zeitgefühl!"
+  ];
 
   function getExtraPoints(player) {
     if (!player) return 0;
@@ -337,6 +345,149 @@
     return String(raw || "").toUpperCase() === "YEAR_ONLY" ? "YEAR_ONLY" : "YEAR_AND_BONUS";
   }
 
+  function normalizeSpecialRoundMode(raw) {
+    const upper = String(raw || "").toUpperCase();
+    if (upper === "EVERY_5" || upper === "OFF" || upper === "RANDOM") return upper;
+    return "RANDOM";
+  }
+
+  function insertSortedByYear(timeline, card) {
+    const tl = Array.isArray(timeline) ? timeline.slice() : [];
+    const targetYear = Number(card && card.year);
+    let insertAt = tl.length;
+    for (let i = 0; i < tl.length; i++) {
+      if (targetYear < Number(tl[i].year)) {
+        insertAt = i;
+        break;
+      }
+    }
+    tl.splice(insertAt, 0, card);
+    return { timeline: tl, insertedAtIndex: insertAt };
+  }
+
+  /**
+   * Computes slider year bounds exclusively from active decade filters and deck metadata
+   * (NEVER from the current mystery card's year) to preserve strict anti-spoiler guarantees.
+   */
+  function computeSpecialYearBounds(selectedDecades, deckSongs) {
+    const currentYear = Math.max(2026, new Date().getFullYear());
+    const validDecades = Array.isArray(selectedDecades)
+      ? selectedDecades.map((d) => Number(d)).filter((d) => Number.isFinite(d) && d >= 1800 && d <= currentYear)
+      : [];
+
+    let deckMinYear = null;
+    let deckMaxYear = null;
+    if (Array.isArray(deckSongs) && deckSongs.length > 0) {
+      for (let i = 0; i < deckSongs.length; i++) {
+        const y = Number(deckSongs[i] && deckSongs[i].year);
+        if (!Number.isFinite(y) || y < 1800 || y > currentYear + 1) continue;
+        if (deckMinYear === null || y < deckMinYear) deckMinYear = y;
+        if (deckMaxYear === null || y > deckMaxYear) deckMaxYear = y;
+      }
+    }
+
+    let minYear = 1950;
+    let maxYear = currentYear;
+
+    if (validDecades.length > 0) {
+      const minDec = Math.min.apply(null, validDecades);
+      const maxDec = Math.max.apply(null, validDecades);
+      if (minDec <= 1940) {
+        minYear = deckMinYear != null && deckMinYear < 1940
+          ? Math.max(1800, Math.floor(deckMinYear / 10) * 10)
+          : 1900;
+      } else {
+        minYear = minDec;
+      }
+      maxYear = Math.min(currentYear, maxDec + 9);
+      if (maxYear < minYear + 9) {
+        maxYear = Math.min(currentYear, minYear + 9);
+      }
+    } else {
+      if (deckMinYear != null && deckMinYear < 1950) {
+        minYear = Math.max(1800, Math.floor(deckMinYear / 10) * 10);
+      }
+      if (deckMaxYear != null && deckMaxYear > maxYear) {
+        maxYear = Math.min(currentYear + 1, deckMaxYear);
+      }
+    }
+
+    if (minYear >= maxYear) {
+      minYear = Math.max(1900, maxYear - 20);
+    }
+    const initialYear = Math.round((minYear + maxYear) / 2);
+    return { minYear, maxYear, initialYear };
+  }
+
+  /**
+   * Pure host-authoritative trigger helper for "Sonderrunde: Jahr raten (±2 Jahre)".
+   * Supports both Battle mode (between rounds, never round 1, 2-round cooldown, guaranteed >= 1)
+   * and Classic mode (strictly at full cycle boundaries so all players get equal regular turns).
+   */
+  function shouldTriggerBattleSpecialRound(ctx) {
+    if (!ctx) return false;
+    const mode = normalizeSpecialRoundMode(ctx.mode);
+    if (mode === "OFF" || ctx.isGameEnding) return false;
+
+    const gameMode = String(ctx.gameMode || "BATTLE").toUpperCase() === "CLASSIC" ? "CLASSIC" : "BATTLE";
+    const targetCards = Math.max(2, Number(ctx.targetCards) || 10);
+    const maxTimelineLen = Math.max(0, Number(ctx.maxTimelineLen) || 0);
+    const triggeredCount = Math.max(0, Number(ctx.specialRoundsTriggeredCount) || 0);
+    const rand = typeof ctx.randomValue === "number" && Number.isFinite(ctx.randomValue)
+      ? ctx.randomValue
+      : Math.random();
+
+    if (gameMode === "CLASSIC") {
+      // Classic fairness: ONLY trigger between full cycles when every player has taken equal turns.
+      if (!ctx.isCycleBoundary) return false;
+      const cyclesCompleted = Math.max(0, Number(ctx.cyclesCompleted) || 0);
+      if (cyclesCompleted < 1) return false;
+      if (maxTimelineLen >= targetCards) return false;
+
+      if (mode === "EVERY_5") {
+        return cyclesCompleted % 5 === 0;
+      }
+
+      const cyclesSinceLast = Math.max(0, Number(ctx.cyclesSinceLastSpecial) || 0);
+      // Cooldown: at least 2 full regular cycles between special rounds
+      if (triggeredCount > 0 && cyclesSinceLast < 2) return false;
+
+      // Guarantee at least 1 special round per Classic game before it ends
+      const classicGuaranteeCycle = Math.max(3, Math.min(5, targetCards - 2));
+      if (triggeredCount === 0 && (maxTimelineLen >= targetCards - 2 || cyclesCompleted >= classicGuaranteeCycle)) {
+        return true;
+      }
+
+      const dryCycles = Math.max(1, cyclesSinceLast);
+      const chance = Math.min(0.65, 0.25 + (dryCycles - 1) * 0.12);
+      return rand < chance;
+    }
+
+    // BATTLE mode
+    const upcomingRound = Math.max(1, Number(ctx.roundNumber) || 1);
+    if (upcomingRound < 2) return false;
+    if (maxTimelineLen >= targetCards) return false;
+
+    if (mode === "EVERY_5") {
+      return upcomingRound % 5 === 0;
+    }
+
+    const roundsSinceLast = Math.max(0, Number(ctx.roundsSinceLastSpecial) || 0);
+    // Cooldown: at least 2 regular Battle rounds between special rounds
+    if (triggeredCount > 0 && roundsSinceLast < 2) return false;
+
+    // Guarantee at least 1 special round per Battle game
+    const battleGuaranteeRound = Math.max(4, Math.min(6, targetCards - 2));
+    if (triggeredCount === 0 && (maxTimelineLen >= targetCards - 2 || upcomingRound >= battleGuaranteeRound)) {
+      return true;
+    }
+
+    // Dynamic pity curve: 20% -> 30% -> 40% -> 50% -> 60%
+    const dryRounds = Math.max(1, roundsSinceLast);
+    const chance = Math.min(0.60, 0.20 + (dryRounds - 1) * 0.10);
+    return rand < chance;
+  }
+
   function songToClientJson(song) {
     const base = {
       id: song.id,
@@ -366,6 +517,7 @@
       gameMode: "CLASSIC",
       contentType: "MUSIC",
       headlineBonusMode: "YEAR_AND_BONUS",
+      battleSpecialRoundMode: "RANDOM",
       enableBonusMechanics: true,
       objectionEnabled: true,
       spectatorBetsEnabled: true,
@@ -384,17 +536,28 @@
       this.onStateChanged = options.onStateChanged || (() => {});
       this.onSettingsChanged = options.onSettingsChanged || (() => {});
       this.clockNowMs = options.clockNowMs || (() => Date.now());
+      this.randomFn = typeof options.randomFn === "function" ? options.randomFn : (() => Math.random());
       this.objectionWindowMs = Number(options.objectionWindowMs) > 0
         ? Number(options.objectionWindowMs)
         : OBJECTION_WINDOW_MS;
+      this.specialIntroMs = Number(options.specialIntroMs) > 0
+        ? Number(options.specialIntroMs)
+        : SPECIAL_INTRO_MS;
 
       this.drawPile = [];
       this.activeDeck = null;
       this.timerInterval = null;
+      this.specialIntroTimer = null;
       this.turnDeadlineMs = 0;
       this.turnStartedAtMs = 0;
       this.turnAudioStartedAtMs = 0;
       this._lastCommentIndexByType = {};
+      this._lastExactPhraseIdx = -1;
+      this.specialRoundsTriggeredCount = 0;
+      this.roundsSinceLastSpecial = 0;
+      this.classicCyclesCompleted = 0;
+      this.classicCyclesSinceLastSpecial = 0;
+      this.specialRoundSeq = 0;
 
       this.state = {
         phase: "LOBBY",
@@ -412,6 +575,8 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        specialRound: null,
+        specialReveal: null,
         sureActiveByPlayer: {},
         timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
         settings: Object.assign(defaultSettings(), options.initialSettings || {}),
@@ -438,7 +603,15 @@
       this.onStateChanged(this.state);
     }
 
+    _clearSpecialIntroTimer() {
+      if (this.specialIntroTimer) {
+        clearTimeout(this.specialIntroTimer);
+        this.specialIntroTimer = null;
+      }
+    }
+
     _stopTimer() {
+      this._clearSpecialIntroTimer();
       if (this.timerInterval) {
         clearInterval(this.timerInterval);
         this.timerInterval = null;
@@ -481,6 +654,7 @@
 
     updateSettings(newSettings) {
       const merged = Object.assign({}, this.state.settings, newSettings);
+      merged.battleSpecialRoundMode = normalizeSpecialRoundMode(merged.battleSpecialRoundMode);
       const filteredCount = this.activeDeck
         ? filterSongsByDecades(this.activeDeck.songs || [], merged.selectedDecades).length
         : this.state.totalSongsInDeck;
@@ -608,6 +782,9 @@
       this._commit({
         players: this.state.players.map((p) => (p.id === playerId ? Object.assign({}, p, { connected }) : p))
       });
+      if (!connected && this.state.phase === "BATTLE_SPECIAL_ACTIVE") {
+        this._maybeResolveSpecialRoundEarly();
+      }
     }
 
     removePlayer(playerId) {
@@ -620,9 +797,19 @@
       delete remainingSure[playerId];
       const remainingBets = Object.assign({}, this.state.spectatorBets);
       delete remainingBets[playerId];
+      let nextSpecialRound = this.state.specialRound;
+      if (nextSpecialRound && nextSpecialRound.guesses && nextSpecialRound.guesses[playerId]) {
+        const nextGuesses = Object.assign({}, nextSpecialRound.guesses);
+        delete nextGuesses[playerId];
+        nextSpecialRound = Object.assign({}, nextSpecialRound, { guesses: nextGuesses });
+      }
 
       if (remaining.length === 0) {
         this._stopTimer();
+        this.specialRoundsTriggeredCount = 0;
+        this.roundsSinceLastSpecial = 0;
+        this.classicCyclesCompleted = 0;
+        this.classicCyclesSinceLastSpecial = 0;
         this._commit({
           phase: "LOBBY",
           players: [],
@@ -634,6 +821,8 @@
           reveal: null,
           battleSubmissions: {},
           battleReveal: null,
+          specialRound: null,
+          specialReveal: null,
           sureActiveByPlayer: {},
           timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
           winnerIds: [],
@@ -667,6 +856,7 @@
         players: remaining,
         activePlayerIndex: newActiveIdx,
         battleSubmissions: remainingSubs,
+        specialRound: nextSpecialRound,
         sureActiveByPlayer: remainingSure,
         spectatorBets: remainingBets,
         pendingObjection: nextPendingObj
@@ -689,6 +879,10 @@
       ) {
         this._stopTimer();
         this._resolveBattleRound(this.state.battleSubmissions, false);
+      }
+
+      if (this.state.phase === "BATTLE_SPECIAL_ACTIVE") {
+        this._maybeResolveSpecialRoundEarly();
       }
     }
 
@@ -755,6 +949,10 @@
       this.drawPile = pool;
 
       this._stopTimer();
+      this.specialRoundsTriggeredCount = 0;
+      this.roundsSinceLastSpecial = 0;
+      this.classicCyclesCompleted = 0;
+      this.classicCyclesSinceLastSpecial = 0;
       this.turnStartedAtMs = this.clockNowMs();
       this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
 
@@ -775,6 +973,8 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        specialRound: null,
+        specialReveal: null,
         sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         totalSongsInDeck: totalPoolCount,
@@ -801,7 +1001,7 @@
     }
 
     onAudioStartedPlaying(songId) {
-      if (this.state.phase !== "TURN_ACTIVE") return;
+      if (this.state.phase !== "TURN_ACTIVE" && this.state.phase !== "BATTLE_SPECIAL_ACTIVE") return;
       if (!songId || !this.state.currentMysterySong || this.state.currentMysterySong.id !== songId) return;
 
       if (this.turnAudioStartedAtMs === 0) {
@@ -1175,11 +1375,279 @@
       return { ok: true };
     }
 
+    advanceSpecialIntro() {
+      if (this.state.phase !== "BATTLE_SPECIAL_INTRO" || !this.state.specialRound || !this.state.currentMysterySong) {
+        return { ok: false, error: "Aktuell läuft kein Sonderrunden-Intro." };
+      }
+      this._clearSpecialIntroTimer();
+      const isHeadline = this.isHeadlineMode();
+      this.turnStartedAtMs = this.clockNowMs();
+      this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
+
+      const turnSec = this.state.settings.turnDurationSec;
+      const timerState = turnSec > 0
+        ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
+        : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
+
+      this._commit({
+        phase: "BATTLE_SPECIAL_ACTIVE",
+        timer: timerState
+      });
+
+      if (isHeadline) {
+        this.onTurnSongChanged(null, false);
+        if (turnSec > 0) this._startTurnTimer(turnSec * 1000);
+      } else {
+        this.onTurnSongChanged(this.state.currentMysterySong, !!this.state.settings.autoPlayOnTurnStart);
+      }
+      return { ok: true };
+    }
+
+    submitSpecialYearGuess(playerId, rawYear) {
+      if (this.state.phase !== "BATTLE_SPECIAL_ACTIVE" || !this.state.specialRound || !this.state.currentMysterySong) {
+        return { ok: false, error: "Aktuell läuft keine Jahr-raten-Sonderrunde." };
+      }
+      const player = this.state.players.find((p) => p.id === playerId);
+      if (!player) {
+        return { ok: false, error: "Spieler nicht gefunden." };
+      }
+      const sr = this.state.specialRound;
+      if (sr.guesses && sr.guesses[playerId]) {
+        return { ok: false, error: "Du hast dein Jahr bereits eingeloggt." };
+      }
+      const parsed = Math.round(Number(rawYear));
+      if (!Number.isFinite(parsed)) {
+        return { ok: false, error: "Ungültige Jahreszahl." };
+      }
+      const clampedYear = Math.max(sr.minYear, Math.min(sr.maxYear, parsed));
+      const refStart = this.turnAudioStartedAtMs > 0 ? this.turnAudioStartedAtMs : this.turnStartedAtMs;
+      const elapsedMs = Math.max(0, this.clockNowMs() - refStart);
+
+      const nextGuesses = Object.assign({}, sr.guesses || {}, {
+        [playerId]: {
+          playerId,
+          guessYear: clampedYear,
+          elapsedMs,
+          submittedAtMs: this.clockNowMs()
+        }
+      });
+
+      this._commit({
+        specialRound: Object.assign({}, sr, { guesses: nextGuesses })
+      });
+
+      this._maybeResolveSpecialRoundEarly();
+      return { ok: true, guessYear: clampedYear };
+    }
+
+    _maybeResolveSpecialRoundEarly() {
+      if (this.state.phase !== "BATTLE_SPECIAL_ACTIVE" || !this.state.specialRound) return;
+      const guesses = this.state.specialRound.guesses || {};
+      const connectedPlayers = this.state.players.filter((p) => p.connected !== false);
+      const required = connectedPlayers.length > 0 ? connectedPlayers : this.state.players;
+      if (required.length > 0 && required.every((p) => !!guesses[p.id])) {
+        this._stopTimer();
+        this._resolveSpecialRound(false);
+      }
+    }
+
+    _startSpecialRound(nextRound) {
+      const drawn = this.drawPile.shift();
+      if (!drawn) return false;
+
+      this._stopTimer();
+      this.specialRoundSeq += 1;
+      this.specialRoundsTriggeredCount += 1;
+      this.roundsSinceLastSpecial = 0;
+      this.classicCyclesSinceLastSpecial = 0;
+
+      const bounds = computeSpecialYearBounds(
+        this.state.settings.selectedDecades,
+        this.activeDeck ? this.activeDeck.songs : []
+      );
+      const roundId = `sr_${this.specialRoundSeq}_${nextRound}`;
+
+      this._commit({
+        phase: "BATTLE_SPECIAL_INTRO",
+        activePlayerIndex: 0,
+        roundNumber: nextRound,
+        currentMysterySong: drawn,
+        pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
+        reveal: null,
+        battleSubmissions: {},
+        battleReveal: null,
+        specialReveal: null,
+        specialRound: {
+          id: roundId,
+          roundNumber: nextRound,
+          minYear: bounds.minYear,
+          maxYear: bounds.maxYear,
+          initialYear: bounds.initialYear,
+          introStartedAtMs: this.clockNowMs(),
+          introDurationMs: this.specialIntroMs,
+          guesses: {}
+        },
+        sureActiveByPlayer: {},
+        remainingSongsInDeck: this.drawPile.length,
+        timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
+        statusBanner: "Sonderrunde: Jahr raten (±2 Jahre)!"
+      });
+
+      // STRICT ANTI-SPOILER / PACING: Audio & timer stay paused until BATTLE_SPECIAL_ACTIVE
+      this.onTurnSongChanged(null, false);
+      this.specialIntroTimer = setTimeout(() => {
+        this.specialIntroTimer = null;
+        this.advanceSpecialIntro();
+      }, this.specialIntroMs);
+      return true;
+    }
+
+    _pickExactYearPhrase() {
+      const pool = EXACT_YEAR_PHRASES;
+      if (pool.length <= 1) return pool[0] || "Auf das Jahr genau getroffen!";
+      const candidates = [];
+      for (let i = 0; i < pool.length; i++) {
+        if (i !== this._lastExactPhraseIdx) candidates.push(i);
+      }
+      const pick = candidates[Math.floor(this.randomFn() * candidates.length)] ?? 0;
+      this._lastExactPhraseIdx = pick;
+      return pool[pick];
+    }
+
+    _resolveSpecialRound(timedOutMissing) {
+      const song = this.state.currentMysterySong;
+      const sr = this.state.specialRound;
+      if (!song || !sr) return;
+
+      const actualYear = Number(song.year);
+      const guesses = sr.guesses || {};
+
+      const evals = this.state.players.map((player, idx) => {
+        const g = guesses[player.id] || null;
+        const prevStreak = Number(player.correctStreak) || 0;
+        if (!g) {
+          return {
+            player,
+            orderIdx: idx,
+            guessYear: null,
+            diff: null,
+            absDiff: Infinity,
+            timedOut: true,
+            elapsedMs: null,
+            keptCard: false,
+            isExact: false,
+            extraDelta: 0,
+            nextStreak: 0
+          };
+        }
+        const diff = g.guessYear - actualYear;
+        const absDiff = Math.abs(diff);
+        const keptCard = absDiff <= SPECIAL_TOLERANCE_YEARS;
+        const isExact = absDiff === 0;
+        const extraDelta = isExact ? 1 : 0;
+        const nextStreak = keptCard ? prevStreak + 1 : 0;
+        return {
+          player,
+          orderIdx: idx,
+          guessYear: g.guessYear,
+          diff,
+          absDiff,
+          timedOut: false,
+          elapsedMs: g.elapsedMs,
+          keptCard,
+          isExact,
+          extraDelta,
+          nextStreak
+        };
+      });
+
+      const insertedIndexByPlayer = {};
+      const updatedPlayers = evals.map((ev) => {
+        const p = ev.player;
+        const nextExtra = Math.max(0, getExtraPoints(p) + ev.extraDelta);
+        if (ev.keptCard) {
+          const ins = insertSortedByYear(p.timeline, song);
+          insertedIndexByPlayer[p.id] = ins.insertedAtIndex;
+          return withExtraPoints(Object.assign({}, p, {
+            timeline: ins.timeline,
+            correctPlacements: p.correctPlacements + 1,
+            correctStreak: ev.nextStreak
+          }), nextExtra);
+        }
+        return withExtraPoints(Object.assign({}, p, {
+          missedCards: p.missedCards.concat([song]),
+          correctStreak: 0
+        }), nextExtra);
+      });
+
+      const outcomes = evals
+        .map((ev) => ({
+          playerId: ev.player.id,
+          playerName: ev.player.name,
+          avatarEmoji: ev.player.avatarEmoji,
+          avatarColor: ev.player.avatarColor,
+          guessYear: ev.guessYear,
+          diff: ev.diff,
+          absDiff: Number.isFinite(ev.absDiff) ? ev.absDiff : null,
+          timedOut: ev.timedOut,
+          elapsedMs: ev.elapsedMs,
+          keptCard: ev.keptCard,
+          isExact: ev.isExact,
+          extraDelta: ev.extraDelta,
+          insertedAtIndex: insertedIndexByPlayer[ev.player.id] ?? null,
+          correctStreak: ev.nextStreak
+        }))
+        .sort((a, b) => {
+          if (a.timedOut !== b.timedOut) return a.timedOut ? 1 : -1;
+          const da = a.absDiff == null ? Infinity : a.absDiff;
+          const db = b.absDiff == null ? Infinity : b.absDiff;
+          if (da !== db) return da - db;
+          const ea = a.elapsedMs == null ? Infinity : a.elapsedMs;
+          const eb = b.elapsedMs == null ? Infinity : b.elapsedMs;
+          if (ea !== eb) return ea - eb;
+          return a.playerName.toLowerCase().localeCompare(b.playerName.toLowerCase());
+        });
+
+      const exactHitCount = outcomes.filter((o) => o.isExact).length;
+      const keptCount = outcomes.filter((o) => o.keptCard).length;
+      const exactPhrase = this._pickExactYearPhrase();
+
+      this._commit({
+        phase: "BATTLE_SPECIAL_REVEAL",
+        players: updatedPlayers,
+        pendingSlotIndex: null,
+        pendingObjection: null,
+        spectatorBets: {},
+        reveal: null,
+        battleSubmissions: {},
+        battleReveal: null,
+        sureActiveByPlayer: {},
+        specialRound: null,
+        specialReveal: {
+          roundId: sr.id,
+          song,
+          actualYear,
+          tolerance: SPECIAL_TOLERANCE_YEARS,
+          minYear: sr.minYear,
+          maxYear: sr.maxYear,
+          outcomes,
+          exactHitCount,
+          keptCount,
+          timedOutMissing: !!timedOutMissing,
+          exactPhrase
+        },
+        timer: Object.assign({}, this.state.timer, { remainingMs: 0, running: false })
+      });
+    }
+
     nextTurn(requesterPlayerId = null) {
-      if (this.state.phase !== "TURN_REVEALED") {
+      if (this.state.phase !== "TURN_REVEALED" && this.state.phase !== "BATTLE_SPECIAL_REVEAL") {
         return { ok: false, error: "Aktuell ist kein Zug zur Übergabe bereit." };
       }
-      const wasBattleTurn = this.state.battleReveal != null;
+      const wasSpecialRound = this.state.phase === "BATTLE_SPECIAL_REVEAL";
+      const wasBattleTurn = this.state.battleReveal != null || wasSpecialRound;
       const nextIsBattle = this.state.settings.gameMode === "BATTLE";
 
       if (wasBattleTurn) {
@@ -1211,6 +1679,7 @@
           pendingObjection: null,
           spectatorBets: {},
           battleSubmissions: {},
+          specialRound: null,
           sureActiveByPlayer: {},
           timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
           winnerIds: winners,
@@ -1221,15 +1690,61 @@
         return { ok: true };
       }
 
+      const nextIdx = (nextIsBattle || wasBattleTurn) ? 0 : nextIdxClassic;
+      const nextRound = (nextIsBattle || wasBattleTurn || nextIdxClassic === 0)
+        ? this.state.roundNumber + 1
+        : this.state.roundNumber;
+
+      // Track regular rounds/cycles and check host-authoritative trigger for "Jahr raten (±2 Jahre)"
+      if (!wasSpecialRound) {
+        const maxTimelineLen = this.state.players.reduce((m, p) => Math.max(m, p.timeline.length), 0);
+        if (nextIsBattle) {
+          this.roundsSinceLastSpecial += 1;
+          const triggerSpecial = shouldTriggerBattleSpecialRound({
+            mode: this.state.settings.battleSpecialRoundMode,
+            gameMode: "BATTLE",
+            roundNumber: nextRound,
+            roundsSinceLastSpecial: this.roundsSinceLastSpecial,
+            specialRoundsTriggeredCount: this.specialRoundsTriggeredCount,
+            targetCards: this.state.settings.targetCards,
+            maxTimelineLen,
+            isCycleBoundary: true,
+            isGameEnding: false,
+            randomValue: this.randomFn()
+          });
+          if (triggerSpecial && this.drawPile.length > 0) {
+            this._startSpecialRound(nextRound);
+            return { ok: true };
+          }
+        } else if (nextIdxClassic === 0) {
+          // Classic mode: full cycle boundary reached — every player has taken equal turns
+          this.classicCyclesCompleted += 1;
+          this.classicCyclesSinceLastSpecial += 1;
+          const triggerSpecial = shouldTriggerBattleSpecialRound({
+            mode: this.state.settings.battleSpecialRoundMode,
+            gameMode: "CLASSIC",
+            roundNumber: nextRound,
+            cyclesCompleted: this.classicCyclesCompleted,
+            cyclesSinceLastSpecial: this.classicCyclesSinceLastSpecial,
+            specialRoundsTriggeredCount: this.specialRoundsTriggeredCount,
+            targetCards: this.state.settings.targetCards,
+            maxTimelineLen,
+            isCycleBoundary: true,
+            isGameEnding: false,
+            randomValue: this.randomFn()
+          });
+          if (triggerSpecial && this.drawPile.length > 0) {
+            this._startSpecialRound(nextRound);
+            return { ok: true };
+          }
+        }
+      }
+
       this._stopTimer();
       const isHeadline = this.isHeadlineMode();
       this.turnStartedAtMs = this.clockNowMs();
       this.turnAudioStartedAtMs = isHeadline ? this.turnStartedAtMs : 0;
 
-      const nextIdx = (nextIsBattle || wasBattleTurn) ? 0 : nextIdxClassic;
-      const nextRound = (nextIsBattle || wasBattleTurn || nextIdxClassic === 0)
-        ? this.state.roundNumber + 1
-        : this.state.roundNumber;
       const drawn = this.drawPile.shift();
       const turnSec = this.state.settings.turnDurationSec;
       const timerState = turnSec > 0
@@ -1251,6 +1766,8 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        specialRound: null,
+        specialReveal: null,
         sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         timer: timerState,
@@ -1266,7 +1783,7 @@
     }
 
     skipCurrentSong(reason = null) {
-      if (this.state.phase !== "TURN_ACTIVE") {
+      if (this.state.phase !== "TURN_ACTIVE" && this.state.phase !== "BATTLE_SPECIAL_ACTIVE") {
         return { ok: false, error: "Kein laufender Zug." };
       }
       const isHeadline = this.isHeadlineMode();
@@ -1283,12 +1800,17 @@
         ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
         : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
 
+      const nextSpecialRound = this.state.phase === "BATTLE_SPECIAL_ACTIVE" && this.state.specialRound
+        ? Object.assign({}, this.state.specialRound, { guesses: {} })
+        : this.state.specialRound;
+
       this._commit({
         currentMysterySong: drawn,
         pendingSlotIndex: null,
         pendingObjection: null,
         spectatorBets: {},
         battleSubmissions: {},
+        specialRound: nextSpecialRound,
         sureActiveByPlayer: {},
         remainingSongsInDeck: this.drawPile.length,
         timer: timerState,
@@ -1336,7 +1858,7 @@
       }
 
       if (
-        this.state.phase === "TURN_ACTIVE" &&
+        (this.state.phase === "TURN_ACTIVE" || this.state.phase === "BATTLE_SPECIAL_ACTIVE") &&
         this.state.currentMysterySong &&
         this.state.currentMysterySong.id === songId &&
         this.state.currentMysterySong.source === "wikidata-dynamic" &&
@@ -1352,12 +1874,17 @@
           ? { enabled: true, totalMs: turnSec * 1000, remainingMs: turnSec * 1000, running: isHeadline }
           : { enabled: false, totalMs: 0, remainingMs: 0, running: false };
 
+        const nextSpecialRound = this.state.phase === "BATTLE_SPECIAL_ACTIVE" && this.state.specialRound
+          ? Object.assign({}, this.state.specialRound, { guesses: {} })
+          : this.state.specialRound;
+
         this._commit({
           currentMysterySong: drawn,
           pendingSlotIndex: null,
           pendingObjection: null,
           spectatorBets: {},
           battleSubmissions: {},
+          specialRound: nextSpecialRound,
           sureActiveByPlayer: {},
           remainingSongsInDeck: this.drawPile.length,
           timer: timerState
@@ -1375,6 +1902,10 @@
       this._stopTimer();
       this.turnStartedAtMs = 0;
       this.turnAudioStartedAtMs = 0;
+      this.specialRoundsTriggeredCount = 0;
+      this.roundsSinceLastSpecial = 0;
+      this.classicCyclesCompleted = 0;
+      this.classicCyclesSinceLastSpecial = 0;
       const resetPlayers = this.state.players.map((p) => Object.assign({}, p, {
         timeline: [],
         missedCards: [],
@@ -1399,6 +1930,8 @@
         reveal: null,
         battleSubmissions: {},
         battleReveal: null,
+        specialRound: null,
+        specialReveal: null,
         sureActiveByPlayer: {},
         remainingSongsInDeck: filteredCount,
         timer: { enabled: false, totalMs: 0, remainingMs: 0, running: false },
@@ -1413,14 +1946,18 @@
       this._stopTimer();
       this.turnDeadlineMs = this.clockNowMs() + durationMs;
       this.timerInterval = setInterval(() => {
-        if (this.state.phase !== "TURN_ACTIVE" || !this.state.timer.enabled) {
+        const isRegularActive = this.state.phase === "TURN_ACTIVE";
+        const isSpecialActive = this.state.phase === "BATTLE_SPECIAL_ACTIVE";
+        if ((!isRegularActive && !isSpecialActive) || !this.state.timer.enabled) {
           this._stopTimer();
           return;
         }
         const rem = Math.max(0, this.turnDeadlineMs - this.clockNowMs());
         if (rem <= 0) {
           this._stopTimer();
-          if (this.state.settings.gameMode === "BATTLE") {
+          if (isSpecialActive) {
+            this._resolveSpecialRound(true);
+          } else if (this.state.settings.gameMode === "BATTLE") {
             this._resolveBattleRound(this.state.battleSubmissions, true);
           } else {
             const active = this.getActivePlayer();
@@ -1872,8 +2409,9 @@
 
     getNextTurnPreview() {
       const st = this.state;
-      if (st.phase !== "TURN_REVEALED" || st.players.length === 0) return null;
-      const wasBattleTurn = st.battleReveal != null;
+      if ((st.phase !== "TURN_REVEALED" && st.phase !== "BATTLE_SPECIAL_REVEAL") || st.players.length === 0) return null;
+      const wasSpecial = st.phase === "BATTLE_SPECIAL_REVEAL";
+      const wasBattleTurn = st.battleReveal != null || wasSpecial;
       const nextIdxClassic = (st.activePlayerIndex + 1) % st.players.length;
       const roundCompleted = wasBattleTurn || nextIdxClassic === 0;
       const targetReached = st.players.some((p) => p.timeline.length >= st.settings.targetCards);
@@ -1899,12 +2437,14 @@
       const isHeadline = contentType === "HEADLINES";
       const headlineBonusMode = normalizeHeadlineBonusMode(st.settings.headlineBonusMode);
 
-      // STRICT ANTI-SPOILER: In TURN_ACTIVE & TURN_OBJECTION, headline mysteryCard carries ONLY headline text.
-      // year, month, monthLabel, category, wikiTitle, and wikiUrl are NEVER exposed before TURN_REVEALED.
-      const isHiddenMysteryPhase = st.phase === "TURN_ACTIVE" || st.phase === "TURN_OBJECTION";
+      // STRICT ANTI-SPOILER: In TURN_ACTIVE, TURN_OBJECTION & BATTLE_SPECIAL_ACTIVE, headline mysteryCard carries ONLY headline text.
+      // year, month, monthLabel, category, wikiTitle, and wikiUrl are NEVER exposed before TURN_REVEALED / BATTLE_SPECIAL_REVEAL.
+      const isHiddenMysteryPhase = st.phase === "TURN_ACTIVE" || st.phase === "TURN_OBJECTION" || st.phase === "BATTLE_SPECIAL_ACTIVE";
       const mysteryCard = (isHiddenMysteryPhase && st.currentMysterySong && isHeadline)
         ? {
-            id: `hl_turn_${st.roundNumber}_${st.activePlayerIndex}`,
+            id: st.phase === "BATTLE_SPECIAL_ACTIVE" && st.specialRound
+              ? `hl_special_${st.specialRound.id}`
+              : `hl_turn_${st.roundNumber}_${st.activePlayerIndex}`,
             contentType: "HEADLINES",
             headline: st.currentMysterySong.headline || st.currentMysterySong.title || "",
             categoryHintHidden: true
@@ -1937,6 +2477,35 @@
         objectionCount: Object.keys(po.objections || {}).length,
         eligibleCount: (po.eligiblePlayerIds || []).length
       } : null;
+
+      // STRICT ANTI-SPOILER for Special Round: expose ONLY viewer's own locked guess, NEVER other players' guesses or actual year.
+      const sr = (st.phase === "BATTLE_SPECIAL_INTRO" || st.phase === "BATTLE_SPECIAL_ACTIVE") ? st.specialRound : null;
+      const srGuesses = sr && sr.guesses ? sr.guesses : {};
+      const mySpecialGuess = sr && viewerPlayerId ? (srGuesses[viewerPlayerId] || null) : null;
+      const connectedCount = st.players.filter((p) => p.connected !== false).length || st.players.length;
+      const specialRoundClient = sr ? {
+        id: sr.id,
+        roundNumber: sr.roundNumber,
+        tolerance: SPECIAL_TOLERANCE_YEARS,
+        minYear: sr.minYear,
+        maxYear: sr.maxYear,
+        initialYear: sr.initialYear,
+        introStartedAtMs: sr.introStartedAtMs,
+        introDurationMs: sr.introDurationMs,
+        lockedPlayerIds: Object.keys(srGuesses),
+        lockedCount: Object.keys(srGuesses).length,
+        connectedCount,
+        totalPlayers: st.players.length,
+        myLocked: mySpecialGuess != null,
+        myGuessYear: mySpecialGuess ? mySpecialGuess.guessYear : null
+      } : null;
+
+      const allowAudioPreview =
+        st.phase === "TURN_ACTIVE" ||
+        st.phase === "TURN_OBJECTION" ||
+        st.phase === "TURN_REVEALED" ||
+        st.phase === "BATTLE_SPECIAL_ACTIVE" ||
+        st.phase === "BATTLE_SPECIAL_REVEAL";
 
       return {
         version: st.stateVersion,
@@ -1976,6 +2545,7 @@
           gameMode: st.settings.gameMode,
           contentType,
           headlineBonusMode,
+          battleSpecialRoundMode: normalizeSpecialRoundMode(st.settings.battleSpecialRoundMode),
           enableBonusMechanics: st.settings.enableBonusMechanics !== false,
           objectionEnabled: st.settings.objectionEnabled !== false,
           spectatorBetsEnabled: st.settings.spectatorBetsEnabled !== false,
@@ -1995,6 +2565,7 @@
           myElapsedMs: mySub ? mySub.elapsedMs : null,
           mySureActive: st.phase === "TURN_ACTIVE" && viewerPlayerId ? !!(st.sureActiveByPlayer && st.sureActiveByPlayer[viewerPlayerId]) : false
         },
+        specialRound: specialRoundClient,
         spectatorBet: {
           enabled: st.settings.gameMode === "CLASSIC" && st.settings.spectatorBetsEnabled !== false,
           myPick: myBet && !myBet.voidedByObjection ? myBet.pick : null,
@@ -2020,11 +2591,11 @@
               replaySeq: 0
             }
           : {
-              status: audio.status || "IDLE",
-              positionMs: audio.positionMs || 0,
-              durationMs: audio.durationMs || 0,
-              errorMessage: audio.errorMessage || null,
-              previewUrl: (st.phase === "TURN_ACTIVE" || st.phase === "TURN_OBJECTION" || st.phase === "TURN_REVEALED")
+              status: st.phase === "BATTLE_SPECIAL_INTRO" ? "IDLE" : (audio.status || "IDLE"),
+              positionMs: st.phase === "BATTLE_SPECIAL_INTRO" ? 0 : (audio.positionMs || 0),
+              durationMs: st.phase === "BATTLE_SPECIAL_INTRO" ? 0 : (audio.durationMs || 0),
+              errorMessage: st.phase === "BATTLE_SPECIAL_INTRO" ? null : (audio.errorMessage || null),
+              previewUrl: allowAudioPreview
                 ? (typeof audio.previewUrl === "string" && /^https?:\/\//i.test(audio.previewUrl) ? audio.previewUrl : null)
                 : null,
               trackToken: Number(audio.trackToken) || 0,
@@ -2051,8 +2622,9 @@
             cardCount: p.timeline.length,
             missedCount: p.missedCards.length,
             connected: p.connected,
-            isActive: st.settings.gameMode === "CLASSIC" && active != null && p.id === active.id,
+            isActive: st.settings.gameMode === "CLASSIC" && st.phase !== "BATTLE_SPECIAL_INTRO" && st.phase !== "BATTLE_SPECIAL_ACTIVE" && st.phase !== "BATTLE_SPECIAL_REVEAL" && active != null && p.id === active.id,
             battleSubmitted: !!st.battleSubmissions[p.id],
+            specialLocked: !!(sr && srGuesses[p.id]),
             isMe: p.id === viewerPlayerId,
             timeline: p.timeline.map(songToClientJson),
             missedCards: st.phase === "GAME_OVER" ? p.missedCards.map(songToClientJson) : []
@@ -2090,6 +2662,18 @@
           song: songToClientJson(st.battleReveal.song),
           outcomes: st.battleReveal.outcomes,
           reaction: st.battleReveal.reaction || null
+        } : null,
+        specialReveal: (st.phase === "BATTLE_SPECIAL_REVEAL" && st.specialReveal) ? {
+          roundId: st.specialReveal.roundId,
+          song: songToClientJson(st.specialReveal.song),
+          actualYear: st.specialReveal.actualYear,
+          tolerance: st.specialReveal.tolerance,
+          minYear: st.specialReveal.minYear,
+          maxYear: st.specialReveal.maxYear,
+          outcomes: st.specialReveal.outcomes,
+          exactHitCount: st.specialReveal.exactHitCount,
+          keptCount: st.specialReveal.keptCount,
+          exactPhrase: st.specialReveal.exactPhrase
         } : null
       };
     }
@@ -2124,6 +2708,11 @@
             req.slotIndex,
             typeof req.sureActive === "boolean" ? req.sureActive : undefined
           );
+        case "/api/special/guess":
+        case "SUBMIT_SPECIAL_YEAR_GUESS":
+          return this.submitSpecialYearGuess(req.playerId, req.year != null ? req.year : req.guessYear);
+        case "/api/special/continue":
+          return this.advanceSpecialIntro();
         case "/api/objection/claim":
           return this.claimObjection(req.playerId);
         case "/api/objection/cancel":
@@ -2162,6 +2751,13 @@
   const exported = {
     WebGameEngine,
     OBJECTION_WINDOW_MS,
+    SPECIAL_INTRO_MS,
+    SPECIAL_TOLERANCE_YEARS,
+    EXACT_YEAR_PHRASES,
+    normalizeSpecialRoundMode,
+    computeSpecialYearBounds,
+    shouldTriggerBattleSpecialRound,
+    insertSortedByYear,
     isNeedleEyeSlot,
     formatInterval,
     computePlacementContext,

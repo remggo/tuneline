@@ -1262,6 +1262,382 @@
 </svg>`;
   }
 
+  // 10. Battle & Classic Special Round ("Jahr raten ±2 Jahre") TuneLine SVGs
+  const SVG_SPECIAL_SLIDER_20 = `<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+  <line x1="2.2" y1="14" x2="17.8" y2="14" stroke="#201547" stroke-opacity="0.24" stroke-width="2.2" stroke-linecap="round" />
+  <rect x="5.4" y="11.6" width="9.2" height="4.8" rx="2.4" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5" />
+  <path d="M 10 2.4 C 12.2 2.4 13.7 3.9 13.7 6 C 13.7 8.4 10 11.4 10 11.4 C 10 11.4 6.3 8.4 6.3 6 C 6.3 3.9 7.8 2.4 10 2.4 Z" fill="#F8245B" stroke="#201547" stroke-width="1.5" stroke-linejoin="round" />
+  <circle cx="10" cy="6" r="1.6" fill="#FFC814" />
+</svg>`;
+
+  const SVG_BATTLE_GUESS_FEATURE = `<svg id="svg-battle-guess-feature" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Battle Sonderrunde Jahres-Slider mit plus minus 2 Jahre Toleranz">
+  <style>
+    #svg-battle-guess-feature .bsf-thumb {
+      transform-origin: 108px 90px;
+      animation: tlBsfThumb 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-battle-guess-feature .bsf-zone {
+      animation: tlBsfZoneGlow 4s ease-in-out infinite;
+    }
+    #svg-battle-guess-feature .bsf-card {
+      transform-origin: 116px 38px;
+      animation: tlBsfCardWin 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    #svg-battle-guess-feature .bsf-check {
+      transform-origin: 136px 19px;
+      animation: tlBsfCheckPop 4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    #svg-battle-guess-feature .bsf-spark1 {
+      transform-origin: 152px 24px;
+      animation: tlBsfSpark 4s ease-out infinite;
+    }
+    #svg-battle-guess-feature .bsf-spark2 {
+      transform-origin: 84px 20px;
+      animation: tlBsfSpark 4s ease-out 0.12s infinite;
+    }
+    #svg-battle-guess-feature .bsf-bolt {
+      transform-origin: 48px 38px;
+      animation: tlBsfBolt 4s ease-in-out infinite;
+    }
+    @keyframes tlBsfThumb {
+      0%, 10%  { transform: translateX(-62px); }
+      26%      { transform: translateX(30px); }
+      44%, 84% { transform: translateX(-8px); }
+      94%, 100%{ transform: translateX(-62px); }
+    }
+    @keyframes tlBsfZoneGlow {
+      0%, 40%  { fill: #F1F3F9; stroke: #1DC2E8; }
+      46%, 84% { fill: #ECFDF5; stroke: #10B981; }
+      92%, 100%{ fill: #F1F3F9; stroke: #1DC2E8; }
+    }
+    @keyframes tlBsfCardWin {
+      0%, 40%  { transform: translateY(2px) scale(0.95); opacity: 0.72; }
+      52%      { transform: translateY(-4px) scale(1.04); opacity: 1; }
+      60%, 84% { transform: translateY(-2px) scale(1); opacity: 1; }
+      94%, 100%{ transform: translateY(2px) scale(0.95); opacity: 0.72; }
+    }
+    @keyframes tlBsfCheckPop {
+      0%, 44%  { transform: scale(0); opacity: 0; }
+      55%      { transform: scale(1.18); opacity: 1; }
+      63%, 84% { transform: scale(1); opacity: 1; }
+      92%, 100%{ transform: scale(0); opacity: 0; }
+    }
+    @keyframes tlBsfSpark {
+      0%, 45%  { transform: scale(0) rotate(-30deg); opacity: 0; }
+      56%      { transform: scale(1.15) rotate(12deg); opacity: 1; }
+      74%      { transform: scale(0.9) rotate(24deg); opacity: 0.9; }
+      88%, 100%{ transform: scale(0) rotate(40deg); opacity: 0; }
+    }
+    @keyframes tlBsfBolt {
+      0%, 40%  { transform: scale(1); }
+      50%      { transform: scale(1.16); }
+      62%, 100%{ transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-battle-guess-feature * { animation: none !important; }
+      #svg-battle-guess-feature .bsf-thumb { transform: translateX(-8px); }
+      #svg-battle-guess-feature .bsf-zone { fill: #ECFDF5; stroke: #10B981; }
+      #svg-battle-guess-feature .bsf-card,
+      #svg-battle-guess-feature .bsf-check,
+      #svg-battle-guess-feature .bsf-spark1,
+      #svg-battle-guess-feature .bsf-spark2 { opacity: 1; transform: none; }
+    }
+  </style>
+  <g>
+    <path d="M 28 29 C 36 29 36 38 46 38" fill="none" stroke="#1DC2E8" stroke-width="2.6" stroke-linecap="round" />
+    <path d="M 28 47 C 36 47 36 38 46 38" fill="none" stroke="#FFC814" stroke-width="2.6" stroke-linecap="round" />
+    <circle cx="24" cy="29" r="6" fill="#1DC2E8" stroke="#201547" stroke-width="2" />
+    <circle cx="24" cy="29" r="2" fill="#FFFFFF" />
+    <circle cx="24" cy="47" r="6" fill="#FFC814" stroke="#201547" stroke-width="2" />
+    <circle cx="24" cy="47" r="2" fill="#FFFFFF" />
+    <line x1="60" y1="38" x2="88" y2="38" stroke="#6E1B8E" stroke-width="2.2" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.6" />
+    <g class="bsf-bolt">
+      <circle cx="48" cy="38" r="11" fill="#6E1B8E" stroke="#201547" stroke-width="2.2" />
+      <path d="M 49.6 31.8 L 43.8 38.6 H 47.8 L 46.2 44.2 L 52.2 37.4 H 48.2 Z" fill="#FFC814" />
+    </g>
+  </g>
+  <g class="bsf-card">
+    <rect x="96" y="14" width="40" height="50" rx="6" fill="#FFFFFF" stroke="#201547" stroke-width="2.4" />
+    <rect x="101" y="19" width="30" height="8" rx="2.5" fill="#6E1B8E" />
+    <rect x="104" y="33" width="24" height="5" rx="2.5" fill="#FFC814" />
+    <rect x="106" y="42" width="20" height="3" rx="1.5" fill="#201547" opacity="0.6" />
+    <rect x="109" y="49" width="14" height="3" rx="1.5" fill="#1DC2E8" />
+    <g class="bsf-check">
+      <circle cx="136" cy="19" r="8.5" fill="#10B981" stroke="#201547" stroke-width="2" />
+      <path d="M 132.4 19.2 L 134.9 21.7 L 139.8 16.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  </g>
+  <path class="bsf-spark1" fill="#FFC814" d="M 152 17 Q 153 23 159 24 Q 153 25 152 31 Q 151 25 145 24 Q 151 23 152 17 Z" />
+  <path class="bsf-spark2" fill="#F8245B" d="M 84 15 Q 84.8 19.2 89 20 Q 84.8 20.8 84 25 Q 83.2 20.8 79 20 Q 83.2 19.2 84 15 Z" />
+  <line x1="108" y1="68" x2="108" y2="79" stroke="#10B981" stroke-width="2" stroke-dasharray="2.5 2.5" stroke-linecap="round" opacity="0.7" />
+  <line x1="20" y1="90" x2="160" y2="90" stroke="#201547" stroke-opacity="0.16" stroke-width="6" stroke-linecap="round" />
+  <rect class="bsf-zone" x="82" y="82" width="52" height="16" rx="8" fill="#F1F3F9" stroke="#1DC2E8" stroke-width="2" />
+  <line x1="108" y1="79" x2="108" y2="101" stroke="#FFC814" stroke-width="2.6" stroke-linecap="round" />
+  <g class="bsf-thumb">
+    <circle cx="108" cy="90" r="8" fill="#F8245B" stroke="#201547" stroke-width="2.4" />
+    <circle cx="108" cy="90" r="2.7" fill="#FFFFFF" />
+  </g>
+  <rect x="92" y="104" width="32" height="14" rx="7" fill="#201547" />
+  <text x="108" y="114.2" text-anchor="middle" fill="#10B981" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">±2 J.</text>
+</svg>`;
+
+  function renderBattleRoundIntroSvg(roundKey = "") {
+    const keyAttr = roundKey ? ` data-round-key="${String(roundKey).replace(/[^a-zA-Z0-9_-]/g, "")}"` : "";
+    return `<svg id="svg-battle-round-intro"${keyAttr} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 144" width="280" height="144" role="img" aria-label="Sonderrunde Jahr raten Eingangsanimation">
+  <style>
+    #svg-battle-round-intro .bri-ribbon {
+      fill: none;
+      stroke-width: 5.5;
+      stroke-linecap: round;
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      animation: tlBriRibbon 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+    }
+    #svg-battle-round-intro .bri-sonar {
+      transform-origin: 140px 52px;
+      animation: tlBriSonar 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+    }
+    #svg-battle-round-intro .bri-card-back {
+      transform-origin: 140px 52px;
+      animation: tlBriBackPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.16s both;
+    }
+    #svg-battle-round-intro .bri-emblem {
+      transform-origin: 140px 52px;
+      animation: tlBriEmblemPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s both;
+    }
+    #svg-battle-round-intro .bri-bolt {
+      transform-origin: 140px 55px;
+      animation: tlBriBoltPulse 1.6s ease-in-out 0.8s infinite;
+    }
+    #svg-battle-round-intro .bri-track {
+      transform-origin: 140px 106px;
+      animation: tlBriScaleX 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
+    }
+    #svg-battle-round-intro .bri-zone {
+      transform-origin: 140px 106px;
+      animation: tlBriScaleX 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 0.56s both;
+    }
+    #svg-battle-round-intro .bri-thumb {
+      transform-origin: 140px 106px;
+      animation: tlBriThumbSnap 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
+    }
+    #svg-battle-round-intro .bri-badge {
+      transform-origin: 140px 129px;
+      animation: tlBriBadgePop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.78s both;
+    }
+    #svg-battle-round-intro .bri-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: tlBriSparkPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0.35s) both;
+    }
+    @keyframes tlBriRibbon {
+      from { stroke-dashoffset: 100; opacity: 0; }
+      25%  { opacity: 1; }
+      to   { stroke-dashoffset: 0; opacity: 1; }
+    }
+    @keyframes tlBriSonar {
+      0%   { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    @keyframes tlBriBackPop {
+      0%   { transform: scale(0.2) rotate(0deg); opacity: 0; }
+      100% { transform: scale(1) rotate(-9deg); opacity: 1; }
+    }
+    @keyframes tlBriEmblemPop {
+      0%   { transform: scale(0.2) translateY(12px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes tlBriBoltPulse {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.1); }
+    }
+    @keyframes tlBriScaleX {
+      0%   { transform: scaleX(0); opacity: 0; }
+      100% { transform: scaleX(1); opacity: 1; }
+    }
+    @keyframes tlBriThumbSnap {
+      0%   { transform: translateX(-82px) scale(0.4); opacity: 0; }
+      25%  { opacity: 1; }
+      62%  { transform: translateX(34px) scale(1.06); opacity: 1; }
+      100% { transform: translateX(0px) scale(1); opacity: 1; }
+    }
+    @keyframes tlBriBadgePop {
+      0%   { transform: scale(0.4) translateY(-4px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes tlBriSparkPop {
+      0%   { transform: scale(0) rotate(-35deg); opacity: 0; }
+      65%  { transform: scale(1.22) rotate(10deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #svg-battle-round-intro * { animation: none !important; opacity: 1; stroke-dashoffset: 0; transform: none; }
+      #svg-battle-round-intro .bri-sonar { opacity: 0; }
+      #svg-battle-round-intro .bri-card-back { transform: rotate(-9deg); }
+    }
+  </style>
+  <g>
+    <path class="bri-ribbon" pathLength="100" stroke="#6E1B8E" style="--d: 0.00s" d="M 18 42 L 106 42" />
+    <path class="bri-ribbon" pathLength="100" stroke="#1DC2E8" style="--d: 0.06s" d="M 10 52 L 106 52" />
+    <path class="bri-ribbon" pathLength="100" stroke="#FFC814" style="--d: 0.12s" d="M 24 62 L 106 62" />
+  </g>
+  <g>
+    <path class="bri-ribbon" pathLength="100" stroke="#6E1B8E" style="--d: 0.00s" d="M 262 42 L 174 42" />
+    <path class="bri-ribbon" pathLength="100" stroke="#1DC2E8" style="--d: 0.06s" d="M 270 52 L 174 52" />
+    <path class="bri-ribbon" pathLength="100" stroke="#FFC814" style="--d: 0.12s" d="M 256 62 L 174 62" />
+  </g>
+  <circle class="bri-sonar" cx="140" cy="52" r="28" fill="none" stroke="#F8245B" stroke-width="3" />
+  <g class="bri-card-back">
+    <rect x="115" y="20" width="50" height="64" rx="10" fill="#6E1B8E" stroke="#201547" stroke-width="2.6" />
+  </g>
+  <g class="bri-emblem">
+    <rect x="115" y="20" width="50" height="64" rx="10" fill="#FFFFFF" stroke="#201547" stroke-width="2.8" />
+    <rect x="122" y="27" width="36" height="9" rx="3.5" fill="#F8245B" />
+    <circle cx="127" cy="31.5" r="2" fill="#FFFFFF" />
+    <rect x="132" y="30.2" width="21" height="2.6" rx="1.3" fill="#FFFFFF" opacity="0.92" />
+    <g class="bri-bolt">
+      <circle cx="140" cy="55" r="13.5" fill="#201547" />
+      <path d="M 142.2 46.8 L 134.8 55.8 H 139.8 L 137.8 63.2 L 145.2 54.2 H 140.2 Z" fill="#FFC814" />
+    </g>
+    <line x1="125" y1="76" x2="155" y2="76" stroke="#1DC2E8" stroke-width="3" stroke-linecap="round" />
+  </g>
+  <path class="bri-spark" fill="#FFC814" style="--d: 0.30s" d="M 78 16 Q 79.4 23.6 87 25 Q 79.4 26.4 78 34 Q 76.6 26.4 69 25 Q 76.6 23.6 78 16 Z" />
+  <path class="bri-spark" fill="#1DC2E8" style="--d: 0.36s" d="M 202 15 Q 203.2 21.8 210 23 Q 203.2 24.2 202 31 Q 200.8 24.2 194 23 Q 200.8 21.8 202 15 Z" />
+  <circle class="bri-spark" cx="62" cy="76" r="4" fill="#F8245B" style="--d: 0.42s" />
+  <circle class="bri-spark" cx="218" cy="76" r="4.2" fill="none" stroke="#10B981" stroke-width="2.4" style="--d: 0.44s" />
+  <line class="bri-track" x1="40" y1="106" x2="240" y2="106" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="6.5" stroke-linecap="round" />
+  <g class="bri-zone">
+    <rect x="102" y="98" width="76" height="16" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="2.2" />
+    <line x1="140" y1="95" x2="140" y2="117" stroke="#FFC814" stroke-width="2.8" stroke-linecap="round" />
+  </g>
+  <g class="bri-thumb">
+    <circle cx="140" cy="106" r="8.5" fill="#F8245B" stroke="#201547" stroke-width="2.5" />
+    <circle cx="140" cy="106" r="2.8" fill="#FFFFFF" />
+  </g>
+  <g class="bri-badge">
+    <rect x="108" y="120" width="64" height="18" rx="9" fill="#201547" />
+    <text x="140" y="132.5" text-anchor="middle" fill="#FFC814" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="800" letter-spacing="0.4">±2 JAHRE</text>
+  </g>
+</svg>`;
+  }
+
+  const SVG_BATTLE_ROUND_INTRO = renderBattleRoundIntroSvg();
+
+  function renderExactYearRewardSvg(opts = {}) {
+    const size = Number(opts.size) > 0 ? Number(opts.size) : 96;
+    const svgId = opts.id ? String(opts.id).replace(/[^a-zA-Z0-9_-]/g, "") : "svg-exact-year-reward";
+    const keyAttr = opts.roundKey ? ` data-round-key="${String(opts.roundKey).replace(/[^a-zA-Z0-9_-]/g, "")}"` : "";
+    return `<svg id="${svgId}"${keyAttr} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="${size}" height="${size}" role="img" aria-label="Exaktes Jahr getroffen Belohnungsanimation">
+  <style>
+    #${svgId} .exr-halo {
+      transform-origin: 48px 50px;
+      animation: tlExrHalo 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+    }
+    #${svgId} .exr-ray {
+      fill: none;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 45 100;
+      stroke-dashoffset: 45;
+      animation: tlExrRay 0.85s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0.12s) both;
+    }
+    #${svgId} .exr-disc {
+      transform-origin: 48px 50px;
+      animation: tlExrDiscPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    #${svgId} .exr-center {
+      transform-origin: 48px 50px;
+      animation: tlExrBullseye 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
+    }
+    #${svgId} .exr-crown {
+      transform-origin: 48px 27px;
+      animation: tlExrCrownPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.22s both;
+    }
+    #${svgId} .exr-pill {
+      transform-origin: 48px 72px;
+      animation: tlExrPillPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.32s both;
+    }
+    #${svgId} .exr-spark {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation:
+        tlExrSparkIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0.25s) both,
+        tlExrTwinkle 2.2s ease-in-out var(--t, 0.9s) infinite;
+    }
+    @keyframes tlExrHalo {
+      0%   { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    @keyframes tlExrRay {
+      0%   { stroke-dashoffset: 45; opacity: 0; }
+      22%  { opacity: 1; }
+      80%  { stroke-dashoffset: -100; opacity: 0.9; }
+      100% { stroke-dashoffset: -100; opacity: 0; }
+    }
+    @keyframes tlExrDiscPop {
+      0%   { transform: scale(0.25) rotate(-20deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes tlExrBullseye {
+      0%   { transform: scale(0); }
+      70%  { transform: scale(1.35); }
+      100% { transform: scale(1); }
+    }
+    @keyframes tlExrCrownPop {
+      0%   { transform: translateY(10px) scale(0.2) rotate(-14deg); opacity: 0; }
+      65%  { transform: translateY(-2px) scale(1.12) rotate(5deg); opacity: 1; }
+      100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes tlExrPillPop {
+      0%   { transform: translateY(-6px) scale(0.4); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    @keyframes tlExrSparkIn {
+      0%   { transform: scale(0) rotate(-40deg); opacity: 0; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes tlExrTwinkle {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+      50%      { transform: scale(0.72) rotate(18deg); opacity: 0.65; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #${svgId} * { animation: none !important; opacity: 1; transform: none; }
+      #${svgId} .exr-halo,
+      #${svgId} .exr-ray { opacity: 0; }
+    }
+  </style>
+  <circle class="exr-halo" cx="48" cy="50" r="21" fill="none" stroke="#FFC814" stroke-width="3.5" />
+  <g>
+    <path class="exr-ray" pathLength="100" stroke="#1DC2E8" style="--d: 0.10s" d="M 30 33 L 19 22" />
+    <path class="exr-ray" pathLength="100" stroke="#F8245B" style="--d: 0.12s" d="M 66 33 L 77 22" />
+    <path class="exr-ray" pathLength="100" stroke="#FFC814" style="--d: 0.14s" d="M 24 50 L 9 50" />
+    <path class="exr-ray" pathLength="100" stroke="#FFC814" style="--d: 0.14s" d="M 72 50 L 87 50" />
+    <path class="exr-ray" pathLength="100" stroke="#10B981" style="--d: 0.16s" d="M 30 67 L 19 78" />
+    <path class="exr-ray" pathLength="100" stroke="#6E1B8E" style="--d: 0.16s" d="M 66 67 L 77 78" />
+  </g>
+  <g class="exr-crown">
+    <path d="M 36.5 27.5 L 38.8 16.2 L 43.8 21.6 L 48 13.5 L 52.2 21.6 L 57.2 16.2 L 59.5 27.5 Z" fill="#FFC814" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />
+    <circle cx="48" cy="23.2" r="2" fill="#F8245B" />
+  </g>
+  <g class="exr-disc">
+    <circle cx="48" cy="50" r="21" fill="#FFC814" stroke="#201547" stroke-width="2.6" />
+    <circle cx="48" cy="50" r="14.5" fill="#FFFFFF" stroke="#201547" stroke-width="1.8" />
+    <circle cx="48" cy="50" r="9" fill="#1DC2E8" />
+    <circle class="exr-center" cx="48" cy="50" r="4.4" fill="#F8245B" stroke="#FFFFFF" stroke-width="1.3" />
+  </g>
+  <g class="exr-pill">
+    <rect x="29" y="64" width="38" height="18" rx="9" fill="#201547" stroke="#FFFFFF" stroke-width="1.8" />
+    <text x="48" y="76.5" text-anchor="middle" fill="#FFC814" font-family="system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="800">±0</text>
+  </g>
+  <path class="exr-spark" fill="#FFC814" style="--d: 0.24s; --t: 0.9s" d="M 15 17 Q 16.1 22.9 22 24 Q 16.1 25.1 15 31 Q 13.9 25.1 8 24 Q 13.9 22.9 15 17 Z" />
+  <path class="exr-spark" fill="#1DC2E8" style="--d: 0.30s; --t: 1.2s" d="M 81 15 Q 81.9 20.1 87 21 Q 81.9 21.9 81 27 Q 80.1 21.9 75 21 Q 80.1 20.1 81 15 Z" />
+  <path class="exr-spark" fill="#F8245B" style="--d: 0.34s; --t: 1.5s" d="M 14 70 Q 14.9 74.1 19 75 Q 14.9 75.9 14 80 Q 13.1 75.9 9 75 Q 13.1 74.1 14 70 Z" />
+  <path class="exr-spark" fill="#10B981" style="--d: 0.28s; --t: 1.1s" d="M 82 68 Q 83 73 88 74 Q 83 75 82 80 Q 81 75 76 74 Q 81 73 82 68 Z" />
+</svg>`;
+  }
+
+  const SVG_EXACT_YEAR_REWARD = renderExactYearRewardSvg({ size: 96 });
+
   const exported = {
     MONTH_LABELS_DE,
     CATEGORY_META,
@@ -1301,9 +1677,15 @@
     SVG_REACT_SURE_FAIL,
     SVG_REACT_STEAL,
     SVG_REACT_TIMEOUT,
+    SVG_SPECIAL_SLIDER_20,
+    SVG_BATTLE_GUESS_FEATURE,
+    SVG_BATTLE_ROUND_INTRO,
+    SVG_EXACT_YEAR_REWARD,
     REACTION_SVG_MAP,
     getReactionSvg,
     renderRevealSparksSvg,
+    renderBattleRoundIntroSvg,
+    renderExactYearRewardSvg,
     renderWikiRefreshSvg,
     renderPressHeaderSvg,
     renderMusicCardBackSvg,

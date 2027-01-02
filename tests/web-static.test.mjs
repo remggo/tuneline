@@ -3100,6 +3100,311 @@ test("Bundled per-country Wikipedia Chart JSON datasets (8 countries, 1000+ hits
   assert.equal(wd.loadLastDynamicDeck(tightStore).songs.length, 200);
 });
 
+test("shouldTriggerBattleSpecialRound enforces cooldown, pity curve, guarantee, and Classic full-cycle boundaries", () => {
+  const { shouldTriggerBattleSpecialRound, computeSpecialYearBounds, insertSortedByYear } = require("../web/static/engine.js");
+
+  // OFF never triggers
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "OFF", gameMode: "BATTLE", roundNumber: 5, roundsSinceLastSpecial: 5, randomValue: 0 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "OFF", gameMode: "CLASSIC", roundNumber: 5, cyclesCompleted: 5, cyclesSinceLastSpecial: 5, isCycleBoundary: true, randomValue: 0 }), false);
+
+  // Battle: never round 1, respects 2-round cooldown (< 2 blocked, >= 2 eligible), pity curve 20%->60%, guaranteed >= 1 near end
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "BATTLE", roundNumber: 1, roundsSinceLastSpecial: 9, randomValue: 0 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "BATTLE", roundNumber: 4, roundsSinceLastSpecial: 1, specialRoundsTriggeredCount: 1, randomValue: 0 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "BATTLE", roundNumber: 5, roundsSinceLastSpecial: 2, specialRoundsTriggeredCount: 1, randomValue: 0.25 }), true);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "BATTLE", roundNumber: 5, roundsSinceLastSpecial: 2, specialRoundsTriggeredCount: 1, randomValue: 0.35 }), false);
+  // Guarantee: >= 1 special round before game end when maxTimelineLen >= targetCards - 2
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "BATTLE", roundNumber: 6, roundsSinceLastSpecial: 5, specialRoundsTriggeredCount: 0, targetCards: 10, maxTimelineLen: 8, randomValue: 0.99 }), true);
+  // EVERY_5 in Battle
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "EVERY_5", gameMode: "BATTLE", roundNumber: 4, roundsSinceLastSpecial: 4 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "EVERY_5", gameMode: "BATTLE", roundNumber: 5, roundsSinceLastSpecial: 5 }), true);
+
+  // Classic: NEVER mid-cycle (isCycleBoundary: false)
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "CLASSIC", roundNumber: 5, cyclesCompleted: 4, cyclesSinceLastSpecial: 4, isCycleBoundary: false, randomValue: 0 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "EVERY_5", gameMode: "CLASSIC", roundNumber: 5, cyclesCompleted: 5, cyclesSinceLastSpecial: 5, isCycleBoundary: false }), false);
+  // Classic at full cycle boundary: respects cooldown (< 2 blocked after a special round) and triggers on pity curve & guarantee
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "CLASSIC", roundNumber: 4, cyclesCompleted: 2, cyclesSinceLastSpecial: 1, specialRoundsTriggeredCount: 1, isCycleBoundary: true, randomValue: 0 }), false);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "CLASSIC", roundNumber: 5, cyclesCompleted: 3, cyclesSinceLastSpecial: 2, specialRoundsTriggeredCount: 1, isCycleBoundary: true, randomValue: 0.15 }), true);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "RANDOM", gameMode: "CLASSIC", roundNumber: 6, cyclesCompleted: 4, cyclesSinceLastSpecial: 4, specialRoundsTriggeredCount: 0, targetCards: 10, maxTimelineLen: 8, isCycleBoundary: true, randomValue: 0.99 }), true);
+  assert.equal(shouldTriggerBattleSpecialRound({ mode: "EVERY_5", gameMode: "CLASSIC", roundNumber: 6, cyclesCompleted: 5, cyclesSinceLastSpecial: 5, isCycleBoundary: true }), true);
+
+  // Dynamic year bounds from selectedDecades (never leaks secret card's year)
+  const bounds80s90s = computeSpecialYearBounds([1980, 1990], []);
+  assert.equal(bounds80s90s.minYear, 1980);
+  assert.equal(bounds80s90s.maxYear, 1999);
+  assert.ok(bounds80s90s.initialYear >= 1980 && bounds80s90s.initialYear <= 1999);
+
+  // Chronological auto-insertion preserves ascending year order
+  const sorted = insertSortedByYear([{ id: "a", year: 1978 }, { id: "b", year: 1995 }], { id: "c", year: 1984 });
+  assert.deepEqual(sorted.timeline.map((c) => c.year), [1978, 1984, 1995]);
+  assert.equal(sorted.insertedAtIndex, 1);
+});
+
+test("WebGameEngine runs full 3-phase Sonderrunde (Battle Music & Classic Headlines): anti-spoiler, clamping, disconnect early-finish, ±0/+1 Extra, ±2 keep, >2 miss", () => {
+  const { WebGameEngine } = require("../web/static/engine.js");
+  let audioEvents = [];
+  const engine = new WebGameEngine({
+    randomFn: () => 0.01,
+    specialIntroMs: 60000,
+    onTurnSongChanged: (song, autoPlay) => {
+      audioEvents.push({ songId: song ? song.id : null, autoPlay });
+    }
+  });
+
+  const songs = Array.from({ length: 16 }, (_, i) => ({
+    id: `sp_${i}`,
+    title: `Track ${i}`,
+    artist: `Artist ${i}`,
+    year: 1975 + i * 2
+  }));
+
+  try {
+    // 1. Battle Mode (Music): Trigger special round after regular rounds
+    engine.setGameMode("BATTLE");
+    engine.setActiveDeck({ id: "sp_deck", name: "Special Test Deck", songs });
+    engine.updateSettings({
+      targetCards: 10,
+      turnDurationSec: 30,
+      battleSpecialRoundMode: "RANDOM",
+      autoPlayOnTurnStart: true
+    });
+    const p1 = engine.joinPlayer("Alice", "#F8245B", "🎧");
+    const p2 = engine.joinPlayer("Bob", "#1DC2E8", "🚀");
+    const p3 = engine.joinPlayer("Clara", "#10B981", "🎸");
+    const p4 = engine.joinPlayer("Dan", "#FFC814", "🥁");
+    assert.equal(engine.startGame().ok, true);
+    assert.equal(engine.state.phase, "TURN_ACTIVE", "Round 1 must never start with special round");
+
+    // Drive regular rounds until BATTLE_SPECIAL_INTRO triggers deterministically
+    let guard = 0;
+    while (engine.state.phase !== "BATTLE_SPECIAL_INTRO" && guard < 6) {
+      guard += 1;
+      for (const p of engine.state.players) {
+        engine.placeCard(p.id, 0);
+      }
+      assert.equal(engine.state.phase, "TURN_REVEALED");
+      audioEvents = [];
+      engine.nextTurn();
+    }
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_INTRO", "Special round must trigger in Battle mode");
+
+    // Phase A (BATTLE_SPECIAL_INTRO): Audio & timer MUST remain paused; strict anti-spoiler!
+    assert.equal(engine.state.timer.running, false, "Timer MUST stay paused during BATTLE_SPECIAL_INTRO");
+    assert.ok(audioEvents.every((e) => e.songId === null && e.autoPlay === false), "Audio MUST NOT start during BATTLE_SPECIAL_INTRO");
+    const introState = engine.buildClientState(p1.id, { status: "PLAYING", previewUrl: "https://example.com/secret.mp3" });
+    assert.equal(introState.phase, "BATTLE_SPECIAL_INTRO");
+    assert.equal(introState.audio.previewUrl, null, "Audio previewUrl MUST be hidden during BATTLE_SPECIAL_INTRO");
+    assert.equal(introState.specialReveal, null);
+    assert.ok(introState.specialRound && introState.specialRound.tolerance === 2);
+    assert.equal(introState.specialRound.actualYear, undefined);
+    // Reject guesses before intro ends
+    assert.equal(engine.handleRpc("/api/special/guess", { playerId: p1.id, year: 1990 }).ok, false);
+
+    // Advance from Intro -> Active via RPC alias /api/special/continue
+    audioEvents = [];
+    assert.equal(engine.handleRpc("/api/special/continue", {}).ok, true);
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_ACTIVE");
+    assert.equal(audioEvents.length, 1);
+    assert.equal(audioEvents[0].autoPlay, true, "Audio MUST start upon entering BATTLE_SPECIAL_ACTIVE");
+
+    // Force a deterministic secret song year for scoring assertions
+    const targetSong = { id: "secret_1990", title: "Vogue", artist: "Madonna", year: 1990 };
+    engine.state.currentMysterySong = targetSong;
+    const { minYear, maxYear } = engine.state.specialRound;
+    const p1Before = engine.state.players.find((p) => p.id === p1.id);
+    const p2Before = engine.state.players.find((p) => p.id === p2.id);
+    const p3Before = engine.state.players.find((p) => p.id === p3.id);
+    const p1TlBefore = p1Before.timeline.length;
+    const p2TlBefore = p2Before.timeline.length;
+    const p3TlBefore = p3Before.timeline.length;
+    const p1ExtraBefore = p1Before.extraPoints;
+
+    // p1 guesses exact 1990 via /api/special/guess
+    assert.equal(engine.handleRpc("/api/special/guess", { playerId: p1.id, year: 1990 }).ok, true);
+    // Double-lock is rejected
+    assert.equal(engine.handleRpc("/api/special/guess", { playerId: p1.id, year: 1991 }).ok, false);
+
+    // Anti-spoiler during BATTLE_SPECIAL_ACTIVE: p2 MUST NOT see p1's guessed year!
+    const p2ActiveSnap = engine.buildClientState(p2.id);
+    assert.equal(p2ActiveSnap.specialRound.myLocked, false);
+    assert.equal(p2ActiveSnap.specialRound.myGuessYear, null);
+    assert.equal(p2ActiveSnap.specialRound.lockedCount, 1);
+    assert.equal(JSON.stringify(p2ActiveSnap.specialRound).includes("1990"), false);
+
+    // p2 guesses +2 (1992) via SUBMIT_SPECIAL_YEAR_GUESS alias -> within ±2 tolerance!
+    assert.equal(engine.handleRpc("SUBMIT_SPECIAL_YEAR_GUESS", { playerId: p2.id, guessYear: 1992 }).ok, true);
+    // p3 guesses out-of-range 2099 -> clamped strictly to maxYear (miss!)
+    assert.equal(engine.handleRpc("/api/special/guess", { playerId: p3.id, year: 2099 }).ok, true);
+    assert.equal(engine.state.specialRound.guesses[p3.id].guessYear, maxYear);
+
+    // Still waiting for p4 -> disconnect p4 -> MUST resolve early automatically!
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_ACTIVE");
+    engine.setPlayerConnected(p4.id, false);
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_REVEAL", "Disconnected player must not block early special-round resolution");
+
+    const revSnap = engine.buildClientState(p1.id);
+    assert.ok(revSnap.specialReveal);
+    assert.equal(revSnap.specialReveal.actualYear, 1990);
+    assert.equal(revSnap.specialReveal.exactHitCount, 1);
+    assert.equal(revSnap.specialReveal.keptCount, 2);
+
+    const o1 = revSnap.specialReveal.outcomes.find((o) => o.playerId === p1.id);
+    const o2 = revSnap.specialReveal.outcomes.find((o) => o.playerId === p2.id);
+    const o3 = revSnap.specialReveal.outcomes.find((o) => o.playerId === p3.id);
+    const o4 = revSnap.specialReveal.outcomes.find((o) => o.playerId === p4.id);
+
+    assert.equal(o1.isExact, true);
+    assert.equal(o1.keptCard, true);
+    assert.equal(o1.extraDelta, 1);
+    assert.equal(o2.isExact, false);
+    assert.equal(o2.keptCard, true);
+    assert.equal(o2.extraDelta, 0);
+    assert.equal(o3.keptCard, false);
+    assert.equal(o3.guessYear, maxYear);
+    assert.equal(o4.keptCard, false);
+    assert.equal(o4.timedOut, true);
+
+    const p1After = engine.state.players.find((p) => p.id === p1.id);
+    const p2After = engine.state.players.find((p) => p.id === p2.id);
+    const p3After = engine.state.players.find((p) => p.id === p3.id);
+    assert.equal(p1After.timeline.length, p1TlBefore + 1);
+    assert.equal(p1After.extraPoints, p1ExtraBefore + 1, "Exact ±0 hit must award +1 Extra");
+    assert.equal(p2After.timeline.length, p2TlBefore + 1, "±2 hit must keep card");
+    assert.equal(p3After.timeline.length, p3TlBefore, ">2 miss must not add card");
+    assert.equal(p3After.correctStreak, 0);
+    assert.ok(p3After.missedCards.some((c) => c.id === "secret_1990"));
+    // Verify chronological sorting of p1's updated timeline
+    for (let i = 1; i < p1After.timeline.length; i++) {
+      assert.ok(p1After.timeline[i - 1].year <= p1After.timeline[i].year);
+    }
+    assert.ok(minYear <= maxYear);
+
+    // Next turn resumes regular Battle TURN_ACTIVE cleanly
+    assert.equal(engine.nextTurn().ok, true);
+    assert.equal(engine.state.phase, "TURN_ACTIVE");
+
+    // 2. Classic Mode (Headlines): Triggers ONLY at full cycle boundary and resumes at player 0
+    engine.returnToLobby();
+    engine.setGameMode("CLASSIC");
+    engine.setContentType("HEADLINES");
+    const hlSongs = Array.from({ length: 16 }, (_, i) => ({
+      id: `hl_${i}`,
+      contentType: "HEADLINES",
+      headline: `Historisches Ereignis Nummer ${i} verändert die Welt nachhaltig.`,
+      title: `Historisches Ereignis Nummer ${i}`,
+      artist: "Politik",
+      year: 1965 + i * 3,
+      month: 5,
+      category: "POLITICS",
+      wikiTitle: `Ereignis_${i}`,
+      wikiUrl: `https://de.wikipedia.org/wiki/Ereignis_${i}`
+    }));
+    engine.setActiveDeck({ id: "hl_sp", name: "Headline Special", songs: hlSongs });
+    engine.updateSettings({
+      targetCards: 10,
+      turnDurationSec: 30,
+      battleSpecialRoundMode: "RANDOM",
+      objectionEnabled: false
+    });
+    engine.setPlayerConnected(p4.id, true);
+    assert.equal(engine.startGame().ok, true);
+
+    let classicTriggeredAtCycleBoundary = false;
+    let classicGuard = 0;
+    while (engine.state.phase !== "BATTLE_SPECIAL_INTRO" && classicGuard < 20) {
+      classicGuard += 1;
+      const curIdx = engine.state.activePlayerIndex;
+      const active = engine.getActivePlayer();
+      engine.placeCard(active.id, 0);
+      assert.equal(engine.state.phase, "TURN_REVEALED");
+      engine.nextTurn();
+      if (engine.state.phase === "BATTLE_SPECIAL_INTRO") {
+        // Must ONLY have happened right after the last player in the cycle finished!
+        assert.equal(curIdx, engine.state.players.length - 1, "Classic special round MUST trigger ONLY after a full cycle");
+        classicTriggeredAtCycleBoundary = true;
+      }
+    }
+    assert.equal(classicTriggeredAtCycleBoundary, true, "Classic mode must trigger special round at cycle boundary");
+
+    // Headline special round: advance intro -> timer starts immediately without audio, headline visible, year hidden
+    assert.equal(engine.advanceSpecialIntro().ok, true);
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_ACTIVE");
+    assert.equal(engine.state.timer.running, true, "Headlines special round timer starts immediately upon active");
+    const hlSpecialState = engine.buildClientState(p1.id);
+    assert.ok(hlSpecialState.mysteryCard && hlSpecialState.mysteryCard.headline);
+    assert.equal(hlSpecialState.mysteryCard.year, undefined);
+    assert.equal(hlSpecialState.audio.previewUrl, null);
+
+    // Everyone guesses -> reveal -> nextTurn resumes cleanly at player index 0
+    for (const p of engine.state.players) {
+      engine.submitSpecialYearGuess(p.id, 1985);
+    }
+    assert.equal(engine.state.phase, "BATTLE_SPECIAL_REVEAL");
+    assert.equal(engine.nextTurn().ok, true);
+    assert.equal(engine.state.phase, "TURN_ACTIVE");
+    assert.equal(engine.state.activePlayerIndex, 0, "Classic mode MUST resume at player 0 after special round");
+  } finally {
+    engine.returnToLobby();
+    if (typeof engine._clearTurnTimer === "function") engine._clearTurnTimer();
+  }
+});
+
+test("Sonderrunde Jahr raten exports all 4 TuneLine SVGs, 2 Web-Audio SFX recipes, rule controls, tutorial card, and responsive CSS", () => {
+  const icons = require("../web/static/press-icons.js");
+  const sfxJs = fs.readFileSync(path.resolve("web/static/reveal-sfx.js"), "utf8");
+  const wizardJs = fs.readFileSync(path.resolve("web/static/host-wizard.js"), "utf8");
+  const tutJs = fs.readFileSync(path.resolve("web/static/tutorial.js"), "utf8");
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+  const hostCss = fs.readFileSync(path.resolve("web/static/host-ui.css"), "utf8");
+  const tutCss = fs.readFileSync(path.resolve("web/static/tutorial.css"), "utf8");
+
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  for (const svg of [
+    icons.SVG_SPECIAL_SLIDER_20,
+    icons.SVG_BATTLE_GUESS_FEATURE,
+    icons.SVG_BATTLE_ROUND_INTRO,
+    icons.SVG_EXACT_YEAR_REWARD
+  ]) {
+    assert.equal(typeof svg, "string");
+    assert.ok(svg.includes("<svg"));
+    assert.equal(emojiRe.test(svg), false);
+  }
+  assert.ok(icons.SVG_BATTLE_GUESS_FEATURE.includes('viewBox="0 0 180 124"'));
+  assert.ok(icons.SVG_BATTLE_ROUND_INTRO.includes('viewBox="0 0 280 144"'));
+  assert.ok(icons.SVG_EXACT_YEAR_REWARD.includes('viewBox="0 0 96 96"'));
+  assert.ok(icons.renderExactYearRewardSvg({ size: 28, id: "mini-test" }).includes('width="28" height="28"'));
+
+  assert.ok(sfxJs.includes("SPECIAL_ROUND_INTRO"));
+  assert.ok(sfxJs.includes("EXACT_YEAR_BULLSEYE"));
+
+  assert.ok(wizardJs.includes("battleSpecialRoundMode"));
+  assert.ok(wizardJs.includes('data-rule-control": "battle-special-round"') || wizardJs.includes('"data-rule-control": "battle-special-round"'));
+  assert.ok(tutJs.includes("tl-tut-special-card"));
+
+  for (const id of [
+    "specialSliderStage",
+    "specialYearRange",
+    "btnSpecialYearMinus",
+    "btnSpecialYearPlus",
+    "btnSpecialLock",
+    "specialLockedPill",
+    "specialIntroOverlay",
+    "specialRevealHeader",
+    "specialRevealScale"
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing #${id} in web/index.html`);
+    assert.ok(appJs.includes(id), `Missing ${id} wiring in web/app.js`);
+  }
+
+  assert.ok(mainCss.includes(".special-intro-overlay"));
+  assert.ok(mainCss.includes(".special-year-range"));
+  assert.ok(mainCss.includes(".special-reveal-scale"));
+  assert.ok(hostCss.includes(".rule-feature-card:not(.is-selected):not(:hover) svg *"));
+  assert.ok(tutCss.includes(".tl-tut-special-card"));
+});
+
+
 
 
 

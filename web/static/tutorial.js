@@ -924,12 +924,27 @@
       ])
     ]);
 
+    const icons = root.TuneLinePressIcons || null;
+    const specialFeatureSvg = icons && icons.SVG_BATTLE_GUESS_FEATURE ? icons.SVG_BATTLE_GUESS_FEATURE : "";
+    const specialCard = el("article", { className: "tl-tut-special-card rule-feature-card is-selected" }, [
+      specialFeatureSvg
+        ? el("div", { className: "tl-tut-special-art", "aria-hidden": "true", html: specialFeatureSvg })
+        : null,
+      el("div", { className: "tl-tut-special-copy" }, [
+        el("span", { className: "tl-tut-mode-tag is-special", text: "Sonderrunde · Battle & Klassisch" }),
+        el("h3", { text: "Jahr raten (±2 Jahre)" }),
+        el("p", {
+          text: "Taucht zufällig mitten im Spiel auf (im Klassisch-Modus fair zwischen vollen Runden): Alle schieben gleichzeitig den Jahres-Slider. Bis ±2 Jahre gibt es die Karte automatisch in die Zeitachse – ein exakter ±0-Treffer belohnt zusätzlich mit +1 Extra!"
+        })
+      ])
+    ]);
+
     const contentHint = el("p", {
       className: "tl-tut-content-note",
       text: "Beide Modi funktionieren sowohl mit Musik-Playlists als auch mit Wikipedia-Headlines (ohne Audio, optional mit Exaktes-Jahr-Bonus) – immer mit gemeinsamer Extra-Währung für Nadelöhr (+1) und Sicher! (+1 / −1)."
     });
 
-    return el("div", { className: "tl-tut-modes-wrap" }, [cards, contentHint]);
+    return el("div", { className: "tl-tut-modes-wrap" }, [cards, specialCard, contentHint]);
   }
 
   function renderStep4Join() {

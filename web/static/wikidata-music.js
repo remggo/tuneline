@@ -115,14 +115,14 @@
   let dynamicCategoriesList = [];
 
   const CHART_COUNTRIES = [
-    { code: "DE", label: "Deutschland", shortLabel: "DE", source: "dewiki", wikiCode: "DEU(-S)?", parseRe: "DEU(?:-S)?" },
-    { code: "AT", label: "Österreich", shortLabel: "AT", source: "dewiki", wikiCode: "AUT(-S)?", parseRe: "AUT(?:-S)?" },
-    { code: "CH", label: "Schweiz", shortLabel: "CH", source: "dewiki", wikiCode: "CHE(-S)?", parseRe: "CHE(?:-S)?" },
-    { code: "GB", label: "UK", shortLabel: "UK", source: "dewiki", wikiCode: "GBR(-S)?", parseRe: "GBR(?:-S)?" },
-    { code: "US", label: "USA", shortLabel: "USA", source: "dewiki", wikiCode: "USA(-S)?", parseRe: "USA(?:-S)?" },
-    { code: "FR", label: "Frankreich", shortLabel: "FR", source: "enwiki", wikiCode: "France", parseRe: "France" },
-    { code: "AU", label: "Australien", shortLabel: "AU", source: "enwiki", wikiCode: "Australia", parseRe: "Australia" },
-    { code: "SE", label: "Schweden", shortLabel: "SE", source: "enwiki", wikiCode: "Sweden", parseRe: "Sweden" }
+    { code: "DE", label: "Deutschland", shortLabel: "DE", source: "dewiki", wikiCode: "(DEU|DE)(-S)?", parseRe: "(?:DEU|DE)(?:-S)?", tableKey: "DE" },
+    { code: "AT", label: "Österreich", shortLabel: "AT", source: "dewiki", wikiCode: "(AUT|AT)(-S)?", parseRe: "(?:AUT|AT)(?:-S)?", tableKey: "AT" },
+    { code: "CH", label: "Schweiz", shortLabel: "CH", source: "dewiki", wikiCode: "(CHE|CH)(-S)?", parseRe: "(?:CHE|CH)(?:-S)?", tableKey: "CH" },
+    { code: "GB", label: "UK", shortLabel: "UK", source: "dewiki", wikiCode: "(GBR|UK|GB)(-S)?", parseRe: "(?:GBR|UK|GB)(?:-S)?", tableKey: "UK" },
+    { code: "US", label: "USA", shortLabel: "USA", source: "dewiki", wikiCode: "(USA|US)(-S)?", parseRe: "(?:USA|US)(?:-S)?", tableKey: "US" },
+    { code: "FR", label: "Frankreich", shortLabel: "FR", source: "enwiki", wikiCode: "France", parseRe: "France", tableKey: "FR" },
+    { code: "AU", label: "Australien", shortLabel: "AU", source: "enwiki", wikiCode: "Australia", parseRe: "Australia", tableKey: "AU" },
+    { code: "SE", label: "Schweden", shortLabel: "SE", source: "enwiki", wikiCode: "Sweden", parseRe: "Sweden", tableKey: "SE" }
   ];
 
   const CHART_COUNTRY_MAP = Object.create(null);
@@ -804,15 +804,15 @@
     const rankRe = buildRankRegex(minRank, maxRank);
     let gsrsearch;
     if (countryMeta.source === "enwiki") {
-      gsrsearch = `hastemplate:"Infobox song" insource:/\\{\\{Single chart\\|${countryMeta.wikiCode}\\|${rankRe}[\\|\\}]/ insource:/released[^\\n]*${yearPrefix}[0-9]/`;
+      gsrsearch = `hastemplate:"Infobox song" insource:/\\{\\{[Ss]ingle[ _]chart\\|${countryMeta.wikiCode}\\|${rankRe}[\\|\\}]/i insource:/[Rr]eleased[^\\n]*${yearPrefix}[0-9]/i`;
     } else {
-      gsrsearch = `hastemplate:"Infobox Song" insource:/\\{\\{Charts\\|${countryMeta.wikiCode}\\|${rankRe}[\\|\\}]/ insource:/Veröffentlichung[^\\n]*${yearPrefix}[0-9]/`;
+      gsrsearch = `hastemplate:"Infobox Song" insource:/\\{\\{Charts\\|${countryMeta.wikiCode}\\|${rankRe}[\\|\\}]/i insource:/Veröffentlichung[^\\n]*${yearPrefix}[0-9]/i`;
     }
     const params = {
       action: "query",
       generator: "search",
       gsrsearch,
-      gsrlimit: "50",
+      gsrlimit: "20",
       prop: "revisions",
       rvprop: "content",
       rvslots: "main",
@@ -875,7 +875,8 @@
     const jahresIdx = wt.search(/\|\s*Titel\s*=\s*Jahrescharts/i);
     const chartSearchZone = jahresIdx > 0 ? wt.slice(0, jahresIdx) : wt;
 
-    const chartRe = new RegExp(`\\{\\{Charts\\|${countryMeta.parseRe}\\|(\\d{1,3})(?:\\||\\})`, "gi");
+    // 1. Standard {{Charts|DEU-S|1|...}} and {{Charts|DE|1|...}} entries
+    const chartRe = new RegExp(`\\{\\{\\s*Charts\\s*\\|\\s*${countryMeta.parseRe}\\s*\\|\\s*(\\d{1,3})\\s*(?:\\||\\})`, "gi");
     let bestRank = null;
     let m;
     while ((m = chartRe.exec(chartSearchZone)) !== null) {
@@ -884,11 +885,24 @@
         if (bestRank === null || r < bestRank) bestRank = r;
       }
     }
+
+    // 2. Also support {{Chartplatzierungen}} / {{Charttabelle}} keyed parameters (e.g. |DE1=3 or |DE=3)
+    const tableKey = countryMeta.tableKey || countryMeta.code;
+    if (tableKey && /\{\{\s*Chart(?:platzierungen|tabelle)\b/i.test(chartSearchZone)) {
+      const keyRe = new RegExp(`\\|\\s*${tableKey}\\d*\\s*=\\s*(\\d{1,3})(?:\\b|\\s*(?:\\||\\n|\\}|<))`, "gi");
+      while ((m = keyRe.exec(chartSearchZone)) !== null) {
+        const r = parseInt(m[1], 10);
+        if (Number.isFinite(r) && r >= 1 && r <= 100) {
+          if (bestRank === null || r < bestRank) bestRank = r;
+        }
+      }
+    }
+
     if (bestRank === null) return null;
 
     let year = mPub ? extractReleaseYearFromWikitext(mPub[1]) : null;
     if (!year) {
-      const mChartYear = chartSearchZone.match(new RegExp(`\\{\\{Charts\\|${countryMeta.parseRe}\\|\\d{1,3}[^\\n}]*?Jahr\\s*=\\s*(19[5-9]\\d|20[0-2]\\d)`, "i"));
+      const mChartYear = chartSearchZone.match(new RegExp(`\\{\\{\\s*Charts\\s*\\|\\s*${countryMeta.parseRe}\\s*\\|\\s*\\d{1,3}[^\\n}]*?Jahr\\s*=\\s*(19[5-9]\\d|20[0-2]\\d)`, "i"));
       if (mChartYear) year = parseInt(mChartYear[1], 10);
     }
     if (!year) return null;
@@ -1621,43 +1635,24 @@
 
     const selectedDecades = filters.decades.length > 0
       ? filters.decades.slice()
-      : [1970, 1980, 1990, 2000, 2010, 2020];
+      : [1960, 1970, 1980, 1990, 2000, 2010, 2020];
 
-    // Build a balanced batch plan (max 6 lightweight parallel calls)
+    // Build a balanced batch plan using gsrlimit=20 (avoids MediaWiki revision truncation)
+    // and ALWAYS querying from minRank=1 so Top-10 hits are never skipped for any decade.
     const tasks = [];
     if (selectedDecades.length === 1) {
       const dec = selectedDecades[0];
-      if (maxRank <= 10) {
-        tasks.push({ decade: dec, minRank: 1, maxRank: 10, offset: 0 });
-        tasks.push({ decade: dec, minRank: 1, maxRank: 10, offset: 50 });
-      } else if (maxRank <= 30) {
-        tasks.push({ decade: dec, minRank: 1, maxRank: 30, offset: 0 });
-        tasks.push({ decade: dec, minRank: 11, maxRank: 30, offset: 0 });
-      } else {
-        tasks.push({ decade: dec, minRank: 1, maxRank: 100, offset: 0 });
-        tasks.push({ decade: dec, minRank: 31, maxRank: 100, offset: 0 });
-      }
-    } else if (selectedDecades.length === 2) {
+      tasks.push({ decade: dec, minRank: 1, maxRank, offset: 0 });
+      tasks.push({ decade: dec, minRank: 1, maxRank, offset: 20 });
+      tasks.push({ decade: dec, minRank: 1, maxRank, offset: 40 });
+    } else if (selectedDecades.length <= 3) {
       selectedDecades.forEach((dec) => {
-        if (maxRank <= 10) {
-          tasks.push({ decade: dec, minRank: 1, maxRank: 10, offset: 0 });
-        } else if (maxRank <= 30) {
-          tasks.push({ decade: dec, minRank: 1, maxRank: 30, offset: 0 });
-          tasks.push({ decade: dec, minRank: 11, maxRank: 30, offset: 0 });
-        } else {
-          tasks.push({ decade: dec, minRank: 1, maxRank: 100, offset: 0 });
-          tasks.push({ decade: dec, minRank: 31, maxRank: 100, offset: 0 });
-        }
+        tasks.push({ decade: dec, minRank: 1, maxRank, offset: 0 });
+        tasks.push({ decade: dec, minRank: 1, maxRank, offset: 20 });
       });
     } else {
-      selectedDecades.slice(0, 6).forEach((dec, idx) => {
-        if (maxRank <= 10) {
-          tasks.push({ decade: dec, minRank: 1, maxRank: 10, offset: 0 });
-        } else if (maxRank <= 30) {
-          tasks.push({ decade: dec, minRank: idx % 2 === 1 ? 11 : 1, maxRank: 30, offset: 0 });
-        } else {
-          tasks.push({ decade: dec, minRank: idx % 2 === 1 ? 21 : 1, maxRank: 100, offset: 0 });
-        }
+      selectedDecades.slice(0, 7).forEach((dec) => {
+        tasks.push({ decade: dec, minRank: 1, maxRank, offset: 0 });
       });
     }
 
@@ -1665,9 +1660,29 @@
     const parser = country.source === "enwiki" ? parseEnWikiChartPage : parseDeWikiChartPage;
 
     const settled = await Promise.allSettled(
-      tasks.map((task) => {
+      tasks.map(async (task) => {
         const params = buildChartSearchParams(country, task.decade, task.minRank, task.maxRank, task.offset);
-        return executeWikiApiQuery(lang, params, options);
+        const first = await executeWikiApiQuery(lang, params, options);
+        const pagesMap = Object.assign({}, (first && first.query && first.query.pages) || {});
+        // If MediaWiki truncated some page revisions and supplied rvcontinue, fetch one continuation batch
+        if (first && first.continue && first.continue.rvcontinue) {
+          try {
+            const contParams = Object.assign({}, params, {
+              continue: first.continue.continue || "||",
+              rvcontinue: first.continue.rvcontinue
+            });
+            const second = await executeWikiApiQuery(lang, contParams, options);
+            const morePages = (second && second.query && second.query.pages) || {};
+            for (const [pid, page] of Object.entries(morePages)) {
+              if (!pagesMap[pid] || (!pagesMap[pid].revisions && page.revisions)) {
+                pagesMap[pid] = page;
+              }
+            }
+          } catch (_) {
+            // Keep first batch pages if continuation fails
+          }
+        }
+        return pagesMap;
       })
     );
 
@@ -1678,9 +1693,7 @@
     for (const outcome of settled) {
       if (outcome.status === "fulfilled" && outcome.value) {
         successCount += 1;
-        const pages = outcome.value.query && outcome.value.query.pages
-          ? Object.values(outcome.value.query.pages)
-          : [];
+        const pages = Object.values(outcome.value);
         for (const page of pages) {
           const parsed = parser(page, country);
           if (parsed) rawItems.push(parsed);
@@ -1707,6 +1720,7 @@
       maxYear: options.maxYear,
       maxRank,
       decades: filters.decades,
+      maxPerArtist: MAX_CHART_SONGS_PER_ARTIST,
       randomFn: options.randomFn
     });
 

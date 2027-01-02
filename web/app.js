@@ -86,6 +86,15 @@
   let objectionLastSecs = null;
   let objectionLastKey = "";
 
+  // Special Round ("Jahr raten ±2 Jahre") local UI state
+  let specialDraftRoundId = "";
+  let specialDraftYear = 1990;
+  let lastSpecialIntroKey = "";
+  let lastSpecialExactSvgKey = "";
+  let lastSpecialRangeBoundsKey = "";
+  let lastSpecialMusicBackKey = "";
+  let specialLockInFlight = false;
+
   const $ = (id) => document.getElementById(id);
 
   function svgIcon(id, size = 16, extraClass = "") {
@@ -953,7 +962,13 @@
       const shouldPlayNow = !!(
         localAudioEnabled &&
         currentState &&
-        (currentState.phase === "TURN_ACTIVE" || currentState.phase === "TURN_OBJECTION" || currentState.phase === "TURN_REVEALED") &&
+        (
+          currentState.phase === "TURN_ACTIVE" ||
+          currentState.phase === "TURN_OBJECTION" ||
+          currentState.phase === "TURN_REVEALED" ||
+          currentState.phase === "BATTLE_SPECIAL_ACTIVE" ||
+          currentState.phase === "BATTLE_SPECIAL_REVEAL"
+        ) &&
         a && a.status === "PLAYING" && a.previewUrl
       );
       if (shouldPlayNow) {
@@ -1030,7 +1045,12 @@
       return;
     }
 
-    const activePhase = state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED";
+    const activePhase =
+      state.phase === "TURN_ACTIVE" ||
+      state.phase === "TURN_OBJECTION" ||
+      state.phase === "TURN_REVEALED" ||
+      state.phase === "BATTLE_SPECIAL_ACTIVE" ||
+      state.phase === "BATTLE_SPECIAL_REVEAL";
     const a = state.audio || null;
     if (!activePhase || !a || !a.previewUrl || a.status === "IDLE" || a.status === "LOADING" || a.status === "ERROR") {
       if (localAudioEl && !localAudioEl.paused) {
@@ -1626,11 +1646,13 @@
       }
       $("timerSection").classList.remove("hidden");
       if ($("timerSeconds")) $("timerSeconds").classList.remove("hidden");
-    } else if (state.timer && state.timer.enabled && state.phase === "TURN_ACTIVE") {
+    } else if (state.timer && state.timer.enabled && (state.phase === "TURN_ACTIVE" || state.phase === "BATTLE_SPECIAL_ACTIVE")) {
       objectionDeadlineLocalMs = 0;
       objectionLastKey = "";
       objectionLastSecs = null;
-      const nextTurnKey = `${state.roundNumber || 0}_${state.activePlayerId || ""}_${state.gameMode || "CLASSIC"}`;
+      const nextTurnKey = state.phase === "BATTLE_SPECIAL_ACTIVE" && state.specialRound
+        ? `SPECIAL_${state.specialRound.id}`
+        : `${state.roundNumber || 0}_${state.activePlayerId || ""}_${state.gameMode || "CLASSIC"}`;
       const nextTotalMs = Math.max(1, state.timer.totalMs || 1);
       const nextRunning = !!state.timer.running;
       const incomingRem = Math.max(0, state.timer.remainingMs || 0);
@@ -1679,7 +1701,9 @@
 
     if (state.statusBanner && state.statusBanner !== lastStatusBanner) {
       lastStatusBanner = state.statusBanner;
-      showToast(state.statusBanner);
+      if (state.phase !== "BATTLE_SPECIAL_INTRO") {
+        showToast(state.statusBanner);
+      }
     } else if (!state.statusBanner) {
       lastStatusBanner = "";
     }
@@ -1717,7 +1741,16 @@
 
     const showJoin = forceEditProfile || !me;
     const inLobby = !showJoin && state.phase === "LOBBY";
-    const inActivePlay = !showJoin && (state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED");
+    const isSpecialPhase =
+      state.phase === "BATTLE_SPECIAL_INTRO" ||
+      state.phase === "BATTLE_SPECIAL_ACTIVE" ||
+      state.phase === "BATTLE_SPECIAL_REVEAL";
+    const inActivePlay = !showJoin && (
+      state.phase === "TURN_ACTIVE" ||
+      state.phase === "TURN_OBJECTION" ||
+      state.phase === "TURN_REVEALED" ||
+      isSpecialPhase
+    );
     const inGameOver = !showJoin && state.phase === "GAME_OVER";
 
     // Context-aware single-row Top-Bar
@@ -1839,6 +1872,8 @@
 
     if (showJoin) {
       $("revealOverlay").classList.add("hidden");
+      const introOv = $("specialIntroOverlay");
+      if (introOv) introOv.classList.add("hidden");
       return;
     }
 
@@ -1849,6 +1884,10 @@
       cancelActiveDrag();
     }
 
+    const introOverlayEl = $("specialIntroOverlay");
+    const specialStageEl = $("specialSliderStage");
+    const tabletopStageEl = $("tabletopStage");
+
     if (state.phase === "LOBBY") {
       clearRevealAnimTimers();
       clearRevealGuardTimer();
@@ -1857,9 +1896,48 @@
       lastSfxRevealKey = "";
       lastActiveTurnKey = "";
       lastRenderedBoardKey = "";
+      lastSpecialIntroKey = "";
+      lastSpecialExactSvgKey = "";
+      specialDraftRoundId = "";
+      if (introOverlayEl) introOverlayEl.classList.add("hidden");
+      if (specialStageEl) specialStageEl.classList.add("hidden");
+      if (tabletopStageEl) tabletopStageEl.classList.remove("hidden");
       renderLobby(state, me, isHost, roomCode);
       $("revealOverlay").classList.add("hidden");
+    } else if (isSpecialPhase) {
+      if (specialStageEl) specialStageEl.classList.toggle("hidden", state.phase === "BATTLE_SPECIAL_INTRO");
+      if (tabletopStageEl) tabletopStageEl.classList.add("hidden");
+      const confirmBarEl = $("confirmBar");
+      if (confirmBarEl) confirmBarEl.classList.add("hidden");
+
+      renderSpecialTopbarAndStage(state, me);
+
+      if (state.phase === "BATTLE_SPECIAL_INTRO") {
+        clearRevealAnimTimers();
+        clearRevealGuardTimer();
+        lastRevealSignature = "";
+        lastReactionSvgKey = "";
+        lastSfxRevealKey = "";
+        lastSpecialExactSvgKey = "";
+        $("revealOverlay").classList.add("hidden");
+        renderSpecialIntroOverlay(state);
+      } else if (state.phase === "BATTLE_SPECIAL_ACTIVE") {
+        if (introOverlayEl) introOverlayEl.classList.add("hidden");
+        clearRevealAnimTimers();
+        clearRevealGuardTimer();
+        lastRevealSignature = "";
+        lastReactionSvgKey = "";
+        lastSfxRevealKey = "";
+        lastSpecialExactSvgKey = "";
+        $("revealOverlay").classList.add("hidden");
+      } else if (state.phase === "BATTLE_SPECIAL_REVEAL" && state.specialReveal) {
+        if (introOverlayEl) introOverlayEl.classList.add("hidden");
+        renderRevealOverlay(state, me);
+      }
     } else if (state.phase === "TURN_ACTIVE" || state.phase === "TURN_OBJECTION" || state.phase === "TURN_REVEALED") {
+      if (introOverlayEl) introOverlayEl.classList.add("hidden");
+      if (specialStageEl) specialStageEl.classList.add("hidden");
+      if (tabletopStageEl) tabletopStageEl.classList.remove("hidden");
       renderGame(state, me);
       if (state.phase === "TURN_REVEALED" && (state.reveal || state.battleReveal)) {
         renderRevealOverlay(state, me);
@@ -1869,6 +1947,7 @@
         lastRevealSignature = "";
         lastReactionSvgKey = "";
         lastSfxRevealKey = "";
+        lastSpecialExactSvgKey = "";
         $("revealOverlay").classList.add("hidden");
       }
     } else if (state.phase === "GAME_OVER") {
@@ -1877,6 +1956,11 @@
       lastRevealSignature = "";
       lastReactionSvgKey = "";
       lastSfxRevealKey = "";
+      lastSpecialIntroKey = "";
+      lastSpecialExactSvgKey = "";
+      if (introOverlayEl) introOverlayEl.classList.add("hidden");
+      if (specialStageEl) specialStageEl.classList.add("hidden");
+      if (tabletopStageEl) tabletopStageEl.classList.remove("hidden");
       $("revealOverlay").classList.add("hidden");
       renderGameOver(state, me);
     }
@@ -2190,6 +2274,7 @@
     chip.classList.toggle("my-turn", isMyTurn || isObjectionClaiming);
     chip.classList.toggle("is-battle", isBattle);
     chip.classList.toggle("is-battle-locked", isBattle && !!battle.mySubmitted);
+    chip.classList.remove("is-special");
     const av = $("turnAvatar");
     const battlePill = $("battleProgressPill");
     const turnTextEl = $("turnChipText");
@@ -3112,8 +3197,507 @@
     $("waitHostNextNote").classList.toggle("hidden", canAdvance);
   }
 
+  function updateSpecialSliderReadout(yearVal, minYear, maxYear, locked) {
+    const clamped = Math.max(minYear, Math.min(maxYear, Math.round(Number(yearVal) || minYear)));
+    specialDraftYear = clamped;
+    const dispEl = $("specialYearDisplay");
+    const rangeEl = $("specialYearRange");
+    const lockBtn = $("btnSpecialLock");
+    const minusBtn = $("btnSpecialYearMinus");
+    const plusBtn = $("btnSpecialYearPlus");
+    if (dispEl) dispEl.textContent = String(clamped);
+    if (rangeEl) {
+      rangeEl.value = String(clamped);
+      const pct = maxYear > minYear ? ((clamped - minYear) / (maxYear - minYear)) * 100 : 50;
+      rangeEl.style.setProperty("--tl-range-pct", `${pct.toFixed(2)}%`);
+    }
+    if (lockBtn) {
+      lockBtn.textContent = `Jahr einloggen (${clamped})`;
+    }
+    if (minusBtn) minusBtn.disabled = !!locked || clamped <= minYear;
+    if (plusBtn) plusBtn.disabled = !!locked || clamped >= maxYear;
+  }
+
+  function renderSpecialIntroOverlay(state) {
+    const overlay = $("specialIntroOverlay");
+    const svgSlot = $("specialIntroSvgSlot");
+    if (!overlay) return;
+    overlay.classList.remove("hidden");
+
+    const sr = state.specialRound || null;
+    const roundKey = sr && sr.id ? sr.id : `sr_${state.roundNumber || 1}`;
+    if (roundKey !== lastSpecialIntroKey) {
+      lastSpecialIntroKey = roundKey;
+      if (svgSlot) {
+        const icons = pressIcons();
+        if (icons && typeof icons.renderBattleRoundIntroSvg === "function") {
+          svgSlot.innerHTML = icons.renderBattleRoundIntroSvg(roundKey);
+        } else if (icons && icons.SVG_BATTLE_ROUND_INTRO) {
+          svgSlot.innerHTML = icons.SVG_BATTLE_ROUND_INTRO;
+        }
+      }
+      if (window.TuneLineRevealSfx && typeof window.TuneLineRevealSfx.play === "function") {
+        window.TuneLineRevealSfx.play("SPECIAL_ROUND_INTRO");
+      }
+    }
+  }
+
+  function renderSpecialTopbarAndStage(state, me) {
+    const sr = state.specialRound || null;
+    const isHeadline = isHeadlineState(state);
+    const icons = pressIcons();
+    const sliderIcon = (icons && icons.SVG_SPECIAL_SLIDER_20) ? icons.SVG_SPECIAL_SLIDER_20 : svgIcon("icon-battle", 16);
+
+    // Top-Bar Turn Chip: compact Special Round Pill
+    const chip = $("headerTurnChip");
+    const av = $("turnAvatar");
+    const turnTextEl = $("turnChipText");
+    const battlePill = $("battleProgressPill");
+    if (chip) {
+      chip.classList.add("is-special");
+      chip.classList.remove("is-battle", "my-turn");
+      chip.classList.toggle("is-battle-locked", !!(sr && sr.myLocked));
+    }
+    if (av) {
+      if (sr && sr.myLocked) {
+        av.style.background = "#10B981";
+        av.innerHTML = svgIcon("icon-check", 13);
+      } else {
+        av.style.background = "#FFF0F4";
+        av.innerHTML = sliderIcon;
+      }
+    }
+    if (turnTextEl) {
+      turnTextEl.innerHTML = '<span class="turn-label-wide">Sonderrunde · ±2 J.</span><span class="turn-label-compact">±2 J.</span>';
+    }
+    const roundPill = $("turnRoundPill");
+    if (roundPill) roundPill.textContent = `R${state.roundNumber}`;
+    if (battlePill) {
+      if (sr && state.phase === "BATTLE_SPECIAL_ACTIVE") {
+        battlePill.classList.remove("hidden");
+        battlePill.textContent = `${sr.lockedCount}/${sr.connectedCount || sr.totalPlayers}`;
+      } else {
+        battlePill.classList.add("hidden");
+      }
+    }
+    const finalBadge = $("finalRoundBadge");
+    if (finalBadge) finalBadge.classList.add("hidden");
+
+    // Remote Player Audio Pill sync during BATTLE_SPECIAL_ACTIVE
+    const audioPill = $("audioWavePill");
+    const audioStatus = state.audio ? state.audio.status : "IDLE";
+    if (audioPill) {
+      audioPill.classList.toggle("playing", !isHeadline && audioStatus === "PLAYING");
+      audioPill.classList.toggle("loading", !isHeadline && audioStatus === "LOADING");
+      audioPill.classList.toggle("error", !isHeadline && audioStatus === "ERROR");
+    }
+    const statusIconId =
+      audioStatus === "PLAYING" ? "icon-music"
+      : audioStatus === "LOADING" ? "icon-clock"
+      : audioStatus === "FINISHED" ? "icon-replay"
+      : audioStatus === "ERROR" ? "icon-cross"
+      : "icon-play";
+    const audioLabel = $("audioStatusLabel");
+    if (audioLabel) audioLabel.innerHTML = svgIcon(statusIconId, 14);
+
+    if (!sr || state.phase !== "BATTLE_SPECIAL_ACTIVE") {
+      return;
+    }
+
+    const ruleIconEl = $("specialRuleChipIcon");
+    if (ruleIconEl && !ruleIconEl.firstChild) {
+      ruleIconEl.innerHTML = sliderIcon;
+    }
+
+    // Music Cue vs. Spoiler-Free Headline Press Cue
+    const musicCue = $("specialMusicCue");
+    const hlCue = $("specialHeadlineCue");
+    const isAudioPaused = !isHeadline && (audioStatus === "PAUSED" || audioStatus === "FINISHED" || audioStatus === "ERROR");
+    if (musicCue) musicCue.classList.toggle("hidden", isHeadline);
+    if (hlCue) hlCue.classList.toggle("hidden", !isHeadline);
+
+    if (isHeadline) {
+      const hlHeaderSlot = $("specialHeadlineHeaderSlot");
+      if (hlHeaderSlot && !hlHeaderSlot.firstChild && icons && typeof icons.renderPressHeaderSvg === "function") {
+        hlHeaderSlot.innerHTML = icons.renderPressHeaderSvg("svg-press-header-special");
+      }
+      const hlTextEl = $("specialHeadlineText");
+      const activeHlText = (state.mysteryCard && (state.mysteryCard.headline || state.mysteryCard.title)) || "Schlagzeile wird geladen…";
+      if (hlTextEl) {
+        hlTextEl.textContent = activeHlText;
+        const sizeCls = headlineSizeClass(activeHlText);
+        hlTextEl.classList.toggle("is-medium", sizeCls === "is-medium");
+        hlTextEl.classList.toggle("is-long", sizeCls === "is-long");
+      }
+    } else {
+      const musicSlot = $("specialMusicCueBackSlot");
+      if (musicSlot) {
+        const backKey = "SPECIAL_MUSIC";
+        if (backKey !== lastSpecialMusicBackKey || !musicSlot.firstChild) {
+          lastSpecialMusicBackKey = backKey;
+          musicSlot.innerHTML = renderCardBackSvgForMode(false, "svg-card-back-special", "spec", isAudioPaused);
+        }
+        musicSlot.querySelectorAll(".tl-card-back-music").forEach((svgEl) => {
+          svgEl.classList.toggle("is-paused", isAudioPaused);
+        });
+      }
+      const cueTitleEl = $("specialMusicCueText");
+      if (cueTitleEl) {
+        cueTitleEl.textContent = audioStatus === "LOADING"
+          ? "Hörprobe lädt… Schätze das Erscheinungsjahr!"
+          : "Aus welchem Jahr stammt dieser Song?";
+      }
+    }
+
+    // Dynamic Year Bounds & Decade Ticks
+    const minYear = Number(sr.minYear) || 1950;
+    const maxYear = Number(sr.maxYear) || 2026;
+    const rangeEl = $("specialYearRange");
+    const boundsKey = `${minYear}_${maxYear}`;
+    if (rangeEl && boundsKey !== lastSpecialRangeBoundsKey) {
+      lastSpecialRangeBoundsKey = boundsKey;
+      rangeEl.min = String(minYear);
+      rangeEl.max = String(maxYear);
+      const ticksEl = $("specialRangeTicks");
+      if (ticksEl) {
+        const span = maxYear - minYear;
+        const tickYears = [];
+        tickYears.push(minYear);
+        const step = span > 55 ? 20 : (span > 25 ? 10 : 5);
+        const firstDec = Math.ceil((minYear + Math.max(3, step * 0.4)) / step) * step;
+        for (let y = firstDec; y <= maxYear - Math.max(3, step * 0.4); y += step) {
+          tickYears.push(y);
+        }
+        tickYears.push(maxYear);
+        ticksEl.innerHTML = tickYears.map((y) => `<span>${y}</span>`).join("");
+      }
+    }
+
+    // Reset draft year to midpoint when a brand new special round begins
+    if (sr.id !== specialDraftRoundId) {
+      specialDraftRoundId = sr.id;
+      specialLockInFlight = false;
+      specialDraftYear = sr.myLocked && sr.myGuessYear != null
+        ? Number(sr.myGuessYear)
+        : (Number(sr.initialYear) || Math.round((minYear + maxYear) / 2));
+    } else if (sr.myLocked && sr.myGuessYear != null) {
+      specialDraftYear = Number(sr.myGuessYear);
+    }
+
+    const locked = !!sr.myLocked;
+    if (rangeEl) rangeEl.disabled = locked;
+    updateSpecialSliderReadout(specialDraftYear, minYear, maxYear, locked);
+
+    const lockBtn = $("btnSpecialLock");
+    const lockedPill = $("specialLockedPill");
+    const lockedText = $("specialLockedText");
+    if (lockBtn) {
+      lockBtn.classList.toggle("hidden", locked);
+      lockBtn.disabled = locked || specialLockInFlight;
+    }
+    if (lockedPill) {
+      lockedPill.classList.toggle("hidden", !locked);
+    }
+    if (lockedText && locked) {
+      const shownYear = sr.myGuessYear != null ? sr.myGuessYear : specialDraftYear;
+      const denom = sr.connectedCount || sr.totalPlayers || state.players.length;
+      lockedText.textContent = `${shownYear} eingeloggt · Warte auf ${sr.lockedCount}/${denom}`;
+    }
+  }
+
+  function renderSpecialRevealScale(sr, me) {
+    const scaleEl = $("specialRevealScale");
+    if (!scaleEl || !sr) return;
+
+    const actualYear = Number(sr.actualYear);
+    const tol = Number(sr.tolerance) || 2;
+    const outcomes = Array.isArray(sr.outcomes) ? sr.outcomes : [];
+    const guessedYears = outcomes.filter((o) => !o.timedOut && typeof o.guessYear === "number").map((o) => o.guessYear);
+
+    let minSpanYear = actualYear - 8;
+    let maxSpanYear = actualYear + 8;
+    guessedYears.forEach((y) => {
+      if (y - 2 < minSpanYear) minSpanYear = y - 2;
+      if (y + 2 > maxSpanYear) maxSpanYear = y + 2;
+    });
+    minSpanYear = Math.max(Number(sr.minYear) || 1800, minSpanYear);
+    maxSpanYear = Math.min(Number(sr.maxYear) || 2030, maxSpanYear);
+    if (maxSpanYear - minSpanYear < 10) {
+      minSpanYear = actualYear - 6;
+      maxSpanYear = actualYear + 6;
+    }
+
+    const span = Math.max(1, maxSpanYear - minSpanYear);
+    const toPct = (y) => {
+      const raw = ((y - minSpanYear) / span) * 88 + 6;
+      return Math.max(4, Math.min(96, raw));
+    };
+
+    const actualPct = toPct(actualYear);
+    const leftTolPct = toPct(actualYear - tol);
+    const rightTolPct = toPct(actualYear + tol);
+    const tolWidthPct = Math.max(6, rightTolPct - leftTolPct);
+    const tolLeftAdjusted = Math.max(3, Math.min(97 - tolWidthPct, actualPct - tolWidthPct / 2));
+
+    // Place player pins with lightweight horizontal stagger if close together
+    const placedPcts = [];
+    const pinsHtml = outcomes
+      .filter((o) => !o.timedOut && typeof o.guessYear === "number")
+      .map((o) => {
+        const pct = toPct(o.guessYear);
+        let rowLevel = 0;
+        for (let i = 0; i < placedPcts.length; i++) {
+          if (Math.abs(placedPcts[i].pct - pct) < 8 && placedPcts[i].rowLevel === rowLevel) {
+            rowLevel = (rowLevel + 1) % 2;
+          }
+        }
+        placedPcts.push({ pct, rowLevel });
+        const stateCls = o.isExact ? "is-exact" : (o.keptCard ? "is-hit" : "is-miss");
+        const meCls = o.playerId === me.id ? " is-me" : "";
+        return `
+          <div class="special-scale-pin ${stateCls}${meCls} row-${rowLevel}" style="left:${pct.toFixed(2)}%" title="${escapeHtml(o.playerName)}: ${o.guessYear}">
+            <span class="special-scale-avatar" style="background:${escapeHtml(o.avatarColor || "#201547")}">${escapeHtml(o.avatarEmoji || "🎧")}</span>
+            <span class="special-scale-pin-year">${o.guessYear}</span>
+          </div>
+        `;
+      }).join("");
+
+    scaleEl.innerHTML = `
+      <div class="special-scale-head">
+        <span class="special-scale-label">Toleranzzone (${actualYear - tol}–${actualYear + tol})</span>
+        <span class="special-scale-target">Lösung: <strong>${actualYear}</strong></span>
+      </div>
+      <div class="special-scale-canvas">
+        <div class="special-scale-track">
+          <div class="special-scale-zone" style="left:${tolLeftAdjusted.toFixed(2)}%;width:${tolWidthPct.toFixed(2)}%"></div>
+          <div class="special-scale-actual-marker" style="left:${actualPct.toFixed(2)}%">
+            <span class="special-scale-actual-dot"></span>
+          </div>
+        </div>
+        <div class="special-scale-pins">${pinsHtml}</div>
+        <div class="special-scale-bounds">
+          <span>${minSpanYear}</span>
+          <span>${maxSpanYear}</span>
+        </div>
+      </div>
+    `;
+    scaleEl.classList.remove("hidden");
+  }
+
+  function renderSpecialRevealOverlay(state, me) {
+    const overlay = $("revealOverlay");
+    const sr = state.specialReveal;
+    if (!overlay || !sr || !sr.song) return;
+
+    const song = sr.song;
+    const outcomes = sr.outcomes || [];
+    const myOutcome = outcomes.find((o) => o.playerId === me.id) || null;
+    const myKept = myOutcome ? !!myOutcome.keptCard : false;
+    const myExact = myOutcome ? !!myOutcome.isExact : false;
+    const myTimedOut = myOutcome ? !!myOutcome.timedOut : false;
+    const myDiff = myOutcome && typeof myOutcome.diff === "number" ? myOutcome.diff : null;
+    const myAbsDiff = myOutcome && typeof myOutcome.absDiff === "number" ? myOutcome.absDiff : null;
+
+    overlay.classList.remove("hidden");
+
+    // Hide classic/regular-only reveal panels, show special reveal header & scale
+    const stdHeader = $("revealReactionHeader");
+    if (stdHeader) stdHeader.classList.add("hidden");
+    const placementStrip = $("revealPlacementStrip");
+    if (placementStrip) {
+      placementStrip.innerHTML = "";
+      placementStrip.classList.add("hidden");
+    }
+    const revObjBanner = $("revealObjectionBanner");
+    if (revObjBanner) {
+      revObjBanner.innerHTML = "";
+      revObjBanner.classList.add("hidden");
+    }
+    const autoBonusBar = $("revealAutoBonusBar");
+    if (autoBonusBar) {
+      autoBonusBar.innerHTML = "";
+      autoBonusBar.classList.add("hidden");
+    }
+    $("classicBonusBox").classList.add("hidden");
+
+    const specialHeader = $("specialRevealHeader");
+    const exactSlot = $("specialExactSvgSlot");
+    const badgeEl = $("specialRevealBadge");
+    const titleEl = $("specialRevealTitle");
+    const subEl = $("specialRevealSub");
+    const revSig = `SPECIAL_${sr.roundId || state.roundNumber}_${song.id}`;
+    const icons = pressIcons();
+
+    if (specialHeader) {
+      specialHeader.classList.remove("hidden", "is-exact", "is-hit", "is-miss");
+      if (myExact) {
+        specialHeader.classList.add("is-exact");
+        if (badgeEl) {
+          badgeEl.className = "reveal-badge is-gold";
+          badgeEl.innerHTML = `<span>VOLLTREFFER · +1</span>${svgIcon("icon-star", 13)}<span>EXTRA</span>`;
+        }
+        if (titleEl) titleEl.textContent = sr.exactPhrase || "Auf das Jahr genau getroffen!";
+        if (subEl) subEl.textContent = `Dein Tipp ${myOutcome.guessYear} trifft ${sr.actualYear} exakt – Karte & +1 Extra!`;
+        if (exactSlot) {
+          if (revSig !== lastSpecialExactSvgKey || !exactSlot.firstChild) {
+            lastSpecialExactSvgKey = revSig;
+            exactSlot.innerHTML = (icons && typeof icons.renderExactYearRewardSvg === "function")
+              ? icons.renderExactYearRewardSvg({ size: 80, id: `svg-exact-year-reward`, roundKey: revSig })
+              : ((icons && icons.SVG_EXACT_YEAR_REWARD) ? icons.SVG_EXACT_YEAR_REWARD : "");
+          }
+          exactSlot.classList.remove("hidden");
+        }
+      } else if (myKept) {
+        specialHeader.classList.add("is-hit");
+        const sign = myDiff > 0 ? "+" : "−";
+        if (badgeEl) {
+          badgeEl.className = "reveal-badge ok";
+          badgeEl.textContent = `KARTE BEHALTEN (${sign}${myAbsDiff} J.)`;
+        }
+        if (titleEl) titleEl.textContent = "Stark geschätzt – Karte gehört dir!";
+        if (subEl) subEl.textContent = `Dein Tipp ${myOutcome.guessYear} liegt in der ±2-Jahre-Zone (${sr.actualYear}).`;
+        if (exactSlot) {
+          exactSlot.innerHTML = "";
+          exactSlot.classList.add("hidden");
+        }
+      } else {
+        specialHeader.classList.add("is-miss");
+        if (badgeEl) {
+          badgeEl.className = "reveal-badge fail";
+          badgeEl.textContent = myTimedOut ? "ZEIT ABGELAUFEN!" : `DANEBEN (${myDiff > 0 ? "+" : "−"}${myAbsDiff} J.)`;
+        }
+        if (titleEl) titleEl.textContent = myTimedOut ? "Nicht rechtzeitig eingeloggt" : "Knapp außerhalb der ±2-Jahre-Zone";
+        if (subEl) {
+          subEl.textContent = myTimedOut
+            ? `Das gesuchte Jahr war ${sr.actualYear}.`
+            : `Dein Tipp: ${myOutcome.guessYear} · Lösung: ${sr.actualYear}.`;
+        }
+        if (exactSlot) {
+          exactSlot.innerHTML = "";
+          exactSlot.classList.add("hidden");
+        }
+      }
+    }
+
+    // Play Reveal SFX once per special reveal
+    const sfxType = myExact
+      ? "EXACT_YEAR_BULLSEYE"
+      : (myKept ? "STANDARD_HIT" : (myTimedOut ? "TIMEOUT" : (myAbsDiff != null && myAbsDiff <= 4 ? "NEAR_MISS" : (myAbsDiff != null && myAbsDiff >= 15 ? "WAY_OFF" : "STANDARD_MISS"))));
+    const sfxKey = `${revSig}|${sfxType}`;
+    if (sfxKey !== lastSfxRevealKey) {
+      lastSfxRevealKey = sfxKey;
+      if (window.TuneLineRevealSfx && typeof window.TuneLineRevealSfx.play === "function") {
+        window.TuneLineRevealSfx.play(sfxType);
+      }
+    }
+
+    renderSpecialRevealScale(sr, me);
+
+    // 3D Flip Card & Sparks (Epic Gold burst for ±0 exact hit, Normal green burst for ±1..±2)
+    const songIsHl = song && String(song.contentType || "").toUpperCase() === "HEADLINES";
+    syncRevealCardBack(!!songIsHl, false);
+    const frontFace = $("revealEraCard");
+    frontFace.classList.toggle("is-headline-era-card", !!songIsHl);
+    frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
+    $("revealEraTag").textContent = song.eraLabel;
+    $("revealCornerIcon").innerHTML = svgIcon(myKept ? "icon-check" : "icon-cross", 11);
+    const revealText = songIsHl ? (song.headline || song.title) : song.title;
+    $("revealYear").textContent = String(song.year);
+    $("revealTitle").textContent = revealText;
+    applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
+    $("revealArtist").textContent = songIsHl ? "" : song.artist;
+    $("revealArtist").classList.toggle("hidden", !!songIsHl);
+    updateRevealWikiAndMeta(song, !!songIsHl);
+
+    $("discardedYear").textContent = String(song.year);
+    $("discardedTitle").textContent = revealText;
+    applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
+    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
+    $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
+
+    triggerRevealFlipAnimation(song, myKept, myTimedOut, revSig, true, myExact);
+
+    // Sorted Player List inside #battleOutcomesBox
+    const outcomesBox = $("battleOutcomesBox");
+    if (outcomesBox) outcomesBox.classList.remove("hidden");
+    const outcomesIcon = $("battleOutcomesIcon");
+    if (outcomesIcon) {
+      outcomesIcon.innerHTML = (icons && icons.SVG_SPECIAL_SLIDER_20) ? icons.SVG_SPECIAL_SLIDER_20 : svgIcon("icon-battle", 16);
+    }
+    const outcomesTitle = $("battleOutcomesTitle");
+    if (outcomesTitle) outcomesTitle.textContent = "Jahr-raten-Ergebnis (±2 J.)";
+    $("battleCorrectSummary").textContent = `${sr.keptCount}/${outcomes.length} behalten`;
+
+    const listEl = $("battleOutcomesList");
+    listEl.innerHTML = "";
+    outcomes.forEach((o, idx) => {
+      const row = document.createElement("div");
+      row.className = "battle-outcome-row " +
+        (o.isExact ? "ok is-exact" : (o.keptCard ? "ok" : "fail")) +
+        (o.playerId === me.id ? " is-me" : "");
+
+      const miniExactSvg = o.isExact && icons && typeof icons.renderExactYearRewardSvg === "function"
+        ? `<span class="special-row-exact-icon" aria-hidden="true">${icons.renderExactYearRewardSvg({ size: 28, id: `svg-exact-mini-${idx}`, roundKey: `${revSig}_${idx}` })}</span>`
+        : "";
+
+      let guessPillHtml = "";
+      let resultPillHtml = "";
+      if (o.timedOut || o.guessYear == null) {
+        guessPillHtml = `<span class="battle-interval-pill">Zeit um</span>`;
+        resultPillHtml = `<span class="special-row-miss-badge">${svgIcon("icon-cross", 11)}</span>`;
+      } else if (o.isExact) {
+        guessPillHtml = `<span class="special-guess-pill is-exact">${o.guessYear} · ±0</span>`;
+        resultPillHtml = `
+          ${miniExactSvg}
+          <span class="battle-speed-pill is-exact-pill">Volltreffer +1 ${svgIcon("icon-star", 12)}</span>
+          <span class="special-row-kept-badge">${svgIcon("icon-check", 11)} Karte</span>
+        `;
+      } else if (o.keptCard) {
+        const sign = o.diff > 0 ? "+" : "−";
+        guessPillHtml = `<span class="special-guess-pill is-hit">${o.guessYear} · ${sign}${o.absDiff} J.</span>`;
+        resultPillHtml = `<span class="special-row-kept-badge">${svgIcon("icon-check", 11)} Karte</span>`;
+      } else {
+        const sign = o.diff > 0 ? "+" : "−";
+        guessPillHtml = `<span class="special-guess-pill is-miss">${o.guessYear} · ${sign}${o.absDiff} J.</span>`;
+        resultPillHtml = `<span class="special-row-miss-badge">${svgIcon("icon-cross", 11)}</span>`;
+      }
+
+      row.innerHTML = `
+        <div class="battle-outcome-left">
+          <span class="battle-outcome-mark">${svgIcon(o.keptCard ? "icon-check" : "icon-cross", 13)}</span>
+          <span class="battle-outcome-name">${escapeHtml(o.playerName)}${o.playerId === me.id ? " (Du)" : ""}</span>
+        </div>
+        <div class="battle-outcome-right">
+          ${guessPillHtml}
+          ${resultPillHtml}
+        </div>
+      `;
+      listEl.appendChild(row);
+    });
+
+    const canAdvance = !!state.settings.allowActivePlayerBonusCheck || isCurrentUserHost();
+    renderRevealNextUpAndMode(state, me, canAdvance);
+  }
+
   function renderRevealOverlay(state, me) {
     const overlay = $("revealOverlay");
+    if (state.phase === "BATTLE_SPECIAL_REVEAL" && state.specialReveal) {
+      renderSpecialRevealOverlay(state, me);
+      return;
+    }
+
+    // Restore standard reveal header & hide special-round reveal sections
+    const stdHeader = $("revealReactionHeader");
+    if (stdHeader) stdHeader.classList.remove("hidden");
+    const specialHeader = $("specialRevealHeader");
+    if (specialHeader) specialHeader.classList.add("hidden");
+    const specialScale = $("specialRevealScale");
+    if (specialScale) specialScale.classList.add("hidden");
+    const outcomesIcon = $("battleOutcomesIcon");
+    if (outcomesIcon) outcomesIcon.innerHTML = svgIcon("icon-battle", 16);
+    const outcomesTitle = $("battleOutcomesTitle");
+    if (outcomesTitle) outcomesTitle.textContent = "Runden-Ergebnis & Speed-Bonus";
+
     // IMPORTANT: Detect Battle Reveal by payload (NOT state.gameMode), so toggling Classic <-> Battle
     // on the Reveal screen never hides the current round's outcome!
     const isBattleReveal = !!state.battleReveal;
@@ -3495,7 +4079,13 @@
 
   function animationLoop() {
     // 1. Butter-smooth GPU-composited Countdown Timeline Bar (only ticks once host audio is playing!)
-    if (timerRunning && currentState && currentState.phase === "TURN_ACTIVE" && currentState.timer && currentState.timer.enabled) {
+    if (
+      timerRunning &&
+      currentState &&
+      (currentState.phase === "TURN_ACTIVE" || currentState.phase === "BATTLE_SPECIAL_ACTIVE") &&
+      currentState.timer &&
+      currentState.timer.enabled
+    ) {
       ensureTimerEls();
       const elapsed = performance.now() - timerAnchorLocalMs;
       const rem = Math.max(0, timerAnchorRemainingMs - elapsed);
@@ -3845,6 +4435,66 @@
       try {
         await apiPost("/api/objection/pass", { playerId });
       } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
+  // Special Round ("Jahr raten ±2 Jahre") Controls & Tap-to-Continue Intro
+  const specialIntroOverlayEl = $("specialIntroOverlay");
+  if (specialIntroOverlayEl) {
+    specialIntroOverlayEl.onclick = async () => {
+      if (!currentState || currentState.phase !== "BATTLE_SPECIAL_INTRO") return;
+      if (localAudioEnabled && !isCurrentUserHost()) {
+        unlockLocalAudioFromGesture();
+      }
+      try {
+        await apiPost("/api/special/continue", { playerId });
+      } catch (_) {}
+    };
+  }
+
+  const specialYearRangeEl = $("specialYearRange");
+  if (specialYearRangeEl) {
+    const syncSliderFromInput = () => {
+      if (!currentState || !currentState.specialRound || currentState.specialRound.myLocked) return;
+      const sr = currentState.specialRound;
+      updateSpecialSliderReadout(Number(specialYearRangeEl.value), Number(sr.minYear) || 1950, Number(sr.maxYear) || 2026, false);
+    };
+    specialYearRangeEl.addEventListener("input", syncSliderFromInput);
+    specialYearRangeEl.addEventListener("change", syncSliderFromInput);
+  }
+
+  const btnSpecialMinusEl = $("btnSpecialYearMinus");
+  if (btnSpecialMinusEl) {
+    btnSpecialMinusEl.onclick = () => {
+      if (!currentState || !currentState.specialRound || currentState.specialRound.myLocked) return;
+      const sr = currentState.specialRound;
+      updateSpecialSliderReadout(specialDraftYear - 1, Number(sr.minYear) || 1950, Number(sr.maxYear) || 2026, false);
+    };
+  }
+
+  const btnSpecialPlusEl = $("btnSpecialYearPlus");
+  if (btnSpecialPlusEl) {
+    btnSpecialPlusEl.onclick = () => {
+      if (!currentState || !currentState.specialRound || currentState.specialRound.myLocked) return;
+      const sr = currentState.specialRound;
+      updateSpecialSliderReadout(specialDraftYear + 1, Number(sr.minYear) || 1950, Number(sr.maxYear) || 2026, false);
+    };
+  }
+
+  const btnSpecialLockEl = $("btnSpecialLock");
+  if (btnSpecialLockEl) {
+    btnSpecialLockEl.onclick = async () => {
+      if (!currentState || currentState.phase !== "BATTLE_SPECIAL_ACTIVE" || !currentState.specialRound) return;
+      if (currentState.specialRound.myLocked || specialLockInFlight) return;
+      specialLockInFlight = true;
+      btnSpecialLockEl.disabled = true;
+      try {
+        await apiPost("/api/special/guess", { playerId, year: specialDraftYear });
+      } catch (err) {
+        specialLockInFlight = false;
+        btnSpecialLockEl.disabled = false;
         showToast(err.message);
       }
     };

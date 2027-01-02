@@ -1221,7 +1221,96 @@
   .tl-tut-overlay,
   .tl-tut-overlay.is-opening,
   .tl-tut-sheet,
-  .tl-tut-overlay.is-opening .tl-tut-sheet {
+  .tl-tut-overlay.is-opening .tl-tut-sheet,
+  .tl-tut-special-card svg * {
     animation: none;
   }
 }
+
+/* Sonderrunde „Jahr raten (±2 Jahre)“ Tutorial Card (Step 3: Spielmodi) */
+.tl-tut-special-card {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FFF0F4 100%);
+  border: 2px solid rgba(248, 36, 91, 0.28);
+  box-shadow: 0 6px 18px rgba(32, 21, 71, 0.06);
+}
+
+.tl-tut-special-art {
+  flex: 0 0 132px;
+  width: 132px;
+  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #E2E6F3;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tl-tut-special-art svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.tl-tut-special-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tl-tut-special-copy h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #201547;
+}
+
+.tl-tut-special-copy p {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  font-weight: 600;
+  color: #4B5563;
+}
+
+.tl-tut-mode-tag.is-special {
+  align-self: flex-start;
+  background: #201547;
+  color: #FFC814;
+}
+
+@media (max-width: 540px) {
+  .tl-tut-special-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .tl-tut-special-art {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 180px;
+    align-self: center;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .tl-tut-special-card {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .tl-tut-special-art {
+    flex: 0 0 108px;
+    width: 108px;
+  }
+}
+
