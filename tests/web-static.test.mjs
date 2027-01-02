@@ -2483,7 +2483,7 @@ test("Wikidata Dynamic Playlists: SPARQL builder (no RAND, whitelists, niche thr
     assert.ok(q.includes(clause), `Missing theme clause for ${themeId}`);
     assert.ok(q.includes("MIN(YEAR(?pubDate)) AS ?year"));
     assert.ok(q.includes("ORDER BY DESC(?popularity)"));
-    assert.ok(q.includes("LIMIT 220"));
+    assert.ok(q.includes("LIMIT 450"));
     assert.equal(/ORDER\s+BY\s+RAND/i.test(q), false, "SPARQL must NEVER use ORDER BY RAND()");
     assert.ok(q.includes('"1980-01-01T00:00:00Z"^^xsd:dateTime && ?pubDate <= "1999-12-31T23:59:59Z"^^xsd:dateTime'));
   }
@@ -3004,6 +3004,100 @@ test("Multi-Genre Live-Generator: normalizeThemes, VALUES/UNION SPARQL, balanced
   assert.ok(wizardJs.includes("Mehrfachauswahl möglich"));
   assert.ok(wizardJs.includes("tl-live-count-pill"));
   assert.ok(hostCss.includes(".tl-live-count-pill"));
+});
+
+test("Bundled per-country Wikipedia Chart JSON datasets (8 countries, 1000+ hits each, instant offline loading & quota-safe storage)", async () => {
+  const wd = require("../web/static/wikidata-music.js");
+
+  const expectedCountries = ["de", "at", "ch", "gb", "us", "fr", "au", "se"];
+  for (const cc of expectedCountries) {
+    const filePath = path.resolve("web/decks/charts", `${cc}.json`);
+    assert.ok(fs.existsSync(filePath), `Missing bundled chart dataset: ${filePath}`);
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    assert.equal(parsed.country, cc.toUpperCase());
+    assert.equal(parsed.source, "wikipedia-charts");
+    assert.ok(Array.isArray(parsed.tracks) && parsed.tracks.length >= 1000, `${cc.toUpperCase()} should have >= 1000 chart hits, got ${parsed.tracks && parsed.tracks.length}`);
+    for (const row of parsed.tracks) {
+      assert.ok(Array.isArray(row) && row.length === 4, `Invalid tuple in ${cc}.json`);
+      assert.ok(typeof row[0] === "string" && row[0].trim().length > 0);
+      assert.ok(typeof row[1] === "string" && row[1].trim().length > 0);
+      assert.ok(Number.isInteger(row[2]) && row[2] >= 1950 && row[2] <= 2027, `Invalid year ${row[2]} in ${cc}.json`);
+      assert.ok(Number.isInteger(row[3]) && row[3] >= 1 && row[3] <= 100, `Invalid rank ${row[3]} in ${cc}.json`);
+    }
+  }
+
+  // Simulate browser fetch against local web/decks/charts/*.json
+  const localChartFetch = async (url) => {
+    const match = String(url).match(/\/([a-z]{2})\.json$/i);
+    if (!match) return { ok: false, status: 404, json: async () => null };
+    const filePath = path.resolve("web/decks/charts", `${match[1].toLowerCase()}.json`);
+    const data = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return { ok: true, status: 200, json: async () => data };
+  };
+
+  const storeMap = new Map();
+  const mockStore = {
+    getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+    setItem: (k, v) => storeMap.set(k, String(v))
+  };
+
+  // DE Top 30 (all years) must return >= 1,000 real ranked hits instantly & skip localStorage bloat
+  const deTop30 = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [], difficulty: "standard" },
+    { useStaticCharts: true, fetchFn: localChartFetch, storage: mockStore, maxYear: 2026 }
+  );
+  assert.equal(deTop30.ok, true);
+  assert.equal(deTop30.fromStaticDataset, true);
+  assert.ok(deTop30.deck.songs.length >= 1000, `Expected >= 1000 DE Top 30 hits, got ${deTop30.deck.songs.length}`);
+  assert.ok(deTop30.deck.songs.every((s) => s.chartCountry === "DE" && s.chartRank >= 1 && s.chartRank <= 30));
+  assert.equal(storeMap.size, 0, "Static chart decks should not bloat localStorage cache");
+
+  // DE Top 10 (90er) strictly obeys rank <= 10 and year 1990..1999
+  const deTop10_90s = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [1990], difficulty: "party" },
+    { useStaticCharts: true, fetchFn: localChartFetch, storage: mockStore, maxYear: 2026 }
+  );
+  assert.equal(deTop10_90s.ok, true);
+  assert.equal(deTop10_90s.fromStaticDataset, true);
+  assert.ok(deTop10_90s.deck.songs.length >= 100, `Expected >= 100 DE 90s Top 10 hits, got ${deTop10_90s.deck.songs.length}`);
+  assert.ok(deTop10_90s.deck.songs.every((s) => s.year >= 1990 && s.year <= 1999 && s.chartRank >= 1 && s.chartRank <= 10));
+
+  // DE Top 100 includes hits ranked 31..100 and strictly exceeds Top 30 count
+  const deTop100 = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "DE", decades: [], difficulty: "expert" },
+    { useStaticCharts: true, fetchFn: localChartFetch, storage: mockStore, maxYear: 2026 }
+  );
+  assert.equal(deTop100.ok, true);
+  assert.ok(deTop100.deck.songs.length > deTop30.deck.songs.length);
+  assert.ok(deTop100.deck.songs.some((s) => s.chartRank > 30));
+
+  // US Top 100 has massive real Billboard coverage
+  const usTop100 = await wd.fetchDynamicPlaylist(
+    { theme: "charts", country: "US", decades: [], difficulty: "expert" },
+    { useStaticCharts: true, fetchFn: localChartFetch, storage: mockStore, maxYear: 2026 }
+  );
+  assert.equal(usTop100.ok, true);
+  assert.ok(usTop100.deck.songs.length >= 3000, `Expected >= 3000 US Top 100 hits, got ${usTop100.deck.songs.length}`);
+
+  // saveLastDynamicDeck safely trims huge 2000+ song decks to <= MAX_PERSISTED_LAST_DECK_SONGS & recovers from QuotaExceededError
+  const saved = wd.saveLastDynamicDeck(usTop100.deck, mockStore);
+  assert.equal(saved, true);
+  const reloaded = wd.loadLastDynamicDeck(mockStore);
+  assert.ok(reloaded && reloaded.songs.length === wd.MAX_PERSISTED_LAST_DECK_SONGS);
+
+  let setAttempts = 0;
+  const tightStore = {
+    val: null,
+    getItem: () => tightStore.val,
+    setItem: (_k, v) => {
+      setAttempts += 1;
+      if (setAttempts === 1) throw new Error("QuotaExceededError");
+      tightStore.val = String(v);
+    }
+  };
+  assert.equal(wd.saveLastDynamicDeck(usTop100.deck, tightStore), true);
+  assert.equal(setAttempts, 2);
+  assert.equal(wd.loadLastDynamicDeck(tightStore).songs.length, 200);
 });
 
 

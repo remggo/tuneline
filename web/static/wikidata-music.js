@@ -14,11 +14,14 @@
   const WIKIDATA_SPARQL_ENDPOINT = "https://query.wikidata.org/sparql";
   const DE_WIKI_API_ENDPOINT = "https://de.wikipedia.org/w/api.php";
   const EN_WIKI_API_ENDPOINT = "https://en.wikipedia.org/w/api.php";
+  const CHART_DATASET_BASE_PATH = "./decks/charts";
   const REQUEST_TIMEOUT_MS = 16000;
   const MIN_VALID_SONGS = 15;
   const RETRY_THRESHOLD_SONGS = 25;
   const MAX_SONGS_PER_ARTIST = 3;
+  const MAX_CHART_SONGS_PER_ARTIST = 4;
   const MAX_SELECTED_GENRES = 5;
+  const MAX_PERSISTED_LAST_DECK_SONGS = 400;
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
   const CATEGORIES_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const CACHE_KEY_PREFIX = "tuneline_wd_music_v2_";
@@ -519,7 +522,7 @@
       ? opts.minSitelinksOverride
       : getMinSitelinks(filters.themes, filters.difficulty);
     const yearFilter = buildYearFilter(filters.decades);
-    const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 300) : 220;
+    const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, 600) : 450;
     const clauses = buildThemeClauses(filters.themes, filters.themeLabels);
 
     return [
@@ -1255,14 +1258,25 @@
     if (!deck || !deck.isDynamic || !Array.isArray(deck.songs) || deck.songs.length < MIN_VALID_SONGS) {
       return false;
     }
-    try {
-      store.setItem(LAST_DYNAMIC_DECK_KEY, JSON.stringify({
+    const buildPayload = (maxSongs) => {
+      const persistedDeck = deck.songs.length > maxSongs
+        ? Object.assign({}, deck, { songs: deck.songs.slice(0, maxSongs) })
+        : deck;
+      return JSON.stringify({
         savedAt: Date.now(),
-        deck
-      }));
+        deck: persistedDeck
+      });
+    };
+    try {
+      store.setItem(LAST_DYNAMIC_DECK_KEY, buildPayload(MAX_PERSISTED_LAST_DECK_SONGS));
       return true;
     } catch (_) {
-      return false;
+      try {
+        store.setItem(LAST_DYNAMIC_DECK_KEY, buildPayload(200));
+        return true;
+      } catch (__) {
+        return false;
+      }
     }
   }
 
@@ -1487,13 +1501,124 @@
   }
 
   // =========================================================================
-  // Chart-Hits Live Fetcher (Country + Top 10 / Top 30 / Top 100)
+  // Chart-Hits Static Dataset Loader + Live Wikipedia Fallback
   // =========================================================================
+
+  const chartDatasetCache = Object.create(null);
+
+  function parseStaticChartTracks(tracks, countryCode) {
+    if (!Array.isArray(tracks)) return [];
+    const cc = normalizeCountry(countryCode);
+    const out = [];
+    for (const row of tracks) {
+      if (!Array.isArray(row) || row.length < 4) continue;
+      const title = String(row[0] || "").trim();
+      const artist = String(row[1] || "").trim();
+      const year = parseInt(String(row[2] || ""), 10);
+      const peak = parseInt(String(row[3] || ""), 10);
+      if (!title || !artist || !Number.isFinite(year) || !Number.isFinite(peak)) continue;
+      out.push({
+        pageId: null,
+        title,
+        artist,
+        year,
+        chartRank: peak,
+        chartCountry: cc
+      });
+    }
+    return out;
+  }
+
+  async function loadStaticChartDataset(countryMeta, options = {}) {
+    const country = typeof countryMeta === "string"
+      ? getCountryMeta(countryMeta)
+      : (countryMeta && countryMeta.code ? countryMeta : getCountryMeta("DE"));
+    const code = country.code;
+
+    if (!options.bypassMemoryCache && Array.isArray(chartDatasetCache[code]) && chartDatasetCache[code].length > 0) {
+      return chartDatasetCache[code];
+    }
+
+    const fetchFn = typeof options.fetchFn === "function"
+      ? options.fetchFn
+      : (typeof fetch === "function" ? fetch.bind(root) : null);
+    if (!fetchFn) return null;
+
+    const basePath = typeof options.chartDatasetBasePath === "string" && options.chartDatasetBasePath
+      ? options.chartDatasetBasePath.replace(/\/+$/, "")
+      : CHART_DATASET_BASE_PATH;
+    const url = `${basePath}/${code.toLowerCase()}.json`;
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Math.min(Number(options.timeoutMs), 8000) : 6000;
+
+    try {
+      const data = await fetchJsonWithTimeout(fetchFn, url, timeoutMs);
+      if (!data || !Array.isArray(data.tracks) || data.tracks.length === 0) {
+        return null;
+      }
+      const parsed = parseStaticChartTracks(data.tracks, code);
+      if (parsed.length === 0) return null;
+      if (!options.bypassMemoryCache) {
+        chartDatasetCache[code] = parsed;
+      }
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
 
   async function fetchChartHitsPlaylist(filters, options = {}, storage = null, nowMs = Date.now()) {
     const country = getCountryMeta(filters.country);
     const chartDiff = getDifficultyMeta(filters.difficulty, "charts");
     const maxRank = chartDiff.maxRank || 30;
+
+    // 1. Primary path: instant offline-ready per-country Wikipedia Chart JSON (`web/decks/charts/<cc>.json`)
+    const shouldTryStatic = !options.skipStaticCharts && (!options.fetchFn || options.useStaticCharts === true);
+    if (shouldTryStatic) {
+      const staticItems = await loadStaticChartDataset(country, options);
+      if (staticItems && staticItems.length > 0) {
+        const songs = sanitizeAndBuildChartSongs(staticItems, {
+          maxYear: options.maxYear,
+          maxRank,
+          decades: filters.decades,
+          maxPerArtist: MAX_CHART_SONGS_PER_ARTIST,
+          randomFn: options.randomFn
+        });
+
+        if (songs.length >= MIN_VALID_SONGS) {
+          const deck = formatDynamicDeckMeta(filters, songs);
+          return {
+            ok: true,
+            deck,
+            fromCache: false,
+            fromStaticDataset: true,
+            retriedWithLowerThreshold: false
+          };
+        }
+        return {
+          ok: false,
+          errorCode: "TOO_FEW_SONGS",
+          count: songs.length,
+          fromStaticDataset: true,
+          retriedWithLowerThreshold: false,
+          errorMessage: `Zu wenige ${chartDiff.label}-Chart-Hits für ${country.label} in dieser Auswahl – wähle weitere Jahrzehnte oder Top 30 / Top 100.`
+        };
+      }
+    }
+
+    // 2. Fallback path: check 24h localStorage cache, then query live Wikipedia API
+    if (!options.forceRefresh) {
+      const cached = readCachedDeck(filters, storage, nowMs);
+      if (cached) {
+        const reshuffledSongs = shuffleFisherYates(cached.songs, options.randomFn);
+        return {
+          ok: true,
+          deck: formatDynamicDeckMeta(filters, reshuffledSongs),
+          fromCache: true,
+          retriedWithLowerThreshold: false
+        };
+      }
+    }
+
     const selectedDecades = filters.decades.length > 0
       ? filters.decades.slice()
       : [1970, 1980, 1990, 2000, 2010, 2020];
@@ -1615,6 +1740,10 @@
     const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
     const storage = options.storage !== undefined ? options.storage : getDefaultStorage();
 
+    if (filters.theme === "charts") {
+      return fetchChartHitsPlaylist(filters, options, storage, nowMs);
+    }
+
     if (!options.forceRefresh) {
       const cached = readCachedDeck(filters, storage, nowMs);
       if (cached) {
@@ -1629,10 +1758,6 @@
       }
     }
 
-    if (filters.theme === "charts") {
-      return fetchChartHitsPlaylist(filters, options, storage, nowMs);
-    }
-
     let retriedWithLowerThreshold = false;
 
     try {
@@ -1642,7 +1767,7 @@
         // Balanced multi-genre fetch: query each selected genre with its own proper
         // sitelink threshold (max 2 concurrent requests to avoid Wikidata rate limits)
         // so niche genres (e.g. Metal / Deutsch) aren't drowned out by mainstream Pop.
-        const perGenreLimit = Math.max(80, Math.ceil(240 / filters.themes.length));
+        const perGenreLimit = Math.max(160, Math.ceil(480 / filters.themes.length));
         const allBindings = [];
         let succeeded = 0;
         let lastErr = null;
@@ -1768,11 +1893,14 @@
     WIKIDATA_SPARQL_ENDPOINT,
     DE_WIKI_API_ENDPOINT,
     EN_WIKI_API_ENDPOINT,
+    CHART_DATASET_BASE_PATH,
     REQUEST_TIMEOUT_MS,
     MIN_VALID_SONGS,
     RETRY_THRESHOLD_SONGS,
     MAX_SONGS_PER_ARTIST,
+    MAX_CHART_SONGS_PER_ARTIST,
     MAX_SELECTED_GENRES,
+    MAX_PERSISTED_LAST_DECK_SONGS,
     CACHE_TTL_MS,
     CATEGORIES_CACHE_TTL_MS,
     CACHE_KEY_PREFIX,
@@ -1816,6 +1944,8 @@
     sanitizeAndBuildSongs,
     parseDeWikiChartPage,
     parseEnWikiChartPage,
+    parseStaticChartTracks,
+    loadStaticChartDataset,
     sanitizeAndBuildChartSongs,
     formatThemesCompact,
     formatThemesLong,
