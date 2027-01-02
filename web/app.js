@@ -9,6 +9,9 @@
 
   let currentState = null;
   let selectedSlot = null;
+  let objectionDraftSlot = null;
+  let lastObjectionPhaseActive = false;
+  let lastObjScrolledTurnKey = "";
   let lastActiveTurnKey = "";
   let lastRenderedBoardKey = "";
   let lastViewedPlayerId = "";
@@ -313,6 +316,44 @@
     return shortMonthLabel(month);
   }
 
+  function cleanWikiMarkup(raw) {
+    let s = String(raw || "");
+    if (!s || (!s.includes("[[") && !s.includes("]]"))) return s;
+    const genericSectionRe = /^(coverversion(en)?(\s+von\b.*)?|trivia|mitglieder|besetzung|rezeption|hintergrund|entstehung|musikvideo|geschichte|diskografie|chartplatzierungen|veröffentlichung|handlung|version\s+(von|aus|mit)\b.*|.*coverversion)$/i;
+    const resolveTarget = (target) => {
+      const t = String(target || "").trim();
+      const hashIdx = t.indexOf("#");
+      if (hashIdx === -1) return t;
+      const article = t.slice(0, hashIdx).trim();
+      const section = t.slice(hashIdx + 1).trim();
+      if (section && !genericSectionRe.test(section)) return section;
+      return article || section;
+    };
+    const unwrapInner = (inner) => {
+      const pipeIdx = String(inner || "").indexOf("|");
+      if (pipeIdx !== -1) {
+        const label = inner.slice(pipeIdx + 1).trim();
+        return label || resolveTarget(inner.slice(0, pipeIdx));
+      }
+      return resolveTarget(inner);
+    };
+    s = s.replace(/\[\[([^\]]+)\]\]/g, (_m, inner) => unwrapInner(inner));
+    s = s.replace(/\[\[([^\]]+)$/g, (_m, inner) => unwrapInner(inner));
+    s = s.replace(/\[\[|\]\]/g, "");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  function formatPossessive(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "";
+    return /[sßxz]$/i.test(clean) ? `${clean}’` : `${clean}s`;
+  }
+
+  function formatBonusPoints(count) {
+    const n = Math.max(0, Number(count) || 0);
+    return n === 1 ? "+1 Punkt" : `+${n} Punkte`;
+  }
+
   function renderTimelineCardInner(card, topRightHtml) {
     const isHl = card && String(card.contentType || "").toUpperCase() === "HEADLINES";
     if (isHl) {
@@ -324,7 +365,7 @@
       const catBadge = catMeta
         ? `<div class="era-card-cat-badge" title="${escapeHtml(catMeta.label)}"><span class="era-card-cat-icon">${catSvg}</span><span class="era-card-cat-label">${escapeHtml(catMeta.label.split(" ")[0])}</span></div>`
         : "";
-      const hlTitle = card.headline || card.title || "";
+      const hlTitle = cleanWikiMarkup(card.headline || card.title || "");
       const sizeCls = cardHeadlineSizeClass(hlTitle);
       return `
         <div class="era-card-top">
@@ -348,8 +389,8 @@
       </div>
       <div class="era-card-year">${card.year}</div>
       <div class="era-card-info">
-        <div class="era-card-title">${escapeHtml(card.title)}</div>
-        <div class="era-card-artist">${escapeHtml(card.artist)}</div>
+        <div class="era-card-title">${escapeHtml(cleanWikiMarkup(card.title))}</div>
+        <div class="era-card-artist">${escapeHtml(cleanWikiMarkup(card.artist))}</div>
       </div>
     `;
   }
@@ -410,7 +451,7 @@
       if (summaryIconEl && icons && icons.SVG_WIKI_SOURCE) {
         summaryIconEl.innerHTML = icons.SVG_WIKI_SOURCE;
       }
-      const headlineStr = song.headline || song.title || "";
+      const headlineStr = cleanWikiMarkup(song.headline || song.title || "");
       if (summaryTextEl) {
         summaryTextEl.textContent = mFull
           ? `${headlineStr} (${mFull} ${song.year})`
@@ -429,7 +470,7 @@
         summaryIconEl.innerHTML = svgIcon("icon-music", 17);
       }
       if (summaryTextEl) {
-        summaryTextEl.textContent = `${song.title} — ${song.artist} (${song.year})`;
+        summaryTextEl.textContent = `${cleanWikiMarkup(song.title)} — ${cleanWikiMarkup(song.artist)} (${song.year})`;
       }
     }
 
@@ -510,7 +551,6 @@
     const icons = pressIcons();
     const needleSvg = (icons && icons.SVG_NEEDLE) ? icons.SVG_NEEDLE : svgIcon("icon-needle", 16);
     const sureSvg = (icons && icons.SVG_SURE_CHIP) ? icons.SVG_SURE_CHIP : svgIcon("icon-sure-chip", 16);
-    const objSvg = (icons && icons.SVG_OBJECTION) ? icons.SVG_OBJECTION : svgIcon("icon-objection", 16);
     const betSvg = (icons && icons.SVG_BET) ? icons.SVG_BET : svgIcon("icon-bet", 16);
     const badges = [];
     if (record.needleBonusAwarded) {
@@ -521,18 +561,7 @@
     } else if (record.surePenaltyApplied) {
       badges.push(`<span class="auto-bonus-pill is-sure-lost"><span class="auto-bonus-ic" aria-hidden="true">${sureSvg}</span><span>Sicher! −1 Extra</span></span>`);
     }
-    if (record.objectionOutcome && Array.isArray(record.objectionOutcome.challengers)) {
-      const failed = record.objectionOutcome.challengers.filter((c) => !c.stoleCard);
-      if (failed.length > 0) {
-        const viewerFailed = failed.some((c) => c.playerId === viewerId);
-        const label = viewerFailed
-          ? "Einspruch daneben (−1 Extra)"
-          : (failed.length === 1
-            ? `${escapeHtml(failed[0].playerName)}: Einspruch daneben (−1 Extra)`
-            : `${failed.length}× Einspruch daneben (−1 Extra)`);
-        badges.push(`<span class="auto-bonus-pill is-objection-lost"><span class="auto-bonus-ic" aria-hidden="true">${objSvg}</span><span>${label}</span></span>`);
-      }
-    }
+    // Note: Einspruch results are consolidated into the single structured protocol table inside #revealPlacementStrip.
     if (Array.isArray(record.spectatorBetOutcomes) && viewerId) {
       const myBet = record.spectatorBetOutcomes.find((b) => b.playerId === viewerId);
       if (myBet && myBet.won) {
@@ -1211,8 +1240,28 @@
     }
   }
 
+  function formatObjectionTimeDe(elapsedMs) {
+    const secs = Math.max(0, Number(elapsedMs) || 0) / 1000;
+    return `${secs.toFixed(1).replace(".", ",")} s`;
+  }
+
+  function isObjectionClaimingState(state) {
+    return !!(
+      state &&
+      state.gameMode !== "BATTLE" &&
+      state.phase === "TURN_OBJECTION" &&
+      state.objection &&
+      state.objection.hasClaimed &&
+      !state.objection.hasObjected
+    );
+  }
+
   function canCurrentUserPlace(state) {
-    if (!state || state.phase !== "TURN_ACTIVE") return false;
+    if (!state) return false;
+    if (isObjectionClaimingState(state)) {
+      return true; // Challenger may drag the card to another gap on the active player's timeline
+    }
+    if (state.phase !== "TURN_ACTIVE") return false;
     if (state.gameMode === "BATTLE") {
       return true; // Players can place initially AND reposition their locked face-down card until reveal!
     }
@@ -1220,7 +1269,7 @@
   }
 
   function sendSlotPreviewIfClassic(slotIdx) {
-    if (currentState && currentState.gameMode === "BATTLE") return;
+    if (!currentState || currentState.gameMode === "BATTLE" || currentState.phase !== "TURN_ACTIVE") return;
     apiPost("/api/preview", { playerId, slotIndex: slotIdx }).catch(() => {});
   }
 
@@ -1349,11 +1398,23 @@
 
       // Because picking up a locked Battle card already unlogged it, dropping onto ANY valid slot
       // (including its former originSlot) locks it back in; dropping outside keeps it unlogged.
-      const isBattleUnloggedDrag = originSlot !== null && currentState && currentState.gameMode === "BATTLE";
-      const shouldPlace = !cancelled && dropSlot !== null;
+      const isObjClaimDrop = isObjectionClaimingState(currentState);
+      const forbiddenObjSlot = (isObjClaimDrop && currentState.objection && typeof currentState.objection.activeSlotIndex === "number")
+        ? currentState.objection.activeSlotIndex
+        : null;
+      const isBattleUnloggedDrag = !isObjClaimDrop && originSlot !== null && currentState && currentState.gameMode === "BATTLE";
+      const droppedOnForbiddenObjSlot = isObjClaimDrop && dropSlot !== null && forbiddenObjSlot !== null && dropSlot === forbiddenObjSlot;
+      const shouldPlace = !cancelled && dropSlot !== null && !droppedOnForbiddenObjSlot;
       if (shouldPlace) {
         selectedSlot = null;
         $("confirmBar").classList.add("hidden");
+        if (isObjClaimDrop) {
+          // Battle-style secrecy: keep card in local draft slot until user clicks "Einloggen" in #objectionBar
+          objectionDraftSlot = dropSlot;
+          lastRenderedBoardKey = "";
+          if (currentState) applyState(currentState);
+          return;
+        }
         try {
           await apiPost("/api/place", { playerId, slotIndex: dropSlot });
           hasPlacedFirstCardInSession = true;
@@ -1364,6 +1425,9 @@
           if (currentState) applyState(currentState);
         }
       } else {
+        if (droppedOnForbiddenObjSlot) {
+          showToast("Bereits belegt – wähle eine andere Stelle.");
+        }
         sendSlotPreviewIfClassic(null);
         if (isBattleUnloggedDrag && currentState) {
           lastRenderedBoardKey = "";
@@ -1461,7 +1525,23 @@
       }
     }
 
-    if (dragOriginSlot !== null && targetIdx === dragOriginSlot) {
+    const isObjClaimHover = isObjectionClaimingState(currentState);
+    const forbiddenObjSlotHover = (isObjClaimHover && currentState.objection && typeof currentState.objection.activeSlotIndex === "number")
+      ? currentState.objection.activeSlotIndex
+      : null;
+
+    if (isObjClaimHover && forbiddenObjSlotHover !== null && targetIdx === forbiddenObjSlotHover) {
+      if (hoveredSlotIdx !== targetIdx) {
+        hoveredSlotIdx = targetIdx;
+        clearDragHoverStyles();
+        const originMarker = board.querySelector(`.active-placed-marker[data-slot-index="${targetIdx}"]`);
+        if (originMarker) originMarker.classList.add("drag-over-origin");
+        if (ghost) ghost.classList.remove("over-slot");
+      }
+      return;
+    }
+
+    if (dragOriginSlot !== null && targetIdx === dragOriginSlot && !isObjClaimHover) {
       if (hoveredSlotIdx !== targetIdx) {
         hoveredSlotIdx = targetIdx;
         clearDragHoverStyles();
@@ -1485,7 +1565,7 @@
     const board = $("timelineScroll");
     if (!board) return;
     board.querySelectorAll(".slot-btn.drag-over").forEach((el) => el.classList.remove("drag-over"));
-    board.querySelectorAll(".battle-locked-card.drag-over-origin").forEach((el) => el.classList.remove("drag-over-origin"));
+    board.querySelectorAll(".battle-locked-card.drag-over-origin, .active-placed-marker.drag-over-origin").forEach((el) => el.classList.remove("drag-over-origin"));
   }
 
   // Pluggable WebRTC / Local Host Loopback Transport injected via window.TuneLineClient.setTransport()
@@ -2256,17 +2336,38 @@
     if (activeTurnKey !== lastActiveTurnKey) {
       lastActiveTurnKey = activeTurnKey;
       selectedSlot = null;
+      objectionDraftSlot = null;
+      lastObjScrolledTurnKey = "";
       lastSpecHoveredSlot = null;
       spectatorMode = "active";
     }
-    if (isObjectionClaiming && spectatorMode !== "mine") {
-      spectatorMode = "mine";
+    // Phase 1 auto-switch: spectators/challengers immediately see active player's live timeline on entering TURN_OBJECTION
+    if (isObjectionPhase && !lastObjectionPhaseActive) {
+      spectatorMode = "active";
+      selectedSlot = null;
+    }
+    if (!isObjectionPhase || (obj && !obj.hasClaimed)) {
+      objectionDraftSlot = null;
+    }
+    lastObjectionPhaseActive = isObjectionPhase;
+
+    if (isObjectionClaiming && spectatorMode !== "active") {
+      spectatorMode = "active";
       selectedSlot = null;
     }
 
-    // Clear stale tap selection if it now points to the locked card's own slot
+    // Clear stale tap selection / draft if it now points to the locked card's own slot or active player's Einspruch origin slot
+    const objOriginSlot = (isObjectionPhase && obj && typeof obj.activeSlotIndex === "number")
+      ? obj.activeSlotIndex
+      : null;
     if (lockedBattleSlot !== null && selectedSlot === lockedBattleSlot) {
       selectedSlot = null;
+    }
+    if (isObjectionClaiming && objOriginSlot !== null && selectedSlot === objOriginSlot) {
+      selectedSlot = null;
+    }
+    if (isObjectionClaiming && objOriginSlot !== null && objectionDraftSlot === objOriginSlot) {
+      objectionDraftSlot = null;
     }
 
     // Compact Single-Row Topbar Turn Chip
@@ -2523,17 +2624,26 @@
       }
     }
 
-    // Einspruch! Bar (Classic TURN_OBJECTION: 1 Extra stake to steal card)
+    // Einspruch! Bar (Classic TURN_OBJECTION: 3-Phase UI with 2 Extra stake on active player's timeline)
     const objBar = $("objectionBar");
     if (objBar) {
       objBar.classList.toggle("hidden", !isObjectionPhase);
       if (isObjectionPhase && obj) {
         const secs = Math.max(0, Math.ceil((objectionDeadlineLocalMs > 0 ? (objectionDeadlineLocalMs - performance.now()) : (obj.remainingMs || 0)) / 1000));
+        const objCost = Number(obj.cost) || 2;
+        const myExtraBal = typeof me.extraPoints === "number" ? me.extraPoints : (me.bonusPoints || 0);
+        const placedInterval = (typeof obj.activeSlotIndex === "number")
+          ? describeSlot(activePlayer.timeline || [], obj.activeSlotIndex)
+          : "";
         const titleEl = $("objectionBarTitle");
         const subEl = $("objectionBarSub");
         const badgeEl = $("objectionCountdownBadge");
+        const balPill = $("objectionBalancePill");
         const btnStart = $("btnObjectionStart");
+        const btnStartLabel = $("btnObjectionStartLabel");
         const btnStartIcon = $("btnObjectionStartIcon");
+        const btnLock = $("btnObjectionLock");
+        const btnLockLabel = $("btnObjectionLockLabel");
         const btnPass = $("btnObjectionPass");
         const btnCancel = $("btnObjectionCancel");
 
@@ -2544,7 +2654,14 @@
             btnStartIcon.dataset.aoMounted = "1";
           }
         }
+        if (btnStartLabel) {
+          btnStartLabel.innerHTML = `Einspruch! (−${objCost} ${svgIcon("icon-star", 12)})`;
+        }
+        if (btnLockLabel) {
+          btnLockLabel.innerHTML = `Einloggen (−${objCost} ${svgIcon("icon-star", 12)})`;
+        }
 
+        // Single clean timer badge (never duplicated in the headline text)
         if (badgeEl) badgeEl.textContent = `${secs} s`;
         objBar.classList.toggle("is-eligible", !!obj.canObject && !obj.hasClaimed);
         objBar.classList.toggle("is-claiming", !!obj.hasClaimed);
@@ -2552,47 +2669,79 @@
         objBar.classList.toggle("is-calm", !obj.canObject && !obj.hasClaimed && !obj.hasObjected);
 
         if (obj.hasClaimed) {
-          if (titleEl) titleEl.textContent = "Wähle die richtige Lücke auf deiner Zeitachse!";
-          if (subEl) {
-            subEl.textContent = "Einsatz: 1 Extra · Bei Treffer gehört die Karte dir.";
-            subEl.classList.remove("hidden");
+          if (balPill) balPill.classList.add("hidden");
+          if (objectionDraftSlot !== null) {
+            const draftLabel = describeSlot(activePlayer.timeline || [], objectionDraftSlot);
+            if (titleEl) titleEl.textContent = `Dein Einspruch: ${draftLabel}`;
+            if (subEl) {
+              subEl.textContent = "Geheim · du kannst die Karte weiter verschieben oder einloggen.";
+              subEl.classList.remove("hidden");
+            }
+            if (btnLock) btnLock.classList.remove("hidden");
+          } else {
+            if (titleEl) titleEl.textContent = "Verschiebe die Karte an eine andere Stelle";
+            if (subEl) {
+              subEl.textContent = `Ziehe auf ${formatPossessive(activePlayer.name)} Zeitachse (geheim).`;
+              subEl.classList.remove("hidden");
+            }
+            if (btnLock) btnLock.classList.add("hidden");
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.remove("hidden");
         } else if (obj.canObject) {
-          if (titleEl) titleEl.textContent = `${activePlayer.name} hat gelegt – falsch platziert?`;
+          if (balPill) {
+            balPill.innerHTML = `Du hast ${myExtraBal} ${svgIcon("icon-star", 12)}`;
+            balPill.classList.remove("hidden");
+          }
+          if (titleEl) {
+            titleEl.textContent = placedInterval
+              ? `${activePlayer.name} hat gelegt (${placedInterval}) – falsch platziert?`
+              : `${activePlayer.name} hat gelegt – falsch platziert?`;
+          }
           if (subEl) {
-            subEl.textContent = "Setze 1 Extra, um die Karte zu klauen.";
+            subEl.innerHTML = `Schnellster richtiger Einspruch klaut die Karte (Einsatz −${objCost} ${svgIcon("icon-star", 11)}).`;
             subEl.classList.remove("hidden");
           }
           if (btnStart) btnStart.classList.remove("hidden");
+          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.remove("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else if (obj.hasObjected) {
-          if (titleEl) titleEl.textContent = "Einspruch eingeloggt (1 Extra)";
+          if (balPill) balPill.classList.add("hidden");
+          const lockedTimeStr = (obj.myObjection && typeof obj.myObjection.elapsedMs === "number")
+            ? formatObjectionTimeDe(obj.myObjection.elapsedMs)
+            : "";
+          if (titleEl) {
+            titleEl.innerHTML = lockedTimeStr
+              ? `Einspruch eingeloggt (nach ${escapeHtml(lockedTimeStr)} · −${objCost} ${svgIcon("icon-star", 12)})`
+              : `Einspruch eingeloggt (−${objCost} ${svgIcon("icon-star", 12)})`;
+          }
           if (subEl) {
             subEl.textContent = "Warte auf Auflösung…";
             subEl.classList.remove("hidden");
           }
           if (btnStart) btnStart.classList.add("hidden");
+          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else {
-          if (titleEl) titleEl.textContent = `Einspruch-Fenster läuft… (${secs} s)`;
+          if (balPill) balPill.classList.add("hidden");
+          if (titleEl) titleEl.textContent = "Einspruch-Fenster läuft…";
           if (subEl) {
             subEl.textContent = "";
             subEl.classList.add("hidden");
           }
           if (btnStart) btnStart.classList.add("hidden");
+          if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         }
       }
     }
 
-    // Spectator Switcher (Classic mode only, when another player is taking their turn and not claiming Einspruch)
-    const showSpectatorSwitch = !isBattle && !isActiveMe && !isObjectionClaiming;
+    // Spectator Switcher (Classic mode only, when another player is taking their turn and not in Einspruch)
+    const showSpectatorSwitch = !isBattle && !isActiveMe && !isObjectionPhase;
     $("spectatorSwitch").classList.toggle("hidden", !showSpectatorSwitch);
     if (showSpectatorSwitch) {
       const btnActive = $("btnViewActive");
@@ -2605,25 +2754,40 @@
       btnMine.setAttribute("aria-selected", spectatorMode === "mine" ? "true" : "false");
     }
 
-    const isSpectatingActive = !isBattle && !isActiveMe && !isObjectionClaiming && spectatorMode === "active";
-    const viewedPlayer = isSpectatingActive ? activePlayer : me;
+    const isSpectatingActive = !isBattle && !isActiveMe && !isObjectionPhase && spectatorMode === "active";
+    // During TURN_OBJECTION, always show the ACTIVE PLAYER's timeline!
+    const viewedPlayer = (isObjectionPhase || isSpectatingActive) ? activePlayer : me;
     const showLiveSpecSlots = isSpectatingActive && state.phase === "TURN_ACTIVE";
+    const showObjOriginMarker = isObjectionPhase && obj && viewedPlayer.id === activePlayer.id && typeof obj.activeSlotIndex === "number";
+    const objOriginIdxForBoard = showObjOriginMarker ? obj.activeSlotIndex : null;
+    const myPrivateObjSlotForBoard = (isObjectionPhase && obj && obj.hasObjected && obj.myObjection && viewedPlayer.id === activePlayer.id)
+      ? obj.myObjection.slotIndex
+      : null;
+    const myPrivateObjElapsedMs = (isObjectionPhase && obj && obj.hasObjected && obj.myObjection && typeof obj.myObjection.elapsedMs === "number")
+      ? obj.myObjection.elapsedMs
+      : null;
+    const objDraftForBoard = (isObjectionClaiming && objectionDraftSlot !== null && viewedPlayer.id === activePlayer.id)
+      ? objectionDraftSlot
+      : null;
 
     $("boardTitle").textContent = isObjectionClaiming
-      ? "Einspruch: Wähle deine Lücke"
-      : (isSpectatingActive ? `Live: ${activePlayer.name}s Karten` : "Deine Karten vor dir");
+      ? `Einspruch auf ${formatPossessive(activePlayer.name)} Zeitachse`
+      : (isObjectionPhase
+        ? `${formatPossessive(activePlayer.name)} Zeitachse`
+        : (isSpectatingActive ? `Live: ${formatPossessive(activePlayer.name)} Karten` : "Deine Karten vor dir"));
     const viewedExtra = typeof viewedPlayer.extraPoints === "number" ? viewedPlayer.extraPoints : (viewedPlayer.bonusPoints || 0);
     $("myStatsLine").innerHTML = `
       <span>${viewedPlayer.cardCount} / ${state.settings.targetCards} Karten</span>
       <span class="stats-extra-pill">${svgIcon("icon-star", 14)}<span>${viewedExtra} Extra</span></span>
     `;
 
-    // Rebuild timeline ONLY when cards, mode, locked Battle position/time, or viewed player actually change!
+    // Rebuild timeline ONLY when cards, mode, locked Battle position/time, Einspruch markers/draft, or viewed player actually change!
     const bonusMechFlag = !(state.settings && state.settings.enableBonusMechanics === false) ? 1 : 0;
     const cardsSig = (viewedPlayer.timeline || []).map((c) => c.id).join(",");
     const lockedSig = lockedBattleSlot !== null ? `${lockedBattleSlot}@${battle.myElapsedMs}` : "none";
+    const objSig = `${objOriginIdxForBoard !== null ? objOriginIdxForBoard : "n"}_${objDraftForBoard !== null ? objDraftForBoard : "n"}_${myPrivateObjSlotForBoard !== null ? myPrivateObjSlotForBoard : "n"}`;
     const mysterySig = (isHeadline && state.mysteryCard && state.mysteryCard.id) ? state.mysteryCard.id : "music";
-    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${isObjectionClaiming ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
+    const boardKey = `${viewedPlayer.id}|${canPlaceSlots ? 1 : 0}|${isObjectionClaiming ? 1 : 0}|${showLiveSpecSlots ? 1 : 0}|${objSig}|${bonusMechFlag}|${lockedSig}|${mysterySig}|${cardsSig}`;
     if (!dragActive && (boardKey !== lastRenderedBoardKey || $("timelineScroll").children.length === 0)) {
       lastRenderedBoardKey = boardKey;
       renderPersonalTimeline(
@@ -2633,9 +2797,27 @@
         viewedPlayer.id,
         activePlayer.name,
         lockedBattleSlot,
-        battle.myElapsedMs
+        battle.myElapsedMs,
+        {
+          isObjectionClaiming,
+          activePlacedSlotIndex: objOriginIdxForBoard,
+          objectionDraftSlot: objDraftForBoard,
+          myPrivateObjectionSlot: myPrivateObjSlotForBoard,
+          myPrivateObjectionElapsedMs: myPrivateObjElapsedMs
+        }
       );
       lastViewedPlayerId = viewedPlayer.id;
+
+      // Scroll active player's placed card smoothly into view once upon entering TURN_OBJECTION
+      if (isObjectionPhase && objOriginIdxForBoard !== null && lastObjScrolledTurnKey !== activeTurnKey) {
+        lastObjScrolledTurnKey = activeTurnKey;
+        const originEl = $("timelineScroll").querySelector(`.active-placed-marker[data-slot-index="${objOriginIdxForBoard}"]`);
+        if (originEl && typeof originEl.scrollIntoView === "function") {
+          setTimeout(() => {
+            try { originEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+          }, 40);
+        }
+      }
     }
 
     // Update live spectator sliding hover slot in-place (zero DOM rebuild, smooth card glide!)
@@ -2645,19 +2827,18 @@
       lastSpecHoveredSlot = null;
     }
 
-    const showConfirm = canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
+    // Never show bottom #confirmBar during Einspruch! (Controls live above the timeline in #objectionBar)
+    const showConfirm = !isObjectionClaiming && canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
     $("confirmBar").classList.toggle("hidden", !showConfirm);
     if (showConfirm) {
       const selTimeline = me.timeline || [];
-      const selIsNeedle = !isObjectionClaiming && bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
+      const selIsNeedle = bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
       $("confirmSlotLabel").textContent = selIsNeedle
         ? `${describeSlot(selTimeline, selectedSlot)} · Nadelöhr +1`
         : describeSlot(selTimeline, selectedSlot);
-      $("btnLockPlacement").textContent = isObjectionClaiming
-        ? "Einspruch hier einloggen (1 Extra)"
-        : (isBattle
-          ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-          : "Karte hier umdrehen");
+      $("btnLockPlacement").textContent = isBattle
+        ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
+        : "Karte hier umdrehen";
     }
   }
 
@@ -2668,7 +2849,8 @@
     viewedPlayerId,
     activePlayerName,
     lockedBattleSlot = null,
-    lockedBattleElapsedMs = null
+    lockedBattleElapsedMs = null,
+    objOptions = null
   ) {
     const container = $("timelineScroll");
     const keepScroll = viewedPlayerId === lastViewedPlayerId;
@@ -2677,13 +2859,119 @@
     container.innerHTML = "";
     container.classList.toggle("view-only", !canPlace && !liveSpectatorMode);
 
+    const isObjClaim = !!(objOptions && objOptions.isObjectionClaiming);
+    const activePlacedSlotIdx = (objOptions && typeof objOptions.activePlacedSlotIndex === "number")
+      ? objOptions.activePlacedSlotIndex
+      : null;
+    const objDraftSlotIdx = (objOptions && typeof objOptions.objectionDraftSlot === "number")
+      ? objOptions.objectionDraftSlot
+      : null;
+    const myPrivateObjSlot = (objOptions && typeof objOptions.myPrivateObjectionSlot === "number")
+      ? objOptions.myPrivateObjectionSlot
+      : null;
+    const myPrivateObjElapsedMs = (objOptions && typeof objOptions.myPrivateObjectionElapsedMs === "number")
+      ? objOptions.myPrivateObjectionElapsedMs
+      : null;
+
     const isHeadlineNow = isHeadlineState(currentState);
     const isAudioPausedNow = !isHeadlineNow && Boolean(
       currentState && currentState.audio &&
       (currentState.audio.status === "PAUSED" || currentState.audio.status === "FINISHED" || currentState.audio.status === "ERROR")
     );
 
+    const buildObjCardHtml = (svgId, svgPrefix, pillHtml, pillClass = "") => {
+      const backSvg = renderCardBackSvgForMode(
+        isHeadlineNow,
+        svgId,
+        svgPrefix,
+        isAudioPausedNow
+      );
+      return `
+        <div class="card-back-inner card-back-full battle-locked-inner">
+          <div class="card-back-svg-mount">${backSvg}</div>
+          <div class="active-placed-pill${pillClass ? ` ${pillClass}` : ""}">${pillHtml}</div>
+        </div>
+      `;
+    };
+
+    const addObjOriginMarker = (slotIdx) => {
+      if (activePlacedSlotIdx === null || slotIdx !== activePlacedSlotIdx) return false;
+      const choiceLabel = `Wahl von ${activePlayerName || "Spieler"}`;
+      // Once challenger moved the card to a draft slot, leave a dashed forbidden ghost behind!
+      if (isObjClaim && objDraftSlotIdx !== null) {
+        const ghostMarker = document.createElement("div");
+        ghostMarker.className = "active-placed-marker is-obj-ghost playing-card";
+        ghostMarker.dataset.slotIndex = String(slotIdx);
+        ghostMarker.setAttribute("aria-label", `${choiceLabel} – Bereits belegt`);
+        ghostMarker.innerHTML = `
+          <span class="obj-ghost-badge">${escapeHtml(choiceLabel)}</span>
+          <span class="obj-ghost-blocked">Bereits belegt</span>
+        `;
+        container.appendChild(ghostMarker);
+        return true;
+      }
+      const marker = document.createElement("div");
+      marker.className = "active-placed-marker playing-card card-back-face mystery-card has-animated-back"
+        + (isObjClaim ? " draggable-card is-obj-origin" : "")
+        + (isHeadlineNow ? " is-press-back" : "")
+        + (isAudioPausedNow ? " is-paused" : "");
+      marker.dataset.slotIndex = String(slotIdx);
+      marker.setAttribute("aria-label", `${choiceLabel} (nicht als Einspruch-Ziel wählbar)`);
+      const caption = isObjClaim ? `↔ Verschieben` : choiceLabel;
+      marker.innerHTML = buildObjCardHtml(
+        isHeadlineNow ? "svg-card-back-press-obj" : "svg-card-back-music-obj",
+        isHeadlineNow ? "obj-p" : "obj-m",
+        escapeHtml(caption)
+      );
+      if (isObjClaim) {
+        attachDraggableCard(marker, slotIdx);
+      }
+      container.appendChild(marker);
+      return true;
+    };
+
+    const addObjDraftCard = (slotIdx) => {
+      if (!isObjClaim || objDraftSlotIdx === null || slotIdx !== objDraftSlotIdx) return false;
+      const draftCard = document.createElement("div");
+      draftCard.className = "active-placed-marker is-obj-draft playing-card card-back-face mystery-card has-animated-back draggable-card"
+        + (isHeadlineNow ? " is-press-back" : "")
+        + (isAudioPausedNow ? " is-paused" : "");
+      draftCard.dataset.slotIndex = String(slotIdx);
+      draftCard.setAttribute("aria-label", `Dein Einspruch-Entwurf bei ${describeSlot(cards, slotIdx)} – zum Verschieben ziehen`);
+      draftCard.innerHTML = buildObjCardHtml(
+        isHeadlineNow ? "svg-card-back-press-obj-draft" : "svg-card-back-music-obj-draft",
+        isHeadlineNow ? "obj-dp" : "obj-dm",
+        "Dein Entwurf",
+        "is-draft"
+      );
+      attachDraggableCard(draftCard, slotIdx);
+      container.appendChild(draftCard);
+      return true;
+    };
+
+    const addPrivateObjCard = (slotIdx) => {
+      if (myPrivateObjSlot === null || slotIdx !== myPrivateObjSlot) return false;
+      const timeLabel = myPrivateObjElapsedMs !== null ? ` · nach ${formatObjectionTimeDe(myPrivateObjElapsedMs)}` : "";
+      const lockedObj = document.createElement("div");
+      lockedObj.className = "active-placed-marker is-obj-draft playing-card card-back-face mystery-card has-animated-back"
+        + (isHeadlineNow ? " is-press-back" : "")
+        + (isAudioPausedNow ? " is-paused" : "");
+      lockedObj.dataset.slotIndex = String(slotIdx);
+      lockedObj.setAttribute("aria-label", `Dein Einspruch${timeLabel}`);
+      lockedObj.innerHTML = buildObjCardHtml(
+        isHeadlineNow ? "svg-card-back-press-obj-lock" : "svg-card-back-music-obj-lock",
+        isHeadlineNow ? "obj-lp" : "obj-lm",
+        escapeHtml(`Dein Einspruch${timeLabel}`),
+        "is-locked-obj"
+      );
+      container.appendChild(lockedObj);
+      return true;
+    };
+
     const addInteractiveSlot = (slotIdx) => {
+      if (addObjOriginMarker(slotIdx)) return;
+      if (addObjDraftCard(slotIdx)) return;
+      if (addPrivateObjCard(slotIdx)) return;
       if (!canPlace) return;
 
       // In Battle Mode after locking in, show the face-down locked card with the mode-matching animated card back!
@@ -2718,9 +3006,9 @@
       btn.type = "button";
       btn.dataset.slotIndex = String(slotIdx);
       const isEdge = slotIdx === 0 || slotIdx === cards.length;
-      const isSelected = selectedSlot === slotIdx;
+      const isSelected = !isObjClaim && selectedSlot === slotIdx;
       const bonusMechOn = !(currentState && currentState.settings && currentState.settings.enableBonusMechanics === false);
-      const isNeedle = bonusMechOn && isNeedleEyeSlotClient(cards, slotIdx);
+      const isNeedle = !isObjClaim && bonusMechOn && isNeedleEyeSlotClient(cards, slotIdx);
       btn.className = "slot-btn" + (isEdge ? " slot-edge" : "") + (isNeedle ? " is-needle-slot" : "") + (isSelected ? " selected" : "");
       const slotDesc = describeSlot(cards, slotIdx);
       btn.setAttribute("aria-label", isNeedle ? `${slotDesc} (Nadelöhr-Bonus +1)` : slotDesc);
@@ -2734,22 +3022,28 @@
         </div>
       `;
       btn.onclick = () => {
+        const isObjClaimNow = isObjectionClaimingState(currentState);
+        if (isObjClaimNow) {
+          // Local draft placement only — user confirms via "Einloggen" in top #objectionBar (never bottom #confirmBar)
+          objectionDraftSlot = slotIdx;
+          selectedSlot = null;
+          lastRenderedBoardKey = "";
+          if (currentState) applyState(currentState);
+          return;
+        }
         selectedSlot = slotIdx;
         // Toggle class in-place so neighboring cards slide smoothly apart on tap too!
         container.querySelectorAll(".slot-btn").forEach((s) => {
           s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
         });
-        const isObjClaimNow = currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && currentState.objection.hasClaimed;
         $("confirmBar").classList.remove("hidden");
-        $("confirmSlotLabel").textContent = (!isObjClaimNow && isNeedle) ? `${slotDesc} · Nadelöhr +1` : slotDesc;
+        $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
         const isBattleNow = currentState && currentState.gameMode === "BATTLE";
         const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
-        $("btnLockPlacement").textContent = isObjClaimNow
-          ? "Einspruch hier einloggen (1 Extra)"
-          : (isBattleNow
-            ? (isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-            : "Karte hier umdrehen");
-        if (!isObjClaimNow) sendSlotPreviewIfClassic(slotIdx);
+        $("btnLockPlacement").textContent = isBattleNow
+          ? (isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
+          : "Karte hier umdrehen";
+        sendSlotPreviewIfClassic(slotIdx);
       };
       container.appendChild(btn);
     };
@@ -2933,7 +3227,7 @@
     }, 800);
   }
 
-  function triggerRevealFlipAnimation(song, isCorrect, isTimedOut, revSig, markWonForMe, isEpic) {
+  function triggerRevealFlipAnimation(song, isCorrect, isTimedOut, revSig, markWonForMe, isEpic, isStolen = false) {
     const flipScene = $("flipCardScene");
     const flipInner = $("flipCardInner");
     const frontFace = $("revealEraCard");
@@ -2969,7 +3263,13 @@
 
     // Step 2: Play outcome animation directly ON the card + single #svg-reveal-sparks burst on hit
     scheduleRevealAnim(() => {
-      if (isCorrect) {
+      if (isStolen) {
+        frontFace.classList.add("card-state-ok");
+        flipInner.classList.add("pop-success");
+        stamp.innerHTML = `${svgIcon("icon-objection", 13)}<span>GEKLAUT!</span>`;
+        stamp.className = "card-outcome-stamp stolen";
+        mountRevealSparks(!!isEpic, revSig);
+      } else if (isCorrect) {
         frontFace.classList.add("card-state-ok");
         flipInner.classList.add("pop-success");
         stamp.innerHTML = `${svgIcon("icon-check", 13)}<span>RICHTIG!</span>`;
@@ -3144,22 +3444,59 @@
       }
     }
 
-    let objectionRowHtml = "";
-    const challengers = Array.isArray(opts.challengers) ? opts.challengers : [];
-    if (challengers.length > 0) {
-      const chips = challengers.map((ch) => {
+    let objectionProtocolHtml = "";
+    const objList = (Array.isArray(opts.objectionResults) && opts.objectionResults.length > 0)
+      ? opts.objectionResults.slice().sort((a, b) => (Number(a.elapsedMs) || 0) - (Number(b.elapsedMs) || 0))
+      : (Array.isArray(opts.challengers) ? opts.challengers.slice().sort((a, b) => (Number(a.elapsedMs) || 0) - (Number(b.elapsedMs) || 0)) : []);
+    if (objList.length > 0) {
+      const rows = objList.map((ch, idx) => {
         const cPc = ch.placementContext || null;
-        const cRange = cPc
+        const cRange = ch.intervalLabel || (cPc
           ? formatIntervalClient(cPc.leftNeighborYear, cPc.rightNeighborYear, cPc.chosenSlotIndex == null)
-          : "";
-        const mark = ch.correctSlot ? "✓" : "✕";
-        const cls = ch.correctSlot ? "is-ok" : "is-fail";
-        return `<span class="pl-obj-chip ${cls}">Einspruch ${escapeHtml(ch.playerName)}: ${escapeHtml(cRange)} ${mark}</span>`;
+          : "");
+        const timeText = typeof ch.elapsedMs === "number" ? `nach ${formatObjectionTimeDe(ch.elapsedMs)}` : "–";
+        const cost = Number(ch.extraCost) || 2;
+        const outcome = ch.outcome || (ch.stoleCard ? "WON_STEAL" : "WRONG");
+        let statusLabel = "Daneben";
+        let statusIcon = "icon-cross";
+        let cls = "is-fail";
+        if (outcome === "WON_STEAL") {
+          statusLabel = "Klaut die Karte";
+          statusIcon = "icon-check";
+          cls = "is-won";
+        } else if (outcome === "TOO_SLOW") {
+          statusLabel = "Zu langsam";
+          statusIcon = "icon-check";
+          cls = "is-too-slow";
+        } else if (outcome === "BLOCKED") {
+          statusLabel = "Abgeprallt";
+          statusIcon = "icon-cross";
+          cls = "is-blocked";
+        }
+        return `
+          <div class="pl-obj-row ${cls}">
+            <span class="pl-obj-rank">#${idx + 1}</span>
+            <span class="pl-obj-main">
+              <span class="pl-obj-name">${escapeHtml(ch.playerName)}</span>
+              ${cRange ? `<span class="pl-obj-meta">${escapeHtml(cRange)}</span>` : ""}
+            </span>
+            <span class="pl-obj-time">${escapeHtml(timeText)}</span>
+            <span class="pl-obj-status">${svgIcon(statusIcon, 10)}<span>${escapeHtml(statusLabel)}</span></span>
+            <span class="pl-obj-cost">−${cost} ${svgIcon("icon-star", 10)}</span>
+          </div>`;
       }).join("");
-      objectionRowHtml = `<div class="pl-objection-row">${chips}</div>`;
+      objectionProtocolHtml = `
+        <div class="pl-objection-protocol">
+          <div class="pl-obj-heading">Einsprüche</div>
+          ${rows}
+        </div>`;
     }
 
-    strip.innerHTML = mainRowHtml + deltaRowHtml + objectionRowHtml;
+    const activeWhoHtml = (opts.activePlayerName && objList.length > 0)
+      ? `<div class="pl-active-who"><span>${escapeHtml(opts.activePlayerName)}</span><span class="pl-sep" aria-hidden="true">·</span><span>${pc.isCorrect ? "Richtig" : (pc.chosenSlotIndex == null ? "Zeit um" : "Daneben")}</span></div>`
+      : "";
+
+    strip.innerHTML = `<div class="pl-active-line">${activeWhoHtml}${mainRowHtml}${deltaRowHtml}</div>${objectionProtocolHtml}`;
     strip.classList.remove("hidden");
   }
 
@@ -3610,18 +3947,19 @@
     frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
     $("revealEraTag").textContent = song.eraLabel;
     $("revealCornerIcon").innerHTML = svgIcon(myKept ? "icon-check" : "icon-cross", 11);
-    const revealText = songIsHl ? (song.headline || song.title) : song.title;
+    const revealText = cleanWikiMarkup(songIsHl ? (song.headline || song.title) : song.title);
+    const revealArtistText = songIsHl ? "" : cleanWikiMarkup(song.artist);
     $("revealYear").textContent = String(song.year);
     $("revealTitle").textContent = revealText;
     applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
-    $("revealArtist").textContent = songIsHl ? "" : song.artist;
+    $("revealArtist").textContent = revealArtistText;
     $("revealArtist").classList.toggle("hidden", !!songIsHl);
     updateRevealWikiAndMeta(song, !!songIsHl);
 
     $("discardedYear").textContent = String(song.year);
     $("discardedTitle").textContent = revealText;
     applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
-    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
+    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : revealArtistText;
     $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
     triggerRevealFlipAnimation(song, myKept, myTimedOut, revSig, true, myExact);
@@ -3758,11 +4096,12 @@
       frontFace.style.background = `linear-gradient(150deg, ${song.eraHex}, ${shadeHex(song.eraHex, -24)})`;
       $("revealEraTag").textContent = song.eraLabel;
       $("revealCornerIcon").innerHTML = svgIcon(myCorrect ? "icon-check" : "icon-cross", 11);
-      const revealText = songIsHl ? (song.headline || song.title) : song.title;
+      const revealText = cleanWikiMarkup(songIsHl ? (song.headline || song.title) : song.title);
+      const revealArtistText = songIsHl ? "" : cleanWikiMarkup(song.artist);
       $("revealYear").textContent = String(song.year);
       $("revealTitle").textContent = revealText;
       applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
-      $("revealArtist").textContent = songIsHl ? "" : song.artist;
+      $("revealArtist").textContent = revealArtistText;
       $("revealArtist").classList.toggle("hidden", !!songIsHl);
       updateRevealWikiAndMeta(song, !!songIsHl);
       const revObjBanner = $("revealObjectionBanner");
@@ -3775,7 +4114,7 @@
       $("discardedYear").textContent = String(song.year);
       $("discardedTitle").textContent = revealText;
       applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
-      $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : song.artist;
+      $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(song.month, song.monthLabel) || "") : revealArtistText;
       $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
       const battleIsEpic = myCorrect && isEpicRevealOutcome(br.reaction || null, myOutcome, {});
@@ -3874,21 +4213,18 @@
 
     const classicRevSig = `CLASSIC_${rev.song.id}_${rev.playerId}`;
     renderReactionHeader(rev.reaction || null, classicRevSig, classicFallbackTitle, classicOutcomeSub);
+    const revObjResults = Array.isArray(rev.objectionResults) ? rev.objectionResults : [];
     renderPlacementStrip(rev.placementContext || null, {
-      challengers: rev.objectionOutcome ? rev.objectionOutcome.challengers : []
+      activePlayerName: rev.playerName,
+      challengers: rev.objectionOutcome ? rev.objectionOutcome.challengers : [],
+      objectionResults: revObjResults
     });
 
+    // Keep #revealObjectionBanner hidden to avoid duplicating the consolidated Einspruch protocol table in #revealPlacementStrip
     const revObjBanner = $("revealObjectionBanner");
     if (revObjBanner) {
-      if (wasStolen) {
-        const iconsObj = pressIcons();
-        const objSvg = (iconsObj && iconsObj.SVG_OBJECTION) ? iconsObj.SVG_OBJECTION : svgIcon("icon-objection", 16);
-        revObjBanner.innerHTML = `<span class="reveal-obj-ic" aria-hidden="true">${objSvg}</span><span><strong>${escapeHtml(rev.stolenByPlayerName)}</strong> klaut die Karte! (−1 Extra)</span>`;
-        revObjBanner.classList.remove("hidden");
-      } else {
-        revObjBanner.innerHTML = "";
-        revObjBanner.classList.add("hidden");
-      }
+      revObjBanner.innerHTML = "";
+      revObjBanner.classList.add("hidden");
     }
 
     syncRevealCardBack(!!songIsHl, false);
@@ -3898,11 +4234,12 @@
 
     $("revealEraTag").textContent = rev.song.eraLabel;
     $("revealCornerIcon").innerHTML = svgIcon((rev.correctPlacement || wasStolen) ? "icon-check" : "icon-cross", 11);
-    const revealText = songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title;
+    const revealText = cleanWikiMarkup(songIsHl ? (rev.song.headline || rev.song.title) : rev.song.title);
+    const revealArtistText = songIsHl ? "" : cleanWikiMarkup(rev.song.artist);
     $("revealYear").textContent = String(rev.song.year);
     $("revealTitle").textContent = revealText;
     applyCardHeadlineSizeClasses($("revealTitle"), revealText, !!songIsHl);
-    $("revealArtist").textContent = songIsHl ? "" : rev.song.artist;
+    $("revealArtist").textContent = revealArtistText;
     $("revealArtist").classList.toggle("hidden", !!songIsHl);
     updateRevealWikiAndMeta(rev.song, !!songIsHl);
     renderAutoBonusBar(rev, me.id);
@@ -3910,7 +4247,7 @@
     $("discardedYear").textContent = String(rev.song.year);
     $("discardedTitle").textContent = revealText;
     applyCardHeadlineSizeClasses($("discardedTitle"), revealText, !!songIsHl);
-    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : rev.song.artist;
+    $("discardedArtist").textContent = songIsHl ? (fullMonthLabel(rev.song.month, rev.song.monthLabel) || "") : revealArtistText;
     $("discardedArtist").classList.toggle("is-month-only", !!songIsHl);
 
     const cardPositiveForMe = !!rev.correctPlacement || rev.stolenByPlayerId === me.id;
@@ -3921,7 +4258,8 @@
       !!rev.timedOut && !wasStolen,
       classicRevSig,
       rev.playerId === me.id || rev.stolenByPlayerId === me.id,
-      classicIsEpic
+      classicIsEpic,
+      wasStolen
     );
 
     const canControl = !!state.settings.allowActivePlayerBonusCheck && me.id === rev.playerId;
@@ -3974,15 +4312,19 @@
       inputArtist.disabled = !canControl || yearOnlyBonus || songIsHl;
     }
 
-    $("revealBonusTotal").textContent = `+${rev.bonusPointsEarned} Punkte`;
+    const bonusTitleEl = $("classicBonusTitle");
+    if (bonusTitleEl) {
+      bonusTitleEl.textContent = `Extrapunkte für ${rev.playerName}`;
+    }
+    $("revealBonusTotal").textContent = formatBonusPoints(rev.bonusPointsEarned);
     $("perfectComboNote").classList.toggle("hidden", songIsHl || !(rev.titleBonusAwarded && rev.artistBonusAwarded));
     $("bonusHintText").textContent = songIsHl
       ? (canControl
         ? "Bestätige hier, ob du das genaue Jahr richtig genannt hast:"
-        : `Host oder ${rev.playerName} bestätigt den Extrapunkt…`)
+        : `Host oder ${rev.playerName} bestätigt Extrapunkte für ${rev.playerName}…`)
       : (canControl
         ? "Bestätige hier, ob du Titel und/oder Interpret richtig genannt hast:"
-        : `Host oder ${rev.playerName} bestätigt die Extrapunkte…`);
+        : `Host oder ${rev.playerName} bestätigt Extrapunkte für ${rev.playerName}…`);
 
     renderRevealNextUpAndMode(state, me, canControl);
   }
@@ -4151,7 +4493,7 @@
         const objBar = $("objectionBar");
         if (objBar && objBar.classList.contains("is-calm")) {
           const titleEl = $("objectionBarTitle");
-          if (titleEl) titleEl.textContent = `Einspruch-Fenster läuft… (${secs} s)`;
+          if (titleEl) titleEl.textContent = "Einspruch-Fenster läuft…";
         }
       }
     }
@@ -4437,10 +4779,25 @@
     };
   }
 
+  const btnObjectionLockEl = $("btnObjectionLock");
+  if (btnObjectionLockEl) {
+    btnObjectionLockEl.onclick = async () => {
+      if (!currentState || !playerId || objectionDraftSlot === null) return;
+      const chosenSlot = objectionDraftSlot;
+      try {
+        await apiPost("/api/objection", { playerId, slotIndex: chosenSlot });
+        objectionDraftSlot = null;
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  }
+
   const btnObjectionPassEl = $("btnObjectionPass");
   if (btnObjectionPassEl) {
     btnObjectionPassEl.onclick = async () => {
       if (!currentState || !playerId) return;
+      objectionDraftSlot = null;
       try {
         await apiPost("/api/objection/pass", { playerId });
       } catch (err) {
@@ -4514,6 +4871,7 @@
     btnObjectionCancelEl.onclick = async () => {
       if (!currentState || !playerId) return;
       selectedSlot = null;
+      objectionDraftSlot = null;
       try {
         await apiPost("/api/objection/cancel", { playerId });
       } catch (err) {

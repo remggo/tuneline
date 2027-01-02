@@ -635,8 +635,30 @@
     s = s.replace(/<br\s*\/?>/gi, " ");
     s = s.replace(/<small[^>]*>[\s\S]*?<\/small>/gi, " ");
     s = s.replace(/<[^>]+>/g, " ");
-    // Unwrap nested wiki links [[Target|Label]] -> Label, [[Label]] -> Label
-    s = s.replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, "$1");
+    // Unwrap closed wiki links: [[Ziel|Anzeige]] -> Anzeige, [[Artikel#Abschnitt]] -> Abschnitt (or Artikel if empty/generic)
+    const genericSectionRe = /^(coverversion(en)?(\s+von\b.*)?|trivia|mitglieder|besetzung|rezeption|hintergrund|entstehung|musikvideo|geschichte|diskografie|chartplatzierungen|veröffentlichung|handlung|version\s+(von|aus|mit)\b.*|.*coverversion)$/i;
+    const resolveWikiTarget = (target) => {
+      const t = String(target || "").trim();
+      const hashIdx = t.indexOf("#");
+      if (hashIdx === -1) return t;
+      const article = t.slice(0, hashIdx).trim();
+      const section = t.slice(hashIdx + 1).trim();
+      if (section && !genericSectionRe.test(section)) return section;
+      return article || section;
+    };
+    const unwrapWikiInner = (inner) => {
+      const pipeIdx = String(inner || "").indexOf("|");
+      if (pipeIdx !== -1) {
+        const label = inner.slice(pipeIdx + 1).trim();
+        return label || resolveWikiTarget(inner.slice(0, pipeIdx));
+      }
+      return resolveWikiTarget(inner);
+    };
+    s = s.replace(/\[\[([^\]]+)\]\]/g, (_m, inner) => unwrapWikiInner(inner));
+    // Unwrap truncated/unclosed wiki links like [[The E.N.D.#I Gotta Feeling or [[Satellite
+    s = s.replace(/\[\[([^\]]+)$/g, (_m, inner) => unwrapWikiInner(inner));
+    // Remove any remaining stray [[ or ]] tokens
+    s = s.replace(/\[\[|\]\]/g, "");
     // Unwrap simple templates like {{lang|en|Text}} or {{nowrap|Text}}
     let guard = 0;
     while (/\{\{[^{}]*\}\}/.test(s) && guard < 4) {
@@ -1526,8 +1548,8 @@
     const out = [];
     for (const row of tracks) {
       if (!Array.isArray(row) || row.length < 4) continue;
-      const title = String(row[0] || "").trim();
-      const artist = String(row[1] || "").trim();
+      const title = stripWikitext(row[0] || "");
+      const artist = stripWikitext(row[1] || "");
       const year = parseInt(String(row[2] || ""), 10);
       const peak = parseInt(String(row[3] || ""), 10);
       if (!title || !artist || !Number.isFinite(year) || !Number.isFinite(peak)) continue;

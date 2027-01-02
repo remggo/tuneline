@@ -2255,6 +2255,12 @@ html, body {
   border: 2px solid #FFFFFF;
 }
 
+.card-outcome-stamp.stolen {
+  background: #6E1B8E;
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+}
+
 @keyframes stampSlam {
   0%   { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1.55); }
   65%  { opacity: 1; transform: translateX(-50%) rotate(-1.2deg) scale(0.96); }
@@ -2470,6 +2476,7 @@ html, body {
 
 .reveal-details {
   width: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2807,6 +2814,11 @@ body.is-lobby-view .toast {
   .reveal-details {
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    max-height: calc(100dvh - 108px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
     gap: 6px;
   }
 }
@@ -2896,6 +2908,10 @@ body.is-lobby-view .toast {
   }
 
   .reveal-details {
+    min-height: 0;
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     gap: 5px;
   }
 
@@ -5090,6 +5106,18 @@ body.ios-focus-mode .board-header {
   color: #201547;
 }
 
+.auto-bonus-pill.is-objection-slow {
+  background: rgba(255, 200, 20, 0.18);
+  border: 1.5px solid rgba(255, 200, 20, 0.58);
+  color: #201547;
+}
+
+.auto-bonus-pill.is-objection-blocked {
+  background: #F3E8FF;
+  border: 1.5px solid rgba(110, 27, 142, 0.3);
+  color: #6E1B8E;
+}
+
 .reveal-badge.stolen {
   background: #F3E8FF;
   color: #6E1B8E;
@@ -5308,6 +5336,26 @@ body.ios-focus-mode .board-header {
   font-size: 12px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+}
+
+.objection-balance-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #F6F7FB;
+  border: 1px solid rgba(32, 21, 71, 0.14);
+  color: #201547;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.objection-balance-pill .tl-svg-icon {
+  color: #FFC814;
 }
 
 .objection-btn-primary {
@@ -5794,15 +5842,303 @@ body.ios-focus-mode .board-header {
   white-space: nowrap;
 }
 
-.pl-obj-chip.is-ok {
+.pl-obj-chip.is-ok,
+.pl-obj-chip.is-won {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid rgba(16, 185, 129, 0.42);
+}
+
+.pl-obj-chip.is-too-slow {
+  background: rgba(255, 200, 20, 0.22);
+  color: #201547;
+  border: 1px solid rgba(255, 200, 20, 0.65);
+}
+
+.pl-obj-chip.is-blocked {
   background: #F3E8FF;
   color: #6E1B8E;
-  border: 1px solid rgba(110, 27, 142, 0.3);
+  border: 1px solid rgba(110, 27, 142, 0.32);
 }
 
 .pl-obj-chip.is-fail {
-  background: #F1F3F9;
-  color: rgba(32, 21, 71, 0.68);
+  background: #FFF0F4;
+  color: #BE123C;
+  border: 1px solid rgba(248, 36, 91, 0.28);
+}
+
+/* Consolidated Reveal Einspruch Protocol Table */
+.pl-active-line {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pl-active-who {
+  font-size: 11px;
+  font-weight: 800;
+  color: #201547;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pl-objection-protocol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(32, 21, 71, 0.1);
+}
+
+.pl-obj-heading {
+  font-size: 10.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6E1B8E;
+}
+
+.pl-obj-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: #F6F7FB;
+  color: #201547;
+}
+
+.pl-obj-row.is-won {
+  background: #F3E8FF;
+  border: 1px solid rgba(110, 27, 142, 0.38);
+  color: #201547;
+}
+
+.pl-obj-row.is-too-slow {
+  background: rgba(255, 200, 20, 0.18);
+  border: 1px solid rgba(255, 200, 20, 0.55);
+}
+
+.pl-obj-row.is-blocked {
+  background: #F3E8FF;
+  border: 1px solid rgba(110, 27, 142, 0.25);
+}
+
+.pl-obj-row.is-fail {
+  background: #FFF0F4;
+  border: 1px solid rgba(248, 36, 91, 0.24);
+}
+
+.pl-obj-rank {
+  font-weight: 900;
+  font-size: 10.5px;
+  color: #6E1B8E;
+  min-width: 18px;
+}
+
+.pl-obj-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.18;
+}
+
+.pl-obj-name {
+  font-weight: 800;
+  color: #201547;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-obj-meta {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(32, 21, 71, 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-obj-time {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #201547;
+  white-space: nowrap;
+}
+
+.pl-obj-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.pl-obj-row.is-won .pl-obj-status {
+  background: #6E1B8E;
+  color: #FFFFFF;
+}
+
+.pl-obj-row.is-too-slow .pl-obj-status {
+  background: #FFC814;
+  color: #201547;
+}
+
+.pl-obj-row.is-blocked .pl-obj-status {
+  background: #FFFFFF;
+  color: #6E1B8E;
+  border: 1px solid rgba(110, 27, 142, 0.32);
+}
+
+.pl-obj-row.is-fail .pl-obj-status {
+  background: #F8245B;
+  color: #FFFFFF;
+}
+
+.pl-obj-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #6E1B8E;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .pl-obj-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .pl-obj-time {
+    grid-column: 2;
+    font-size: 10px;
+  }
+  .pl-obj-cost {
+    grid-column: 3;
+    font-size: 10px;
+  }
+}
+
+.active-placed-marker {
+  position: relative;
+  border: 2px solid #F8245B;
+  box-shadow: 0 6px 18px rgba(248, 36, 91, 0.2);
+}
+
+.active-placed-marker.is-obj-origin {
+  cursor: grab;
+  border-color: #6E1B8E;
+  box-shadow: 0 6px 18px rgba(110, 27, 142, 0.24);
+}
+
+.active-placed-marker.is-obj-draft {
+  cursor: grab;
+  border: 2.5px solid #6E1B8E;
+  box-shadow: 0 8px 22px rgba(110, 27, 142, 0.3);
+}
+
+.active-placed-marker.is-obj-ghost {
+  background: #F6F7FB !important;
+  border: 2px dashed rgba(110, 27, 142, 0.45);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  text-align: center;
+  cursor: not-allowed;
+}
+
+.active-placed-marker.is-obj-ghost .obj-ghost-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(32, 21, 71, 0.16);
+  color: #201547;
+  font-size: 10px;
+  font-weight: 800;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-placed-marker.is-obj-ghost .obj-ghost-blocked {
+  display: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #F8245B;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+
+.active-placed-marker.is-obj-ghost:hover .obj-ghost-blocked,
+.active-placed-marker.is-obj-ghost.drag-over-origin .obj-ghost-blocked {
+  display: inline-flex;
+  align-items: center;
+}
+
+.active-placed-marker.drag-over-origin {
+  opacity: 0.82;
+  border-style: dashed;
+  border-color: #F8245B;
+}
+
+.active-placed-pill {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(32, 21, 71, 0.92);
+  color: #FFC814;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.active-placed-pill.is-draft {
+  background: #6E1B8E;
+  color: #FFFFFF;
+}
+
+.active-placed-pill.is-locked-obj {
+  background: #201547;
+  color: #FFC814;
+  font-variant-numeric: tabular-nums;
+}
+
+.private-obj-slot-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #F3E8FF;
+  border: 1.5px dashed #6E1B8E;
+  color: #6E1B8E;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 /* Battle results compact interval + delta pills */

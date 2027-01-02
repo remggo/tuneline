@@ -2670,7 +2670,7 @@
         ]),
         el("p", {
           className: "tl-help-compact-text",
-          text: "Legt jemand eine Karte ab, kannst du innerhalb von 5 Sekunden 1 Extra einsetzen und die richtige Lücke auf deiner eigenen Zeitachse wählen. Liegt der aktive Spieler falsch und du richtig, klaust du die Karte direkt. Sonst ist dein 1 Extra verloren."
+          text: "Legt jemand eine Karte ab, kannst du ab 2 Extra geheim eine andere Lücke auf der Zeitachse des aktiven Spielers wählen. Der schnellste richtige Einspruch klaut die Karte in die eigene Zeitachse. Jeder Einspruch kostet 2 Extra – auch bei „Richtig, aber zu langsam“ oder Abpraller."
         })
       ]),
       el("div", { className: "tl-help-block" }, [

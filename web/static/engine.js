@@ -12,8 +12,9 @@
     "#8B5CF6", "#EC4899", "#0EA5E9", "#F97316"
   ];
   const DEFAULT_EMOJIS = ["🎧", "🎸", "🎤", "🎹", "🥁", "🎺", "💿", "⭐"];
+  const OBJECTION_COST = 2;
   const OBJECTION_WINDOW_MS = 5000;
-  const OBJECTION_CLAIM_EXTEND_MS = 10000;
+  const OBJECTION_CLAIM_EXTEND_MS = 8000;
   const SPECIAL_INTRO_MS = 1900;
   const SPECIAL_TOLERANCE_YEARS = 2;
   const EXACT_YEAR_PHRASES = [
@@ -488,18 +489,45 @@
     return rand < chance;
   }
 
+  function cleanWikiMarkup(raw) {
+    let s = String(raw || "");
+    if (!s || (!s.includes("[[") && !s.includes("]]"))) return s;
+    const genericSectionRe = /^(coverversion(en)?(\s+von\b.*)?|trivia|mitglieder|besetzung|rezeption|hintergrund|entstehung|musikvideo|geschichte|diskografie|chartplatzierungen|veröffentlichung|handlung|version\s+(von|aus|mit)\b.*|.*coverversion)$/i;
+    const resolveTarget = (target) => {
+      const t = String(target || "").trim();
+      const hashIdx = t.indexOf("#");
+      if (hashIdx === -1) return t;
+      const article = t.slice(0, hashIdx).trim();
+      const section = t.slice(hashIdx + 1).trim();
+      if (section && !genericSectionRe.test(section)) return section;
+      return article || section;
+    };
+    const unwrapInner = (inner) => {
+      const pipeIdx = String(inner || "").indexOf("|");
+      if (pipeIdx !== -1) {
+        const label = inner.slice(pipeIdx + 1).trim();
+        return label || resolveTarget(inner.slice(0, pipeIdx));
+      }
+      return resolveTarget(inner);
+    };
+    s = s.replace(/\[\[([^\]]+)\]\]/g, (_m, inner) => unwrapInner(inner));
+    s = s.replace(/\[\[([^\]]+)$/g, (_m, inner) => unwrapInner(inner));
+    s = s.replace(/\[\[|\]\]/g, "");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
   function songToClientJson(song) {
     const base = {
       id: song.id,
-      title: song.title || song.headline || "",
-      artist: song.artist || "",
+      title: cleanWikiMarkup(song.title || song.headline || ""),
+      artist: cleanWikiMarkup(song.artist || ""),
       year: song.year,
       eraHex: eraHexForYear(song.year),
       eraLabel: eraLabelForYear(song.year)
     };
     if (song.contentType === "HEADLINES") {
       base.contentType = "HEADLINES";
-      base.headline = song.headline || song.title || "";
+      base.headline = cleanWikiMarkup(song.headline || song.title || "");
       base.month = Number(song.month) || 1;
       base.monthLabel = song.monthLabel || "";
       base.category = song.category || "POLITICS";
@@ -1160,12 +1188,15 @@
       if (po.objections[playerId]) {
         return { ok: false, error: "Dein Einspruch ist bereits eingeloggt." };
       }
-      if (getExtraPoints(player) < 1) {
-        return { ok: false, error: "Für Einspruch! brauchst du mindestens 1 Extra-Punkt." };
+      if (getExtraPoints(player) < OBJECTION_COST) {
+        return { ok: false, error: `Für Einspruch! brauchst du mindestens ${OBJECTION_COST} Extra-Punkte.` };
       }
 
       const now = this.clockNowMs();
-      const nextDeadline = Math.max(po.deadlineMs, now + OBJECTION_CLAIM_EXTEND_MS);
+      const alreadyExtended = !!po.claimExtended;
+      const nextDeadline = alreadyExtended
+        ? po.deadlineMs
+        : Math.max(po.deadlineMs, now + OBJECTION_CLAIM_EXTEND_MS);
       const rem = Math.max(1000, nextDeadline - now);
       const nextClaimed = Object.assign({}, po.claimedPlayerIds, { [playerId]: true });
       const nextPassed = Object.assign({}, po.passedPlayerIds);
@@ -1173,6 +1204,7 @@
 
       const nextPo = Object.assign({}, po, {
         deadlineMs: nextDeadline,
+        claimExtended: true,
         claimedPlayerIds: nextClaimed,
         passedPlayerIds: nextPassed
       });
@@ -1186,8 +1218,10 @@
           running: true
         }
       });
-      this._startObjectionTimer(rem);
-      return { ok: true };
+      if (!alreadyExtended) {
+        this._startObjectionTimer(rem);
+      }
+      return { ok: true, deadlineMs: nextDeadline };
     }
 
     cancelClaimObjection(playerId) {
@@ -1214,6 +1248,10 @@
       if (playerId === po.activePlayerId) {
         return { ok: false, error: "Der aktive Spieler kann keinen Einspruch einlegen." };
       }
+      const activePlayer = this.state.players.find((p) => p.id === po.activePlayerId);
+      if (!activePlayer) {
+        return { ok: false, error: "Aktiver Spieler nicht gefunden." };
+      }
       const player = this.state.players.find((p) => p.id === playerId);
       if (!player) {
         return { ok: false, error: "Spieler nicht gefunden." };
@@ -1222,17 +1260,24 @@
         return { ok: false, error: "Du hast bereits Einspruch eingelegt." };
       }
       const extraBefore = getExtraPoints(player);
-      if (extraBefore < 1) {
-        return { ok: false, error: "Für Einspruch! brauchst du mindestens 1 Extra-Punkt." };
+      if (extraBefore < OBJECTION_COST) {
+        return { ok: false, error: `Für Einspruch! brauchst du mindestens ${OBJECTION_COST} Extra-Punkte.` };
       }
-      const clampedSlot = Math.max(0, Math.min(Number(slotIndex), player.timeline.length));
-      if (!Number.isFinite(clampedSlot)) {
+      const rawSlot = Number(slotIndex);
+      if (!Number.isFinite(rawSlot) || !Number.isInteger(rawSlot) || rawSlot < 0 || rawSlot > activePlayer.timeline.length) {
         return { ok: false, error: "Ungültige Einspruch-Lücke." };
       }
+      if (po.placedSlotIndex != null && rawSlot === po.placedSlotIndex) {
+        return { ok: false, error: "Wähle eine andere Lücke als der aktive Spieler." };
+      }
 
-      // Deduct 1 Extra stake immediately upon locking in the objection
+      const now = this.clockNowMs();
+      const elapsedMs = Math.max(0, now - (Number(po.startedAtMs) || now));
+      const nextExtra = Math.max(0, extraBefore - OBJECTION_COST);
+
+      // Deduct OBJECTION_COST (2 Extra) immediately upon locking in the objection
       const updatedPlayers = this.state.players.map((p) =>
-        p.id === playerId ? withExtraPoints(p, extraBefore - 1) : p
+        p.id === playerId ? withExtraPoints(p, nextExtra) : p
       );
 
       // Anti-Hedge: objecting voids an existing "HIT" (Schafft er) spectator bet from this turn
@@ -1248,9 +1293,11 @@
       const nextObjections = Object.assign({}, po.objections, {
         [playerId]: {
           playerId,
-          slotIndex: clampedSlot,
-          submittedAtMs: this.clockNowMs(),
-          stakeDeducted: true
+          slotIndex: rawSlot,
+          submittedAtMs: now,
+          elapsedMs,
+          stakeDeducted: true,
+          extraCost: OBJECTION_COST
         }
       });
 
@@ -1265,7 +1312,7 @@
       });
 
       this._maybeResolveObjectionEarly();
-      return { ok: true, slotIndex: clampedSlot, extraPoints: Math.max(0, extraBefore - 1) };
+      return { ok: true, slotIndex: rawSlot, elapsedMs, extraPoints: nextExtra };
     }
 
     passObjection(playerId) {
@@ -1999,7 +2046,7 @@
       const objectionOn = this.state.settings.objectionEnabled !== false && this.state.settings.gameMode === "CLASSIC";
       const eligibleIds = objectionOn
         ? this.state.players
-            .filter((p) => p.id !== activePlayer.id && getExtraPoints(p) >= 1)
+            .filter((p) => p.id !== activePlayer.id && getExtraPoints(p) >= OBJECTION_COST)
             .map((p) => p.id)
         : [];
 
@@ -2016,6 +2063,7 @@
         timedOut: !!timedOut,
         startedAtMs: now,
         deadlineMs: now + windowMs,
+        claimExtended: false,
         eligiblePlayerIds: eligibleIds,
         objections: {},
         claimedPlayerIds: {},
@@ -2224,52 +2272,94 @@
       const surePenaltyApplied = sureUsed && !isCorrect;
       const sureExtraDelta = sureBonusAwarded ? 1 : (surePenaltyApplied ? -1 : 0);
 
-      // Evaluate Einspruch! challengers (1 Extra stake already deducted upon submitObjection)
+      // Evaluate Einspruch! challengers on the ACTIVE PLAYER's timeline (before card insertion).
+      // Stake (OBJECTION_COST = 2 Extra) was already deducted upon submitObjection.
       const rawObjections = pendingObjection && pendingObjection.objections
         ? Object.values(pendingObjection.objections)
         : [];
-      const playerIdxMap = new Map(this.state.players.map((p, idx) => [p.id, idx]));
-      const sortedObjections = rawObjections.slice().sort((a, b) =>
-        ((a.submittedAtMs ?? Infinity) - (b.submittedAtMs ?? Infinity)) ||
-        ((playerIdxMap.get(a.playerId) ?? 0) - (playerIdxMap.get(b.playerId) ?? 0))
+      const refStartedAtMs = pendingObjection ? (Number(pendingObjection.startedAtMs) || 0) : 0;
+      const arrivalOrder = new Map(
+        pendingObjection && pendingObjection.objections
+          ? Object.keys(pendingObjection.objections).map((id, idx) => [id, idx])
+          : []
       );
+      const sortedObjections = rawObjections.slice().sort((a, b) => {
+        const ea = typeof a.elapsedMs === "number" ? a.elapsedMs : Math.max(0, (a.submittedAtMs ?? Infinity) - refStartedAtMs);
+        const eb = typeof b.elapsedMs === "number" ? b.elapsedMs : Math.max(0, (b.submittedAtMs ?? Infinity) - refStartedAtMs);
+        return (ea - eb) ||
+          ((a.submittedAtMs ?? Infinity) - (b.submittedAtMs ?? Infinity)) ||
+          ((arrivalOrder.get(a.playerId) ?? 0) - (arrivalOrder.get(b.playerId) ?? 0));
+      });
 
       let stolenByPlayerId = null;
       let stolenByPlayerName = null;
       let stolenSlotIndex = null;
 
-      const challengerOutcomes = sortedObjections.map((obj) => {
+      const evaluatedObjections = sortedObjections.map((obj) => {
         const ch = this.state.players.find((p) => p.id === obj.playerId);
         if (!ch) return null;
-        const cTl = ch.timeline;
-        const cSlot = Math.max(0, Math.min(obj.slotIndex, cTl.length));
-        const cPlacementContext = computePlacementContext(cTl, cSlot, song.year);
+        const cSlot = Math.max(0, Math.min(Number(obj.slotIndex), tl.length));
+        const cPlacementContext = computePlacementContext(tl, cSlot, song.year);
         const slotMatches = cPlacementContext.isCorrect;
+        const elapsedMs = typeof obj.elapsedMs === "number"
+          ? Math.max(0, obj.elapsedMs)
+          : Math.max(0, (Number(obj.submittedAtMs) || refStartedAtMs) - refStartedAtMs);
+        let outcome = "WRONG";
         let stoleCard = false;
-        if (!isCorrect && slotMatches && !stolenByPlayerId) {
-          stoleCard = true;
-          stolenByPlayerId = ch.id;
-          stolenByPlayerName = ch.name;
-          stolenSlotIndex = cSlot;
+        if (isCorrect) {
+          outcome = "BLOCKED";
+        } else if (slotMatches) {
+          if (!stolenByPlayerId) {
+            outcome = "WON_STEAL";
+            stoleCard = true;
+            stolenByPlayerId = ch.id;
+            stolenByPlayerName = ch.name;
+            stolenSlotIndex = cSlot;
+          } else {
+            outcome = "TOO_SLOW";
+          }
         }
         return {
           playerId: ch.id,
           playerName: ch.name,
+          chosenSlotIndex: cSlot,
+          leftNeighborYear: cPlacementContext.leftNeighborYear,
+          rightNeighborYear: cPlacementContext.rightNeighborYear,
+          intervalLabel: formatInterval(cPlacementContext.leftNeighborYear, cPlacementContext.rightNeighborYear, false),
+          elapsedMs,
+          isCorrect: slotMatches,
+          outcome,
+          extraCost: OBJECTION_COST,
+          // Compatibility fields for existing UI helpers
           slotIndex: cSlot,
           correctSlot: slotMatches,
           stoleCard,
-          extraDelta: -1,
+          extraDelta: -OBJECTION_COST,
           placementContext: cPlacementContext
         };
       }).filter(Boolean);
 
-      const objectionOutcome = challengerOutcomes.length > 0
+      const objectionResults = evaluatedObjections.map((e) => ({
+        playerId: e.playerId,
+        playerName: e.playerName,
+        chosenSlotIndex: e.chosenSlotIndex,
+        leftNeighborYear: e.leftNeighborYear,
+        rightNeighborYear: e.rightNeighborYear,
+        intervalLabel: e.intervalLabel,
+        elapsedMs: e.elapsedMs,
+        isCorrect: e.isCorrect,
+        outcome: e.outcome,
+        extraCost: OBJECTION_COST
+      }));
+
+      const objectionOutcome = evaluatedObjections.length > 0
         ? {
             hadObjections: true,
+            cost: OBJECTION_COST,
             stolenByPlayerId,
             stolenByPlayerName,
             stolenSlotIndex,
-            challengers: challengerOutcomes
+            challengers: evaluatedObjections
           }
         : null;
 
@@ -2318,7 +2408,7 @@
         battleBlackout: false,
         sureFailed: surePenaltyApplied,
         sureWon: sureBonusAwarded,
-        objectionBlocked: isCorrect && challengerOutcomes.length >= 1,
+        objectionBlocked: isCorrect && evaluatedObjections.length >= 1,
         timedOut: clamped == null,
         needleHit: isNeedleContext,
         doubtersProvenWrong,
@@ -2351,6 +2441,7 @@
         surePenaltyApplied,
         sureExtraDelta,
         objectionOutcome,
+        objectionResults,
         stolenByPlayerId,
         stolenByPlayerName,
         spectatorBetOutcomes,
@@ -2371,11 +2462,10 @@
             correctStreak: nextActiveStreak
           }), nextExtra);
         }
-        if (stolenByPlayerId && p.id === stolenByPlayerId && stolenSlotIndex != null) {
-          const nextTl = p.timeline.slice();
-          nextTl.splice(stolenSlotIndex, 0, song);
+        if (stolenByPlayerId && p.id === stolenByPlayerId) {
+          const inserted = insertSortedByYear(p.timeline, song);
           return withExtraPoints(Object.assign({}, p, {
-            timeline: nextTl,
+            timeline: inserted.timeline,
             correctPlacements: p.correctPlacements + 1,
             correctStreak: (Number(p.correctStreak) || 0) + 1
           }), getExtraPoints(p) + betGain);
@@ -2454,25 +2544,33 @@
       const viewerPlayer = viewerPlayerId ? (st.players.find((p) => p.id === viewerPlayerId) || null) : null;
       const myBet = viewerPlayerId && st.spectatorBets ? (st.spectatorBets[viewerPlayerId] || null) : null;
       const po = st.phase === "TURN_OBJECTION" ? st.pendingObjection : null;
+      const myObjRaw = (po && viewerPlayerId && po.objections && po.objections[viewerPlayerId])
+        ? po.objections[viewerPlayerId]
+        : null;
+      const myObjection = myObjRaw
+        ? { slotIndex: myObjRaw.slotIndex, elapsedMs: myObjRaw.elapsedMs }
+        : null;
       const objectionClient = po ? {
         activePlayerId: po.activePlayerId,
         activePlayerName: (st.players.find((p) => p.id === po.activePlayerId) || {}).name || (active ? active.name : ""),
+        activeSlotIndex: po.placedSlotIndex,
         placedSlotIndex: po.placedSlotIndex,
+        objectionStartedAtMs: po.startedAtMs,
         deadlineMs: po.deadlineMs,
         remainingMs: Math.max(0, po.deadlineMs - this.clockNowMs()),
         totalMs: st.timer.totalMs || this.objectionWindowMs,
+        cost: OBJECTION_COST,
         canObject: Boolean(
           viewerPlayer &&
           viewerPlayer.id !== po.activePlayerId &&
-          getExtraPoints(viewerPlayer) >= 1 &&
+          getExtraPoints(viewerPlayer) >= OBJECTION_COST &&
           !po.objections[viewerPlayer.id] &&
           !po.passedPlayerIds[viewerPlayer.id]
         ),
         hasClaimed: !!(viewerPlayerId && po.claimedPlayerIds && po.claimedPlayerIds[viewerPlayerId]),
-        hasObjected: !!(viewerPlayerId && po.objections && po.objections[viewerPlayerId]),
-        myObjectionSlot: (viewerPlayerId && po.objections && po.objections[viewerPlayerId])
-          ? po.objections[viewerPlayerId].slotIndex
-          : null,
+        hasObjected: !!myObjection,
+        myObjection,
+        myObjectionSlot: myObjection ? myObjection.slotIndex : null,
         hasPassed: !!(viewerPlayerId && po.passedPlayerIds && po.passedPlayerIds[viewerPlayerId]),
         objectionCount: Object.keys(po.objections || {}).length,
         eligibleCount: (po.eligiblePlayerIds || []).length
@@ -2647,6 +2745,7 @@
           surePenaltyApplied: !!st.reveal.surePenaltyApplied,
           sureExtraDelta: Number(st.reveal.sureExtraDelta) || 0,
           objectionOutcome: st.reveal.objectionOutcome || null,
+          objectionResults: Array.isArray(st.reveal.objectionResults) ? st.reveal.objectionResults : [],
           stolenByPlayerId: st.reveal.stolenByPlayerId || null,
           stolenByPlayerName: st.reveal.stolenByPlayerName || null,
           spectatorBetOutcomes: Array.isArray(st.reveal.spectatorBetOutcomes) ? st.reveal.spectatorBetOutcomes : [],
@@ -2714,12 +2813,15 @@
         case "/api/special/continue":
           return this.advanceSpecialIntro();
         case "/api/objection/claim":
+        case "START_OBJECTION_DRAG":
           return this.claimObjection(req.playerId);
         case "/api/objection/cancel":
           return this.cancelClaimObjection(req.playerId);
         case "/api/objection":
+        case "PLACE_OBJECTION_SLOT":
           return this.submitObjection(req.playerId, req.slotIndex);
         case "/api/objection/pass":
+        case "PASS_OBJECTION":
           return this.passObjection(req.playerId);
         case "/api/unplace":
           return this.unplaceBattleCard(req.playerId);
@@ -2750,7 +2852,9 @@
 
   const exported = {
     WebGameEngine,
+    OBJECTION_COST,
     OBJECTION_WINDOW_MS,
+    OBJECTION_CLAIM_EXTEND_MS,
     SPECIAL_INTRO_MS,
     SPECIAL_TOLERANCE_YEARS,
     EXACT_YEAR_PHRASES,

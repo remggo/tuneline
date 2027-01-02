@@ -1638,7 +1638,7 @@
 
   const SVG_EXACT_YEAR_REWARD = renderExactYearRewardSvg({ size: 96 });
 
-  const SVG_FEATURE_OBJECTION = `<svg id="svg-feature-objection" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Einspruch Aktion Animation: Karte gegen 1 Extra klauen">
+  const SVG_FEATURE_OBJECTION = `<svg id="svg-feature-objection" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 124" width="180" height="124" role="img" aria-label="Einspruch Aktion Animation: Karte gegen 2 Extra klauen">
   <style>
     #svg-feature-objection .obj-card {
       transform-origin: 75px 86px;
@@ -1763,7 +1763,7 @@
   <g class="obj-cost">
     <rect x="96" y="16" width="34" height="16" rx="8" fill="#201547" />
     <path d="M 105 19.6 L 106.2 22.1 L 108.9 22.4 L 106.9 24.3 L 107.4 27 L 105 25.6 L 102.6 27 L 103.1 24.3 L 101.1 22.4 L 103.8 22.1 Z" fill="#FFC814" />
-    <text x="119.5" y="27.3" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">-1</text>
+    <text x="119.5" y="27.3" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="800">-2</text>
   </g>
   <g class="obj-shield">
     <path d="M 147 11 L 158 15.6 V 23.2 C 158 29.5 153.2 33.8 147 36.2 C 140.8 33.8 136 29.5 136 23.2 V 15.6 Z" fill="#F8245B" stroke="#201547" stroke-width="2.2" stroke-linejoin="round" />

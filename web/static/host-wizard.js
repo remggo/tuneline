@@ -1435,7 +1435,7 @@
         rows.push(makeInfoRow("Hörproben-Länge", `${rules.snippetDurationSec} Sekunden`));
       }
       rows.push(makeInfoRow("Nadelöhr & Sicher! (Extra)", rules.enableBonusMechanics ? "Aktiv" : "Aus"));
-      rows.push(makeInfoRow("Einspruch! (Kartenklau)", rules.objectionEnabled ? "Aktiv (1 Extra)" : "Aus"));
+      rows.push(makeInfoRow("Einspruch! (Kartenklau)", rules.objectionEnabled ? "Aktiv (2 Extra)" : "Aus"));
       rows.push(makeInfoRow("Zuschauer-Wette", rules.spectatorBetsEnabled ? "Aktiv (+1 Extra)" : "Aus"));
       rows.push(makeInfoRow("Jahrzehnte-Filter", decades === "Alle" ? "Alle Jahrzehnte" : decades));
       rows.push(makeInfoRow("Extrapunkte & Moduswechsel bestätigen", rules.allowActivePlayerBonusCheck ? "Aktiv" : "Nur Host"));
@@ -1722,10 +1722,10 @@
     if (advancedOpen) {
       const switchItems = [
         makeSwitchRow(
-          "Einspruch! (Kartenklau, 1 Extra)",
+          "Einspruch! (Kartenklau, 2 Extra)",
           rules.objectionEnabled,
           (val) => onChange({ objectionEnabled: val }),
-          "Im Klassisch-Modus ab 1 Extra Karte vom aktiven Spieler klauen"
+          "Im Klassisch-Modus ab 2 Extra Karte vom aktiven Spieler wegschnappen"
         ),
         makeSwitchRow(
           "Zuschauer-Wette (+1 Extra)",

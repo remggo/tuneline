@@ -1812,11 +1812,15 @@ test("Unified Extra currency: start at 0, Sicher! (+1 / −1) in Classic & Battl
     assert.equal(betWin.won, true);
     assert.equal(betWin.extraDelta, 1);
 
-    // 2. Sicher! with extraPoints = 1: hit -> +1 Extra (net 1 -> 2, plus Nadelöhr +1 and manual +3 = 6 total)
+    // 2. Sicher! with extraPoints = 1: hit -> +1 Extra; Einspruch! requires 2 Extra so TURN_OBJECTION MUST stay skipped at 1 Extra!
     engine.nextTurn();
     engine.state.activePlayerIndex = engine.state.players.findIndex((p) => p.id === others1[0].id);
     const apSureHit = engine.getActivePlayer();
     assert.equal(apSureHit.extraPoints, 1, "Previous spectator bet immediately unlocks Sicher!");
+    getP(ap1.id).extraPoints = 2;
+    getP(ap1.id).bonusPoints = 2;
+    getP(others1[1].id).extraPoints = 1;
+    getP(others1[1].id).bonusPoints = 1;
     apSureHit.timeline = [
       { id: "sh1", title: "A", artist: "X", year: 1988 },
       { id: "sh2", title: "B", artist: "Y", year: 1990 }
@@ -1826,16 +1830,19 @@ test("Unified Extra currency: start at 0, Sicher! (+1 / −1) in Classic & Battl
     assert.equal(engine.handleRpc("/api/sure", { playerId: apSureHit.id, active: true }).ok, true);
     assert.equal(engine.placeCard(apSureHit.id, 1).ok, true);
 
-    // ap1 has 1 Extra -> TURN_OBJECTION opens! Verify anti-spoiler during TURN_OBJECTION.
+    // ap1 has 2 Extra -> TURN_OBJECTION opens! others1[1] only has 1 Extra -> CANNOT object!
     assert.equal(engine.state.phase, "TURN_OBJECTION");
     const objSnap = engine.buildClientState(ap1.id);
     assert.equal(objSnap.mysteryCard, null, "Music mode MUST keep mysteryCard null during TURN_OBJECTION");
     assert.equal(objSnap.reveal, null, "Reveal MUST stay null during TURN_OBJECTION");
     assert.equal(objSnap.objection.canObject, true);
-    assert.equal(engine.buildClientState(others1[1].id).objection.canObject, false, "Player with 0 Extra cannot object");
-    assert.equal(engine.handleRpc("/api/objection", { playerId: others1[1].id, slotIndex: 0 }).ok, false, "Host rejects Einspruch at 0 Extra");
+    assert.equal(objSnap.objection.cost, 2);
+    assert.equal(objSnap.objection.activeSlotIndex, 1);
+    assert.equal(engine.buildClientState(others1[1].id).objection.canObject, false, "Player with 1 Extra cannot object (requires 2)");
+    assert.equal(engine.handleRpc("/api/objection", { playerId: others1[1].id, slotIndex: 0 }).ok, false, "Host rejects Einspruch at 1 Extra");
+    assert.equal(engine.handleRpc("/api/objection", { playerId: ap1.id, slotIndex: 1 }).ok, false, "Host rejects Einspruch at active player's original slot");
 
-    // Case A: ap1 objects even though active player was RIGHT -> active keeps card (+1 Nadelöhr +1 Sicher!), ap1 loses 1 Extra!
+    // Case A: ap1 objects even though active player was RIGHT -> active keeps card (+1 Nadelöhr +1 Sicher!), ap1 gets BLOCKED (−2 Extra)!
     assert.equal(engine.handleRpc("/api/objection/claim", { playerId: ap1.id }).ok, true);
     assert.equal(engine.handleRpc("/api/objection", { playerId: ap1.id, slotIndex: 0 }).ok, true);
     assert.equal(engine.state.phase, "TURN_REVEALED");
@@ -1845,43 +1852,57 @@ test("Unified Extra currency: start at 0, Sicher! (+1 / −1) in Classic & Battl
     assert.equal(revCaseA.surePenaltyApplied, false);
     assert.equal(revCaseA.needleBonusAwarded, true);
     assert.equal(revCaseA.stolenByPlayerId, null);
+    assert.equal(revCaseA.objectionResults.length, 1);
+    assert.equal(revCaseA.objectionResults[0].outcome, "BLOCKED");
+    assert.equal(revCaseA.objectionResults[0].extraCost, 2);
     assert.equal(getP(apSureHit.id).extraPoints, 3, "Started 1 + Nadelöhr 1 + Sicher! 1 = 3");
-    assert.equal(getP(ap1.id).extraPoints, 0, "Case A: challenger loses 1 Extra when active player was right");
+    assert.equal(getP(ap1.id).extraPoints, 0, "Case A: challenger loses 2 Extra when active player was right");
 
     // Manual Title + Artist (+3) stacks cleanly on top
     engine.setBonusConfirmation(apSureHit.id, true, true);
     assert.equal(getP(apSureHit.id).extraPoints, 6);
 
-    // 3. Sicher! miss: extraPoints = 1 -> 0 (never negative) + Case B Einspruch steals card + Anti-Hedge voids HIT bet!
+    // 3. Sicher! miss + Case B: p2 & p3 BOTH secretly pick SAME correct slot on ACTIVE PLAYER's timeline!
+    // p2 submits first (WON_STEAL), p3 submits second (TOO_SLOW) -> winner inserted chronologically in OWN timeline!
     engine.nextTurn();
     getP(p1.id).extraPoints = 1;
     getP(p1.id).bonusPoints = 1;
-    getP(p2.id).extraPoints = 2;
-    getP(p2.id).bonusPoints = 2;
-    getP(p3.id).extraPoints = 1;
-    getP(p3.id).bonusPoints = 1;
+    getP(p2.id).extraPoints = 3;
+    getP(p2.id).bonusPoints = 3;
+    getP(p3.id).extraPoints = 2;
+    getP(p3.id).bonusPoints = 2;
     engine.state.activePlayerIndex = engine.state.players.findIndex((p) => p.id === p1.id);
-    getP(p1.id).timeline = [{ id: "m1", title: "T", artist: "A", year: 1990 }];
-    getP(p2.id).timeline = [
-      { id: "m2a", title: "T", artist: "A", year: 1995 },
-      { id: "m2b", title: "T", artist: "A", year: 2010 }
+    getP(p1.id).timeline = [
+      { id: "m1a", title: "T", artist: "A", year: 1990 },
+      { id: "m1b", title: "T", artist: "A", year: 2010 }
     ];
-    getP(p3.id).timeline = [{ id: "m3a", title: "T", artist: "A", year: 1980 }];
+    getP(p2.id).timeline = [
+      { id: "m2a", title: "T", artist: "A", year: 1980 },
+      { id: "m2b", title: "T", artist: "A", year: 2020 }
+    ];
+    getP(p3.id).timeline = [{ id: "m3a", title: "T", artist: "A", year: 1985 }];
     engine.state.currentMysterySong = { id: "stealCard", title: "Steal", artist: "Band", year: 2005 };
     engine.state.phase = "TURN_ACTIVE";
 
     // p2 places a HIT bet (will be voided by Anti-Hedge when p2 objects!)
     assert.equal(engine.handleRpc("/api/bet", { playerId: p2.id, pick: "HIT" }).ok, true);
-    // p1 activates Sicher! and places WRONGLY (2005 before 1990)
+    // p1 activates Sicher! and places WRONGLY at slot 0 (2005 before 1990)
     assert.equal(engine.handleRpc("/api/sure", { playerId: p1.id, active: true }).ok, true);
     assert.equal(engine.placeCard(p1.id, 0).ok, true);
     assert.equal(engine.state.phase, "TURN_OBJECTION");
 
-    // p2 objects at RIGHT slot (between 1995 and 2010 = slot 1); p3 objects at WRONG slot (before 1980 = slot 0)
-    assert.equal(engine.handleRpc("/api/objection/claim", { playerId: p2.id }).ok, true);
-    assert.equal(engine.handleRpc("/api/objection", { playerId: p2.id, slotIndex: 1 }).ok, true);
+    // p2 claims and picks slot 1 (1990–2010 on p1's timeline)
+    assert.equal(engine.handleRpc("START_OBJECTION_DRAG", { playerId: p2.id }).ok, true);
+    const p3ViewDuringObj = engine.buildClientState(p3.id);
+    assert.equal(p3ViewDuringObj.objection.myObjection, null, "p3 must not see p2's secret choice");
+    assert.equal(engine.handleRpc("PLACE_OBJECTION_SLOT", { playerId: p2.id, slotIndex: 1 }).ok, true);
+    const p3ViewAfterP2 = engine.buildClientState(p3.id);
+    assert.equal(p3ViewAfterP2.objection.myObjection, null, "p3 still sees zero position data about p2");
+    assert.equal(p3ViewAfterP2.objection.objectionCount, 1);
+
+    // p3 ALSO secretly picks slot 1 (same slot allowed!) — slower than p2 -> TOO_SLOW
     assert.equal(engine.handleRpc("/api/objection/claim", { playerId: p3.id }).ok, true);
-    assert.equal(engine.handleRpc("/api/objection", { playerId: p3.id, slotIndex: 0 }).ok, true);
+    assert.equal(engine.handleRpc("/api/objection", { playerId: p3.id, slotIndex: 1 }).ok, true);
 
     assert.equal(engine.state.phase, "TURN_REVEALED");
     const revCaseB = engine.buildClientState(p2.id).reveal;
@@ -1889,36 +1910,50 @@ test("Unified Extra currency: start at 0, Sicher! (+1 / −1) in Classic & Battl
     assert.equal(revCaseB.surePenaltyApplied, true);
     assert.equal(revCaseB.stolenByPlayerId, p2.id);
     assert.equal(revCaseB.stolenByPlayerName, "Bob");
+    assert.equal(revCaseB.objectionResults.length, 2);
+    assert.equal(revCaseB.objectionResults[0].playerId, p2.id);
+    assert.equal(revCaseB.objectionResults[0].outcome, "WON_STEAL");
+    assert.equal(revCaseB.objectionResults[0].intervalLabel, "1990 – 2010");
+    assert.equal(revCaseB.objectionResults[0].extraCost, 2);
+    assert.equal(revCaseB.objectionResults[1].playerId, p3.id);
+    assert.equal(revCaseB.objectionResults[1].outcome, "TOO_SLOW");
+    assert.equal(revCaseB.objectionResults[1].isCorrect, true);
+    assert.equal(revCaseB.objectionResults[1].extraCost, 2);
     assert.equal(getP(p1.id).extraPoints, 0, "p1 lost 1 Extra on Sicher! miss (1 -> 0)");
-    assert.equal(getP(p2.id).extraPoints, 1, "p2 paid 1 Extra to steal card (2 -> 1); HIT bet voided by Anti-Hedge");
-    assert.equal(getP(p2.id).timeline.some((c) => c.id === "stealCard"), true, "Stealer receives card in timeline");
-    assert.equal(getP(p3.id).extraPoints, 0, "p3 lost 1 Extra for failed Einspruch");
+    assert.equal(getP(p2.id).extraPoints, 1, "p2 paid 2 Extra to steal card (3 -> 1); HIT bet voided by Anti-Hedge");
+    assert.deepEqual(getP(p2.id).timeline.map((c) => c.year), [1980, 2005, 2020], "Winner receives card sorted chronologically in OWN timeline");
+    assert.equal(getP(p3.id).extraPoints, 0, "p3 paid 2 Extra for TOO_SLOW Einspruch (2 -> 0)");
     const p2BetRes = revCaseB.spectatorBetOutcomes.find((b) => b.playerId === p2.id);
     assert.equal(p2BetRes.voidedByObjection, true, "Anti-Hedge MUST void HIT bet when player submits Einspruch!");
     assert.equal(p2BetRes.won, false);
 
-    // 4. Case C: Active wrong AND challenger wrong -> card discarded, challenger loses 1 Extra
+    // 4. Case C: Active wrong AND challenger wrong -> card discarded, challenger gets WRONG (−2 Extra)
     engine.nextTurn();
     getP(p1.id).extraPoints = 0;
     getP(p1.id).bonusPoints = 0;
-    getP(p2.id).extraPoints = 1;
-    getP(p2.id).bonusPoints = 1;
+    getP(p2.id).extraPoints = 2;
+    getP(p2.id).bonusPoints = 2;
     getP(p3.id).extraPoints = 0;
     getP(p3.id).bonusPoints = 0;
     engine.state.activePlayerIndex = engine.state.players.findIndex((p) => p.id === p1.id);
-    getP(p1.id).timeline = [{ id: "c1", title: "T", artist: "A", year: 1990 }];
-    getP(p2.id).timeline = [{ id: "c2", title: "T", artist: "A", year: 1995 }];
+    getP(p1.id).timeline = [
+      { id: "c1", title: "T", artist: "A", year: 1990 },
+      { id: "c2", title: "T", artist: "A", year: 2000 }
+    ];
+    getP(p2.id).timeline = [{ id: "c3", title: "T", artist: "A", year: 1995 }];
     engine.state.currentMysterySong = { id: "discardCard", title: "Discard", artist: "Band", year: 2012 };
     engine.state.phase = "TURN_ACTIVE";
     engine.placeCard(p1.id, 0); // Wrong (2012 before 1990)
     assert.equal(engine.state.phase, "TURN_OBJECTION");
     assert.equal(engine.handleRpc("/api/objection/claim", { playerId: p2.id }).ok, true);
-    assert.equal(engine.handleRpc("/api/objection", { playerId: p2.id, slotIndex: 0 }).ok, true); // Wrong (2012 before 1995)
+    assert.equal(engine.handleRpc("/api/objection", { playerId: p2.id, slotIndex: 1 }).ok, true); // Wrong (2012 between 1990 and 2000)
     assert.equal(engine.state.phase, "TURN_REVEALED");
     const revCaseC = engine.buildClientState(p2.id).reveal;
     assert.equal(revCaseC.stolenByPlayerId, null);
+    assert.equal(revCaseC.objectionResults[0].outcome, "WRONG");
+    assert.equal(revCaseC.objectionResults[0].extraCost, 2);
     assert.equal(getP(p2.id).timeline.some((c) => c.id === "discardCard"), false);
-    assert.equal(getP(p2.id).extraPoints, 0, "Case C: failed challenger loses 1 Extra");
+    assert.equal(getP(p2.id).extraPoints, 0, "Case C: failed challenger loses 2 Extra");
 
     // 5. Battle mode: unified Extra currency, secret during TURN_ACTIVE, +1 win / −1 miss
     engine.returnToLobby();
@@ -2121,7 +2156,7 @@ test("New SVGs, removed Headline category-bonus UI copy, and compact landscape C
   assert.ok(wizardJs.includes("Exaktes Jahr (+1)"));
   assert.ok(wizardJs.includes("Nur Einordnen"));
   assert.ok(wizardJs.includes("Nadelöhr & Sicher! (Extra)"));
-  assert.ok(wizardJs.includes("Einspruch! (Kartenklau, 1 Extra)"));
+  assert.ok(wizardJs.includes("Einspruch! (Kartenklau, 2 Extra)"));
 
   // HTML + CSS + UI copy hooks for unified Extra Sicher!, Einspruch!, Zuschauer-Wette, Nadelöhr & Reveal badges
   for (const id of [
@@ -2137,10 +2172,12 @@ test("New SVGs, removed Headline category-bonus UI copy, and compact landscape C
   assert.ok(appJs.includes("Sicher! (+1 / −1)"));
   assert.ok(appJs.includes("Sicher! +1 Extra"));
   assert.ok(appJs.includes("Sicher! −1 Extra"));
-  assert.ok(appJs.includes("klaut die Karte! (−1 Extra)"));
-  assert.ok(appJs.includes("Einspruch daneben (−1 Extra)"));
+  assert.ok(appJs.includes("Klaut die Karte"));
+  assert.ok(appJs.includes("Zu langsam"));
+  assert.ok(appJs.includes("Abgeprallt"));
+  assert.ok(appJs.includes("Daneben"));
   assert.ok(appJs.includes("Wette richtig +1 Extra"));
-  assert.ok(indexHtml.includes("Einspruch! (1 Extra)"));
+  assert.ok(indexHtml.includes("Einspruch! (−2 "));
   assert.ok(indexHtml.includes("Tipp (+1 Extra):"));
   assert.match(mainCss, /\.sure-chip-btn\.is-active\s*\{[^}]*background:\s*#F8245B;/);
   assert.match(mainCss, /\.sure-chip-btn:disabled\s*\{[^}]*opacity:\s*0\.55;/);
@@ -2308,8 +2345,8 @@ test("Reaction Engine 13-level priority cascade, non-repeating rotation & shared
     const hlObjSnap = engine.buildClientState(others[0].id);
     assert.equal(hlObjSnap.mysteryCard.year, undefined, "Headline year MUST remain hidden during TURN_OBJECTION");
 
-    // Challenger steals between 1982 & 1989 (slot 1)
-    assert.equal(engine.submitObjection(others[0].id, 1).ok, true);
+    // Challenger steals at slot 0 (before 1989) on ACTIVE PLAYER's timeline (1989, 1995)
+    assert.equal(engine.submitObjection(others[0].id, 0).ok, true);
     assert.equal(engine.state.phase, "TURN_REVEALED");
     const snapA = engine.buildClientState(active.id);
     const snapB = engine.buildClientState(others[0].id);
@@ -2319,9 +2356,12 @@ test("Reaction Engine 13-level priority cascade, non-repeating rotation & shared
     assert.equal(snapA.reveal.placementContext.leftNeighborYear, 1989);
     assert.equal(snapA.reveal.placementContext.rightNeighborYear, 1995);
     assert.equal(snapA.reveal.placementContext.yearDelta, -2);
-    assert.equal(snapA.reveal.objectionOutcome.challengers[0].placementContext.leftNeighborYear, 1982);
-    assert.equal(snapA.reveal.objectionOutcome.challengers[0].placementContext.rightNeighborYear, 1989);
-    assert.equal(snapA.reveal.objectionOutcome.challengers[0].placementContext.isCorrect, true);
+    assert.equal(snapA.reveal.objectionResults[0].leftNeighborYear, null);
+    assert.equal(snapA.reveal.objectionResults[0].rightNeighborYear, 1989);
+    assert.equal(snapA.reveal.objectionResults[0].intervalLabel, "Vor 1989");
+    assert.equal(snapA.reveal.objectionResults[0].outcome, "WON_STEAL");
+    assert.equal(snapA.reveal.objectionResults[0].isCorrect, true);
+    assert.equal(snapA.reveal.objectionResults[0].extraCost, 2);
 
     // Non-repeating comment index rotation on host
     const firstIdx = engine._buildReaction("STANDARD_HIT", {}).commentIndex;
@@ -3433,14 +3473,16 @@ test("Einspruch! exports #svg-feature-objection (180x124) & #svg-action-objectio
   assert.ok(appJs.includes("btnObjectionStartIcon"));
   assert.ok(appJs.includes("SVG_ACTION_OBJECTION"));
 
+  assert.ok(icons.SVG_FEATURE_OBJECTION.includes("-2"));
   assert.ok(tutJs.includes("SVG_FEATURE_OBJECTION"));
   assert.ok(tutJs.includes("tl-tut-objection-card"));
   assert.ok(tutJs.includes("Einspruch! – Karten klauen"));
-  assert.ok(tutJs.includes("deiner eigenen Zeitachse"));
+  assert.ok(tutJs.includes("Zeitachse des aktiven Spielers"));
 
   assert.ok(hostUiJs.includes("svg-action-objection-help"));
   assert.ok(hostUiJs.includes("tl-help-block-objection"));
   assert.ok(hostUiJs.includes("Einspruch! (Klassisch)"));
+  assert.ok(hostUiJs.includes("2 Extra"));
 
   assert.ok(mainCss.includes(".objection-action-svg-slot"));
   assert.ok(tutCss.includes(".tl-tut-objection-card"));
@@ -3488,4 +3530,63 @@ test("Sicher! & Nadelöhr export 180x124 animated SVGs and all feature help bloc
   assert.ok(hostCss.includes(".tl-help-block-needle"));
   assert.ok(hostCss.includes(".tl-help-block-special"));
 });
+
+test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, formatPossessive, singular Punkt, and clean markup", () => {
+  const wm = require("../web/static/wikidata-music.js");
+  const html = fs.readFileSync(path.resolve("web/index.html"), "utf8");
+  const appJs = fs.readFileSync(path.resolve("web/app.js"), "utf8");
+  const mainCss = fs.readFileSync(path.resolve("web/styles.css"), "utf8");
+
+  // stripWikitext handles piped links, # section links, unclosed links, generic sections, and stray brackets
+  assert.equal(wm.stripWikitext("[[Ziel|Anzeige]]"), "Anzeige");
+  assert.equal(wm.stripWikitext("[[The E.N.D.#I Gotta Feeling]]"), "I Gotta Feeling");
+  assert.equal(wm.stripWikitext("[[The E.N.D.#I Gotta Feeling"), "I Gotta Feeling");
+  assert.equal(wm.stripWikitext("[[Artikel#]]"), "Artikel");
+  assert.equal(wm.stripWikitext("[[Out of the Dark#Coverversionen"), "Out of the Dark");
+  assert.equal(wm.stripWikitext("[[Ain’t Nobody#Coverversion von Felix Jaehn feat. Jasmine Thompson"), "Ain’t Nobody");
+  assert.equal(wm.stripWikitext("[[Satellite"), "Satellite");
+  assert.equal(wm.stripWikitext("KitschKrieg feat. [[Blumengarten (Musikduo)"), "KitschKrieg feat. Blumengarten (Musikduo)");
+
+  // Bundled chart datasets must contain zero raw [[ or ]] Wikipedia link markup in title/artist
+  const chartsDir = path.resolve("web/decks/charts");
+  for (const file of fs.readdirSync(chartsDir)) {
+    if (!file.endsWith(".json")) continue;
+    const data = JSON.parse(fs.readFileSync(path.join(chartsDir, file), "utf8"));
+    for (const row of (data.tracks || [])) {
+      assert.equal(/\[\[|\]\]/.test(String(row[0] || "")), false, `${file} title has wiki markup: ${row[0]}`);
+      assert.equal(/\[\[|\]\]/.test(String(row[1] || "")), false, `${file} artist has wiki markup: ${row[1]}`);
+    }
+  }
+
+  // Phase 1 & Phase 2 HTML/JS/CSS hooks (draft-before-lock, top #objectionBar, no bottom #confirmBar during Einspruch)
+  assert.ok(html.includes('id="objectionBalancePill"'));
+  assert.ok(html.includes('id="btnObjectionLock"'));
+  assert.ok(html.includes('id="classicBonusTitle"'));
+  assert.ok(!html.includes("★"), "index.html must use inline star SVG instead of literal U+2605");
+  assert.ok(appJs.includes("objectionDraftSlot"));
+  assert.ok(appJs.includes("Wahl von "));
+  assert.ok(appJs.includes("Bereits belegt"));
+  assert.ok(appJs.includes("Du hast ${myExtraBal}"));
+  assert.ok(appJs.includes("const showConfirm = !isObjectionClaiming"));
+  assert.ok(appJs.includes("btnObjectionLock"));
+
+  // Phase 3 Reveal: violet GEKLAUT! stamp, single consolidated Einsprüche protocol, explicit recipient, tabular-nums
+  assert.ok(appJs.includes("<span>GEKLAUT!</span>"));
+  assert.ok(appJs.includes('card-outcome-stamp stolen'));
+  assert.ok(mainCss.includes(".card-outcome-stamp.stolen"));
+  assert.match(mainCss, /\.card-outcome-stamp\.stolen\s*\{[^}]*background:\s*#6E1B8E;/);
+  assert.ok(appJs.includes("pl-objection-protocol"));
+  assert.ok(appJs.includes("Klaut die Karte"));
+  assert.ok(appJs.includes("Zu langsam"));
+  assert.ok(appJs.includes("Abgeprallt"));
+  assert.ok(appJs.includes("Extrapunkte für ${rev.playerName}"));
+  assert.match(mainCss, /\.pl-obj-row\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/);
+  assert.match(mainCss, /\.reveal-details\s*\{[^}]*overflow-y:\s*auto;/);
+
+  // German possessive & singular/plural Extrapunkte helpers
+  assert.ok(appJs.includes("function formatPossessive(name)"));
+  assert.ok(appJs.includes("function formatBonusPoints(count)"));
+  assert.ok(appJs.includes('"+1 Punkt"'));
+});
+
 

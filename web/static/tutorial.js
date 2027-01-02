@@ -65,7 +65,7 @@
       id: "bonus",
       label: "Extrapunkte",
       title: "Extra-Währung, Sicher! & Einspruch!",
-      text: "Alle starten bei 0 Extra. Verdiene Extra durch Nadelöhr (≤ 2 Jahre, +1), Zuschauer-Wetten (+1), Titel/Interpret oder exaktes Jahr – und setze ab 1 Extra auf Sicher! (+1 / −1) oder Einspruch! zum Kartenklau."
+      text: "Alle starten bei 0 Extra. Verdiene Extra durch Nadelöhr (≤ 2 Jahre, +1), Zuschauer-Wetten (+1), Titel/Interpret oder exaktes Jahr – und setze ab 1 Extra auf Sicher! (+1 / −1) oder ab 2 Extra auf Einspruch! (schnellster richtiger Tipp klaut)."
     }
   ];
 
@@ -464,8 +464,8 @@
       el("div", { className: "tl-tut-bonus-mini" }, [
         el("span", { className: "tl-tut-bonus-mini-ic", "aria-hidden": "true", html: sureSvg }),
         el("div", { className: "tl-tut-bonus-mini-copy" }, [
-          el("strong", { text: "Sicher! & Einspruch! (ab 1 Extra)" }),
-          el("span", { text: "Start bei 0 Extra. Ab 1 Extra setzt du auf Sicher! (+1 / −1) oder klaust per Einspruch! eine verfehlte Karte." })
+          el("strong", { text: "Sicher! (ab 1) & Einspruch! (ab 2 Extra)" }),
+          el("span", { text: "Start bei 0 Extra. Ab 1 Extra setzt du auf Sicher! (+1 / −1); ab 2 Extra klaut der schnellste richtige Einspruch! eine verfehlte Karte." })
         ])
       ])
     ]);
@@ -904,7 +904,7 @@
         ]),
         el("ul", { className: "tl-tut-mode-list" }, [
           el("li", { text: "Jeder baut an seiner eigenen Zeitachse – Mitspieler wetten gratis auf +1 Extra." }),
-          el("li", { text: "Ab 1 Extra kannst du per Einspruch! falsch gelegte Karten direkt klauen." }),
+          el("li", { text: "Ab 2 Extra kannst du per Einspruch! geheim eine andere Lücke auf der aktiven Zeitachse wählen und klauen." }),
           el("li", { text: "Titel & Interpret (Musik) oder exaktes Jahr (Headlines) bringen weitere Extra-Sterne." })
         ])
       ]),
@@ -952,9 +952,9 @@
           text: "Glaubst du, dass dein Mitspieler gerade falsch liegt? Dann schnapp dir seine Karte!"
         }),
         el("ul", { className: "tl-tut-mode-list" }, [
-          el("li", { text: "5-Sekunden-Fenster: Sobald der aktive Spieler seine Karte ablegt, öffnet sich kurz das Einspruch-Fenster – vorausgesetzt, jemand hat mindestens 1 Extra-Punkt." }),
-          el("li", { text: "1 Extra einsetzen: Tippe auf Einspruch! (1 Extra) und wähle die richtige Lücke auf deiner eigenen Zeitachse." }),
-          el("li", { text: "Auflösung: Liegt der aktive Spieler falsch und du richtig, gehört die Karte dir (dein 1 Extra wird eingelöst). Sonst ist dein 1 Extra weg." })
+          el("li", { text: "5-Sekunden-Fenster: Sobald der aktive Spieler ablegt, öffnet sich kurz das Einspruch-Fenster – falls jemand mindestens 2 Extra hat. Ein Tipp auf Einspruch! verlängert die Zeit einmalig auf mindestens 8 Sekunden." }),
+          el("li", { text: "2 Extra & geheim verschieben: Wähle geheim eine andere Lücke auf der Zeitachse des aktiven Spielers. Andere Spieler sehen weder deine Bewegung noch deinen Tipp – auch dieselbe Lücke darf mehrfach gewählt werden." }),
+          el("li", { text: "Schnellster richtiger Einspruch gewinnt: Liegt der aktive Spieler falsch, klaut der schnellste richtige Einspruch die Karte chronologisch in seine eigene Zeitachse. Weitere richtige Tipps heißen „Richtig, aber zu langsam“ – jeder Einspruch kostet 2 Extra." })
         ]),
         el("p", {
           className: "tl-tut-objection-tip",
