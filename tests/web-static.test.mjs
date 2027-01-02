@@ -1637,7 +1637,7 @@ test("Headline mode fixes: landscape reveal fit, portrait layout, standalone Pre
   assert.match(mainCss, /@media\s*\(max-height:\s*460px\)[\s\S]*\.era-front-face\.is-headline-era-card\s+\.reveal-year/);
 
   // 2. Portrait layout (balanced full-height board) + narrow top-bar single icon + unified utility buttons
-  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.tabletop-stage\s*\{[^}]*gap:\s*12px;[^}]*justify-content:\s*flex-start;/);
+  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.tabletop-stage\s*\{[^}]*gap:\s*8px;[^}]*justify-content:\s*flex-start;/);
   assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.timeline-track\s*\{[^}]*flex:\s*1\s+1\s+0;[^}]*min-height:\s*0;/);
   assert.match(mainCss, /#headlineSourceWikiIcon\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(mainCss, /\.topbar-utility-btn,\s*\.topbar-menu-btn\s*\{[^}]*background:\s*#F1F3F9(?:\s*!important)?;[^}]*color:\s*#201547(?:\s*!important)?;/);
@@ -2228,7 +2228,7 @@ test("Responsive Portrait & Landscape optimization: 3-zone fixed-footer Reveal, 
   assert.ok(indexHtml.includes('id="headlinePortraitHint"'));
   assert.equal(indexHtml.includes('id="placementModeBadge"'), false, "Redundant #placementModeBadge should be removed");
   assert.equal(indexHtml.includes("drag-ghost-headline-foot"), false, "Redundant drag ghost footer should be removed");
-  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.era-card\s*\{[^}]*width:\s*168px;[^}]*height:\s*212px;/);
+  assert.match(mainCss, /@media\s*\(orientation:\s*portrait\)[\s\S]*\.personal-board\s+\.era-card\s*\{[^}]*width:\s*var\(--card-w\);[^}]*height:\s*var\(--card-h\);/);
   assert.match(mainCss, /\.drag-ghost\s*\{[^}]*opacity:\s*0\.94;/);
   assert.match(mainCss, /\.slot-caption\s*\{[\s\S]*?z-index:\s*30;/);
 });
@@ -3585,11 +3585,24 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
   assert.ok(appJs.includes("has-bottom-dock"));
   assert.ok(appJs.includes("Wahl von "));
   assert.ok(appJs.includes("Bereits belegt"));
-  assert.ok(appJs.includes("const showConfirm = !isObjectionClaiming"));
+  assert.ok(appJs.includes("function getPlacementPolicy(state)"));
+  assert.ok(appJs.includes("function selectPlacementSlot(slotIdx)"));
+  assert.ok(appJs.includes("async function commitPlacementSlot(slotIdx)"));
+  assert.ok(appJs.includes("async function handlePlacementDrop(dropSlot, cancelled, isBattleUnloggedDrag)"));
+  assert.ok(appJs.includes("selectPlacementSlot(slotIdx);"));
+  assert.ok(html.includes('id="btnConfirmCancel"'));
+  assert.ok(appJs.includes("const showConfirm = Boolean("));
   assert.ok(appJs.includes("spectatorBetPicked"));
   assert.ok(appJs.includes("is-objection"));
   assert.ok(appJs.includes("Tipp aufgehoben wegen Einspruch"));
 
+  assert.match(mainCss, /--card-w:\s*150px;\s*--card-h:\s*184px;/);
+  assert.match(mainCss, /\.era-card\s*\{[^}]*width:\s*var\(--card-w\);[^}]*min-width:\s*var\(--card-w\);[^}]*height:\s*var\(--card-h\);[^}]*flex-shrink:\s*0;/);
+  assert.match(mainCss, /\.active-placed-marker\s*\{[^}]*width:\s*var\(--card-w\);[^}]*min-width:\s*var\(--card-w\);[^}]*height:\s*var\(--card-h\);[^}]*flex-shrink:\s*0;/);
+  assert.match(mainCss, /\.battle-locked-card\s*\{[^}]*width:\s*var\(--card-w\);[^}]*min-width:\s*var\(--card-w\);[^}]*height:\s*var\(--card-h\);[^}]*flex-shrink:\s*0;/);
+  assert.match(mainCss, /\.timeline-track\s*\{[^}]*overflow-x:\s*auto;[^}]*overflow-y:\s*hidden;/);
+  assert.match(mainCss, /\.reveal-details\s*>\s*\*\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(mainCss, /\.reveal-placement-strip\s*\{[^}]*flex-shrink:\s*0;/);
   assert.match(mainCss, /\.timer-fill\.is-objection\s*\{[^}]*background:\s*#6E1B8E;/);
   assert.match(mainCss, /\.thumb-dock-zone\s*\{[^}]*position:\s*static;/);
   assert.match(mainCss, /\.dock-pill\s*\{[^}]*position:\s*static;[^}]*border-radius:\s*999px;/);
@@ -3608,7 +3621,7 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
   assert.ok(appJs.includes("Zu langsam"));
   assert.ok(appJs.includes("Abgeprallt"));
   assert.ok(appJs.includes("Extrapunkte für ${rev.playerName}"));
-  assert.match(mainCss, /\.pl-obj-row\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/);
+  assert.match(mainCss, /\.pl-obj-row\s*\{[^}]*flex-shrink:\s*0;[^}]*font-variant-numeric:\s*tabular-nums;/);
   assert.match(mainCss, /\.reveal-details\s*\{[^}]*overflow-y:\s*auto;/);
 
   // German possessive & singular/plural Extrapunkte helpers

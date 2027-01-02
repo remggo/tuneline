@@ -1300,6 +1300,185 @@
   }
 
   // =====================================================================
+  // SHARED PLACEMENT CONTROLLER (CLASSIC, BATTLE & OBJECTION)
+  // Drag & Drop on valid slot -> immediate commit.
+  // Tap on valid slot -> opens slot + standard #confirmBar confirmation.
+  // =====================================================================
+  function getPlacementPolicy(state) {
+    if (!state) return null;
+    const isObjClaim = isObjectionClaimingState(state);
+    const isBattle = state.gameMode === "BATTLE";
+    const activePlayer = (state.players || []).find((p) => p.id === state.activePlayerId) || null;
+    const me = (state.players || []).find((p) => p.id === playerId) || null;
+    const bonusMechOn = !(state.settings && state.settings.enableBonusMechanics === false);
+
+    if (isObjClaim) {
+      const obj = state.objection || {};
+      const cost = Number(obj.cost) || 2;
+      const forbiddenSlot = typeof obj.activeSlotIndex === "number" ? obj.activeSlotIndex : null;
+      return {
+        mode: "OBJECTION",
+        forbiddenSlot,
+        allowNeedle: false,
+        timeline: activePlayer ? (activePlayer.timeline || []) : [],
+        confirmLabelHtml: `<span>Einspruch einloggen (−${cost}</span> ${svgIcon("icon-star", 12)}<span>)</span>`,
+        sendPreview: false,
+        commit: async (slotIndex) => {
+          await submitImmediateObjection(slotIndex);
+        }
+      };
+    }
+
+    if (isBattle && state.phase === "TURN_ACTIVE") {
+      const isReposition = !!(state.battle && state.battle.mySubmitted);
+      return {
+        mode: "BATTLE",
+        forbiddenSlot: null,
+        allowNeedle: bonusMechOn,
+        timeline: me ? (me.timeline || []) : [],
+        confirmLabelHtml: isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen",
+        sendPreview: false,
+        commit: async (slotIndex) => {
+          await apiPost("/api/place", { playerId, slotIndex });
+          hasPlacedFirstCardInSession = true;
+          const tip = $("dragTipHint");
+          if (tip) tip.classList.add("hidden");
+        }
+      };
+    }
+
+    if (!isBattle && state.phase === "TURN_ACTIVE" && state.activePlayerId === playerId) {
+      return {
+        mode: "CLASSIC",
+        forbiddenSlot: null,
+        allowNeedle: bonusMechOn,
+        timeline: me ? (me.timeline || []) : [],
+        confirmLabelHtml: "Karte hier umdrehen",
+        sendPreview: true,
+        commit: async (slotIndex) => {
+          await apiPost("/api/place", { playerId, slotIndex });
+          hasPlacedFirstCardInSession = true;
+          const tip = $("dragTipHint");
+          if (tip) tip.classList.add("hidden");
+        }
+      };
+    }
+
+    return null;
+  }
+
+  function clearPlacementSelection() {
+    selectedSlot = null;
+    const board = $("timelineScroll");
+    if (board) {
+      board.querySelectorAll(".slot-btn.selected").forEach((el) => el.classList.remove("selected"));
+    }
+    const confirmBar = $("confirmBar");
+    if (confirmBar) confirmBar.classList.add("hidden");
+    const btnCancel = $("btnConfirmCancel");
+    if (btnCancel) btnCancel.classList.add("hidden");
+    const policy = getPlacementPolicy(currentState);
+    if (policy && policy.sendPreview) {
+      sendSlotPreviewIfClassic(null);
+    }
+    if (currentState) {
+      const isObjPhase = currentState.phase === "TURN_OBJECTION";
+      const objBar = $("objectionBar");
+      if (isObjPhase && objBar) {
+        objBar.classList.remove("hidden");
+      }
+      const betBar = $("spectatorBetBar");
+      const hasDock = isObjPhase || !!(betBar && !betBar.classList.contains("hidden"));
+      const dockEl = $("thumbDockZone");
+      if (dockEl) dockEl.classList.toggle("hidden", !hasDock);
+      const viewGameEl = $("viewGame");
+      if (viewGameEl) viewGameEl.classList.toggle("has-bottom-dock", hasDock);
+    }
+  }
+
+  function syncConfirmBarForPolicy(policy, slotIdx) {
+    const confirmBar = $("confirmBar");
+    if (!confirmBar || !policy || slotIdx === null) return false;
+    const isNeedle = policy.allowNeedle && isNeedleEyeSlotClient(policy.timeline, slotIdx);
+    const slotDesc = describeSlot(policy.timeline, slotIdx);
+    const labelEl = $("confirmSlotLabel");
+    if (labelEl) {
+      labelEl.textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
+    }
+    const btnLock = $("btnLockPlacement");
+    if (btnLock) {
+      btnLock.innerHTML = policy.confirmLabelHtml;
+    }
+    const btnCancel = $("btnConfirmCancel");
+    if (btnCancel) {
+      btnCancel.classList.toggle("hidden", policy.mode !== "OBJECTION");
+    }
+    confirmBar.classList.remove("hidden");
+    if (policy.mode === "OBJECTION") {
+      const objBar = $("objectionBar");
+      if (objBar) objBar.classList.add("hidden");
+    }
+    const dockEl = $("thumbDockZone");
+    if (dockEl) dockEl.classList.remove("hidden");
+    const viewGameEl = $("viewGame");
+    if (viewGameEl) viewGameEl.classList.add("has-bottom-dock");
+    return true;
+  }
+
+  function selectPlacementSlot(slotIdx) {
+    const policy = getPlacementPolicy(currentState);
+    if (!policy) return;
+    if (policy.forbiddenSlot !== null && slotIdx === policy.forbiddenSlot) return;
+    selectedSlot = slotIdx;
+    const board = $("timelineScroll");
+    if (board) {
+      board.querySelectorAll(".slot-btn").forEach((s) => {
+        s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
+      });
+    }
+    syncConfirmBarForPolicy(policy, slotIdx);
+    if (policy.sendPreview) {
+      sendSlotPreviewIfClassic(slotIdx);
+    }
+  }
+
+  async function commitPlacementSlot(slotIdx) {
+    const policy = getPlacementPolicy(currentState);
+    if (!policy || slotIdx === null) return false;
+    if (policy.forbiddenSlot !== null && slotIdx === policy.forbiddenSlot) return false;
+    selectedSlot = null;
+    const confirmBar = $("confirmBar");
+    if (confirmBar) confirmBar.classList.add("hidden");
+    const btnCancel = $("btnConfirmCancel");
+    if (btnCancel) btnCancel.classList.add("hidden");
+    try {
+      await policy.commit(slotIdx);
+      return true;
+    } catch (err) {
+      showToast(err.message);
+      if (currentState) applyState(currentState);
+      return false;
+    }
+  }
+
+  async function handlePlacementDrop(dropSlot, cancelled, isBattleUnloggedDrag) {
+    const policy = getPlacementPolicy(currentState);
+    const isForbidden = !policy || (policy.forbiddenSlot !== null && dropSlot === policy.forbiddenSlot);
+    if (!cancelled && dropSlot !== null && !isForbidden) {
+      await commitPlacementSlot(dropSlot);
+      return;
+    }
+    // Dropped on forbidden origin slot or outside any drop zone: snap back safely with zero cost
+    if (policy && policy.sendPreview) {
+      sendSlotPreviewIfClassic(null);
+    }
+    if (isBattleUnloggedDrag && currentState) {
+      lastRenderedBoardKey = "";
+      applyState(currentState);
+    }
+  }
+
+  // =====================================================================
   // TACTILE POINTER-BASED DRAG & DROP FOR MYSTERY CARD & LOCKED BATTLE CARD
   // =====================================================================
   function attachDraggableCard(cardEl, originSlotIndex) {
@@ -1315,18 +1494,16 @@
       dragSourceEl = cardEl;
       dragOriginSlot = typeof originSlotIndex === "number" ? originSlotIndex : null;
       hoveredSlotIdx = null;
-      selectedSlot = null;
       autoScrollDir = 0;
       dragHasEnteredBoard = dragOriginSlot !== null;
       dragArmedLeftEdge = dragOriginSlot !== null;
       dragArmedRightEdge = dragOriginSlot !== null;
-      $("confirmBar").classList.add("hidden");
+      clearPlacementSelection();
       try { cardEl.setPointerCapture(e.pointerId); } catch (_) {}
 
       const board = $("timelineScroll");
       if (board) {
         board.classList.add("dragging-active");
-        board.querySelectorAll(".slot-btn.selected").forEach((el) => el.classList.remove("selected"));
       }
 
       const isHlNow = isHeadlineState(currentState);
@@ -1397,40 +1574,9 @@
       clearDragHoverStyles();
       hoveredSlotIdx = null;
 
-      // Because picking up a locked Battle card already unlogged it, dropping onto ANY valid slot
-      // (including its former originSlot) locks it back in; dropping outside keeps it unlogged.
-      const isObjClaimDrop = isObjectionClaimingState(currentState);
-      const forbiddenObjSlot = (isObjClaimDrop && currentState.objection && typeof currentState.objection.activeSlotIndex === "number")
-        ? currentState.objection.activeSlotIndex
-        : null;
-      const isBattleUnloggedDrag = !isObjClaimDrop && originSlot !== null && currentState && currentState.gameMode === "BATTLE";
-      const droppedOnForbiddenObjSlot = isObjClaimDrop && dropSlot !== null && forbiddenObjSlot !== null && dropSlot === forbiddenObjSlot;
-      const shouldPlace = !cancelled && dropSlot !== null && !droppedOnForbiddenObjSlot;
-      if (shouldPlace) {
-        selectedSlot = null;
-        $("confirmBar").classList.add("hidden");
-        if (isObjClaimDrop) {
-          // Immediate lock-in on drop (identical to normal turn — stops host timer & deducts −2 Extra immediately)
-          await submitImmediateObjection(dropSlot);
-          return;
-        }
-        try {
-          await apiPost("/api/place", { playerId, slotIndex: dropSlot });
-          hasPlacedFirstCardInSession = true;
-          const tip = $("dragTipHint");
-          if (tip) tip.classList.add("hidden");
-        } catch (err) {
-          showToast(err.message);
-          if (currentState) applyState(currentState);
-        }
-      } else {
-        // Dropped on origin slot ("Wahl von [Name]") or outside any drop zone: snap back safely with zero cost
-        sendSlotPreviewIfClassic(null);
-        if (isBattleUnloggedDrag && currentState) {
-          lastRenderedBoardKey = "";
-          applyState(currentState);
-        }
-      }
+      const policy = getPlacementPolicy(currentState);
+      const isBattleUnloggedDrag = Boolean(policy && policy.mode === "BATTLE" && originSlot !== null);
+      await handlePlacementDrop(dropSlot, cancelled, isBattleUnloggedDrag);
     };
 
     cardEl.addEventListener("pointerup", (e) => finishDrag(e, false));
@@ -1540,12 +1686,11 @@
       }
     }
 
-    const isObjClaimHover = isObjectionClaimingState(currentState);
-    const forbiddenObjSlotHover = (isObjClaimHover && currentState.objection && typeof currentState.objection.activeSlotIndex === "number")
-      ? currentState.objection.activeSlotIndex
-      : null;
+    const policyHover = getPlacementPolicy(currentState);
+    const isObjClaimHover = Boolean(policyHover && policyHover.mode === "OBJECTION");
+    const forbiddenObjSlotHover = policyHover ? policyHover.forbiddenSlot : null;
 
-    if (isObjClaimHover && forbiddenObjSlotHover !== null && targetIdx === forbiddenObjSlotHover) {
+    if (forbiddenObjSlotHover !== null && targetIdx === forbiddenObjSlotHover) {
       if (hoveredSlotIdx !== targetIdx) {
         hoveredSlotIdx = targetIdx;
         clearDragHoverStyles();
@@ -1572,7 +1717,9 @@
       clearDragHoverStyles();
       targetSlot.classList.add("drag-over");
       if (ghost) ghost.classList.add("over-slot");
-      sendSlotPreviewIfClassic(targetIdx);
+      if (policyHover && policyHover.sendPreview) {
+        sendSlotPreviewIfClassic(targetIdx);
+      }
     }
   }
 
@@ -2699,9 +2846,9 @@
         objBar.classList.toggle("is-calm", !obj.canObject && !obj.hasClaimed && !obj.hasObjected);
 
         if (obj.hasClaimed) {
-          // State 5: Claiming — immediate lock-in on drop (no intermediate draft confirmation)
+          // State 5: Claiming — drag & drop commits immediately; tap opens standard #confirmBar
           if (titleEl) {
-            titleEl.innerHTML = `<span>Ziehe die Karte in eine andere Lücke (Loslassen = Einloggen · −${objCost}</span>${svgIcon("icon-star", 12)}<span>)</span>`;
+            titleEl.innerHTML = `<span>Ziehe oder tippe eine Lücke (Loslassen = Einloggen · −${objCost}</span>${svgIcon("icon-star", 12)}<span>)</span>`;
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
@@ -2830,18 +2977,21 @@
       lastSpecHoveredSlot = null;
     }
 
-    // Tap-fallback confirm pill (never shown during Einspruch! — Einspruch locks immediately on drop/tap)
-    const showConfirm = !isObjectionClaiming && canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
-    $("confirmBar").classList.toggle("hidden", !showConfirm);
+    // Shared Tap-Confirm Pill (identical standard #confirmBar for CLASSIC, BATTLE & OBJECTION)
+    const placementPolicy = getPlacementPolicy(state);
+    const showConfirm = Boolean(
+      placementPolicy &&
+      canPlaceSlots &&
+      selectedSlot !== null &&
+      selectedSlot !== lockedBattleSlot &&
+      (placementPolicy.forbiddenSlot === null || selectedSlot !== placementPolicy.forbiddenSlot)
+    );
     if (showConfirm) {
-      const selTimeline = me.timeline || [];
-      const selIsNeedle = bonusMechFlag === 1 && isNeedleEyeSlotClient(selTimeline, selectedSlot);
-      $("confirmSlotLabel").textContent = selIsNeedle
-        ? `${describeSlot(selTimeline, selectedSlot)} · Nadelöhr +1`
-        : describeSlot(selTimeline, selectedSlot);
-      $("btnLockPlacement").textContent = isBattle
-        ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-        : "Karte hier umdrehen";
+      syncConfirmBarForPolicy(placementPolicy, selectedSlot);
+    } else {
+      $("confirmBar").classList.add("hidden");
+      const btnConfirmCancel = $("btnConfirmCancel");
+      if (btnConfirmCancel) btnConfirmCancel.classList.add("hidden");
     }
 
     // Dedicated in-flow bottom #thumbDockZone sits strictly below .personal-board; collapses to 0px when idle
@@ -2997,7 +3147,7 @@
       btn.type = "button";
       btn.dataset.slotIndex = String(slotIdx);
       const isEdge = slotIdx === 0 || slotIdx === cards.length;
-      const isSelected = !isObjClaim && selectedSlot === slotIdx;
+      const isSelected = selectedSlot === slotIdx;
       const bonusMechOn = !(currentState && currentState.settings && currentState.settings.enableBonusMechanics === false);
       const isNeedle = !isObjClaim && bonusMechOn && isNeedleEyeSlotClient(cards, slotIdx);
       btn.className = "slot-btn" + (isEdge ? " slot-edge" : "") + (isNeedle ? " is-needle-slot" : "") + (isSelected ? " selected" : "");
@@ -3013,30 +3163,7 @@
         </div>
       `;
       btn.onclick = () => {
-        const isObjClaimNow = isObjectionClaimingState(currentState);
-        if (isObjClaimNow) {
-          // Direct touch-tap alternative: lock Einspruch immediately into tapped slot
-          selectedSlot = null;
-          submitImmediateObjection(slotIdx);
-          return;
-        }
-        selectedSlot = slotIdx;
-        // Toggle class in-place so neighboring cards slide smoothly apart on tap too!
-        container.querySelectorAll(".slot-btn").forEach((s) => {
-          s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
-        });
-        $("confirmBar").classList.remove("hidden");
-        const dockEl = $("thumbDockZone");
-        if (dockEl) dockEl.classList.remove("hidden");
-        const viewGameEl = $("viewGame");
-        if (viewGameEl) viewGameEl.classList.add("has-bottom-dock");
-        $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
-        const isBattleNow = currentState && currentState.gameMode === "BATTLE";
-        const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
-        $("btnLockPlacement").textContent = isBattleNow
-          ? (isReposition ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
-          : "Karte hier umdrehen";
-        sendSlotPreviewIfClassic(slotIdx);
+        selectPlacementSlot(slotIdx);
       };
       container.appendChild(btn);
     };
@@ -4703,20 +4830,15 @@
   };
 
   $("btnLockPlacement").onclick = async () => {
-    if (selectedSlot === null) return;
-    const isObjClaimNow = currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && currentState.objection.hasClaimed;
-    try {
-      if (isObjClaimNow) {
-        await apiPost("/api/objection", { playerId, slotIndex: selectedSlot });
-      } else {
-        await apiPost("/api/place", { playerId, slotIndex: selectedSlot });
-        hasPlacedFirstCardInSession = true;
-      }
-      selectedSlot = null;
-    } catch (err) {
-      showToast(err.message);
-    }
+    await commitPlacementSlot(selectedSlot);
   };
+
+  const btnConfirmCancelEl = $("btnConfirmCancel");
+  if (btnConfirmCancelEl) {
+    btnConfirmCancelEl.onclick = () => {
+      clearPlacementSelection();
+    };
+  }
 
   const btnSureChipEl = $("btnSureChip");
   if (btnSureChipEl) {
