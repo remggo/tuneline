@@ -2172,13 +2172,13 @@ test("New SVGs, removed Headline category-bonus UI copy, and compact landscape C
   assert.ok(appJs.includes("Sicher! (+1 / −1)"));
   assert.ok(appJs.includes("Sicher! +1 Extra"));
   assert.ok(appJs.includes("Sicher! −1 Extra"));
-  assert.ok(appJs.includes("Klaut die Karte"));
+  assert.ok(appJs.includes("Klaut Karte"));
   assert.ok(appJs.includes("Zu langsam"));
   assert.ok(appJs.includes("Abgeprallt"));
   assert.ok(appJs.includes("Daneben"));
   assert.ok(appJs.includes("Wette richtig +1 Extra"));
   assert.ok(indexHtml.includes("Einspruch! (−2 "));
-  assert.ok(indexHtml.includes("Tipp (+1 Extra):"));
+  assert.ok(indexHtml.includes('id="spectatorBetPicked"'));
   assert.match(mainCss, /\.sure-chip-btn\.is-active\s*\{[^}]*background:\s*#F8245B;/);
   assert.match(mainCss, /\.sure-chip-btn:disabled\s*\{[^}]*opacity:\s*0\.55;/);
   assert.match(mainCss, /\.spectator-bet-bar\s*\{/);
@@ -3558,17 +3558,35 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
     }
   }
 
-  // Phase 1 & Phase 2 HTML/JS/CSS hooks (draft-before-lock, top #objectionBar, no bottom #confirmBar during Einspruch)
-  assert.ok(html.includes('id="objectionBalancePill"'));
+  // Option B: 4-zone layout, floating bottom #thumbDockZone, Top-Bar own Extra, slim frameless 32px header, single violet timer
+  assert.ok(html.includes('id="thumbDockZone"'));
+  assert.ok(html.includes('id="spectatorBetOpen"'));
+  assert.ok(html.includes('id="spectatorBetPicked"'));
+  assert.ok(html.includes('id="boardHeaderMini"'));
   assert.ok(html.includes('id="btnObjectionLock"'));
   assert.ok(html.includes('id="classicBonusTitle"'));
+  assert.equal(html.includes('id="objectionCountdownBadge"'), false, "Duplicate countdown badge must be removed (single Top-Bar timer)");
+  assert.equal(html.includes('id="objectionBalancePill"'), false, "Own Extra belongs permanently in Top-Bar rank pill");
+  assert.equal(html.includes('id="myExtraPill"'), false, "Board-header Extra pill must be removed");
   assert.ok(!html.includes("★"), "index.html must use inline star SVG instead of literal U+2605");
+
+  assert.ok(appJs.includes("rank-extra-badge"));
+  assert.ok(appJs.includes("Live: ${activePlayer.name} (${activePlayer.cardCount}/${state.settings.targetCards})"));
+  assert.ok(appJs.includes("Deine (${me.cardCount})"));
   assert.ok(appJs.includes("objectionDraftSlot"));
   assert.ok(appJs.includes("Wahl von "));
   assert.ok(appJs.includes("Bereits belegt"));
-  assert.ok(appJs.includes("Du hast ${myExtraBal}"));
   assert.ok(appJs.includes("const showConfirm = !isObjectionClaiming"));
   assert.ok(appJs.includes("btnObjectionLock"));
+  assert.ok(appJs.includes("spectatorBetPicked"));
+  assert.ok(appJs.includes("is-objection"));
+  assert.ok(appJs.includes("Tipp aufgehoben wegen Einspruch"));
+
+  assert.match(mainCss, /\.timer-fill\.is-objection\s*\{[^}]*background:\s*#6E1B8E;/);
+  assert.match(mainCss, /\.thumb-dock-zone\s*\{/);
+  assert.match(mainCss, /\.dock-pill\s*\{[^}]*border-radius:\s*999px;/);
+  assert.match(mainCss, /\.rank-extra-badge\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/);
+  assert.match(mainCss, /\.spectator-switch\s*\{[^}]*height:\s*32px;/);
 
   // Phase 3 Reveal: violet GEKLAUT! stamp, single consolidated Einsprüche protocol, explicit recipient, tabular-nums
   assert.ok(appJs.includes("<span>GEKLAUT!</span>"));
@@ -3576,7 +3594,7 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
   assert.ok(mainCss.includes(".card-outcome-stamp.stolen"));
   assert.match(mainCss, /\.card-outcome-stamp\.stolen\s*\{[^}]*background:\s*#6E1B8E;/);
   assert.ok(appJs.includes("pl-objection-protocol"));
-  assert.ok(appJs.includes("Klaut die Karte"));
+  assert.ok(appJs.includes("Klaut Karte"));
   assert.ok(appJs.includes("Zu langsam"));
   assert.ok(appJs.includes("Abgeprallt"));
   assert.ok(appJs.includes("Extrapunkte für ${rev.playerName}"));
@@ -3587,6 +3605,76 @@ test("3-Phase Einspruch! UI, consolidated Reveal protocol, GEKLAUT! stamp, forma
   assert.ok(appJs.includes("function formatPossessive(name)"));
   assert.ok(appJs.includes("function formatBonusPoints(count)"));
   assert.ok(appJs.includes('"+1 Punkt"'));
+
+  // Deterministic speed tie-break (1800ms vs 3400ms on identical winning slot)
+  let t = 50_000;
+  const eng = new WebGameEngine({ clockNowMs: () => t });
+  eng.setActiveDeck({
+    id: "deck_obj_speed",
+    name: "Speed Test",
+    songs: [
+      { id: "s1", title: "S1", artist: "A1", year: 1990 },
+      { id: "s2", title: "S2", artist: "A2", year: 2000 },
+      { id: "s3", title: "S3", artist: "A3", year: 2010 },
+      { id: "s4", title: "S4", artist: "A4", year: 1980 },
+      { id: "s5", title: "S5", artist: "A5", year: 2018 },
+      { id: "s6", title: "S6", artist: "A6", year: 2023 }
+    ]
+  });
+  const jA = eng.joinPlayer("Chris", "#FF4D6D", "🎧");
+  const jB = eng.joinPlayer("Tobi", "#3A86FF", "🎸");
+  const jC = eng.joinPlayer("Anna", "#06D6A0", "🎹");
+  eng.startGame();
+  const getP = (id) => eng.state.players.find((p) => p.id === id);
+  const pA = getP(jA.id);
+  const pB = getP(jB.id);
+  const pC = getP(jC.id);
+  pA.timeline = [
+    { id: "t1", title: "T1", artist: "A", year: 2000 },
+    { id: "t2", title: "T2", artist: "A", year: 2012 },
+    { id: "t3", title: "T3", artist: "A", year: 2022 }
+  ];
+  pB.extraPoints = 3;
+  pB.bonusPoints = 3;
+  pC.extraPoints = 3;
+  pC.bonusPoints = 3;
+  eng.state.activePlayerIndex = eng.state.players.findIndex((p) => p.id === pA.id);
+  eng.state.currentMysterySong = { id: "m1", title: "Mystery", artist: "Artist", year: 2023 };
+
+  try {
+    // Chris places wrongly in slot 1 (2000–2012) while 2023 belongs in slot 3 (Nach 2022)
+    const placed = eng.placeCard(pA.id, 1);
+    assert.equal(placed.ok, true);
+    assert.equal(eng.state.phase, "TURN_OBJECTION");
+    assert.equal(eng.state.pendingObjection.startedAtMs, 50_000);
+
+    // Anna claims + locks at +1800ms, Tobi claims + locks at +3400ms (both on slot 3)
+    t = 50_500;
+    assert.equal(eng.claimObjection(pC.id).ok, true);
+    assert.equal(eng.claimObjection(pB.id).ok, true);
+    t = 51_800;
+    assert.equal(eng.submitObjection(pC.id, 3).ok, true);
+    t = 53_400;
+    assert.equal(eng.submitObjection(pB.id, 3).ok, true);
+
+    // Both non-active players resolved -> immediately revealed
+    assert.equal(eng.state.phase, "TURN_REVEALED");
+    const rev = eng.state.reveal;
+    assert.equal(rev.objectionOutcome.hadObjections, true);
+    assert.equal(rev.objectionOutcome.cost, 2);
+    assert.equal(rev.objectionOutcome.stolenByPlayerId, pC.id);
+    assert.equal(rev.objectionResults.length, 2);
+    assert.equal(rev.objectionResults[0].playerId, pC.id);
+    assert.equal(rev.objectionResults[0].outcome, "WON_STEAL");
+    assert.equal(rev.objectionResults[0].elapsedMs, 1800);
+    assert.equal(rev.objectionResults[1].playerId, pB.id);
+    assert.equal(rev.objectionResults[1].outcome, "TOO_SLOW");
+    assert.equal(rev.objectionResults[1].elapsedMs, 3400);
+    assert.equal(getP(pC.id).extraPoints, 1);
+    assert.equal(getP(pB.id).extraPoints, 1);
+  } finally {
+    eng._stopTimer();
+  }
 });
 
 

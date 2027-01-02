@@ -10,6 +10,7 @@
   let currentState = null;
   let selectedSlot = null;
   let objectionDraftSlot = null;
+  let spectatorBetEditing = false;
   let lastObjectionPhaseActive = false;
   let lastObjScrolledTurnKey = "";
   let lastActiveTurnKey = "";
@@ -567,7 +568,7 @@
       if (myBet && myBet.won) {
         badges.push(`<span class="auto-bonus-pill is-bet-ok"><span class="auto-bonus-ic" aria-hidden="true">${betSvg}</span><span>Wette richtig +1 Extra</span></span>`);
       } else if (myBet && myBet.voidedByObjection) {
-        badges.push(`<span class="auto-bonus-pill is-objection-lost"><span class="auto-bonus-ic" aria-hidden="true">${betSvg}</span><span>Tipp aufgehoben (Einspruch!)</span></span>`);
+        badges.push(`<span class="auto-bonus-pill is-objection-lost"><span class="auto-bonus-ic" aria-hidden="true">${betSvg}</span><span>Tipp aufgehoben wegen Einspruch</span></span>`);
       }
     }
     if (badges.length === 0) {
@@ -1771,7 +1772,11 @@
       objectionLastKey = "";
       objectionLastSecs = null;
       $("timerSection").classList.add("hidden");
-      if ($("timerSeconds")) $("timerSeconds").classList.add("hidden");
+      if ($("timerFill")) $("timerFill").classList.remove("is-objection");
+      if ($("timerSeconds")) {
+        $("timerSeconds").classList.add("hidden");
+        $("timerSeconds").classList.remove("is-objection");
+      }
     }
 
     const headerDeckEl = $("headerDeck");
@@ -1958,9 +1963,15 @@
     }
 
     const rankIdx = (state.leaderboardOrder || []).indexOf(me.id);
-    $("miniRankText").textContent = rankIdx >= 0 ? `#${rankIdx + 1} · ${me.cardCount} K.` : "Rangliste";
+    const myOwnExtra = typeof me.extraPoints === "number" ? me.extraPoints : (me.bonusPoints || 0);
+    const miniRankEl = $("miniRankText");
+    if (miniRankEl) {
+      miniRankEl.innerHTML = rankIdx >= 0
+        ? `<span>#${rankIdx + 1} · ${me.cardCount} K.</span><span class="rank-extra-sep" aria-hidden="true">·</span><span class="rank-extra-badge">${svgIcon("icon-star", 13)}<span>${myOwnExtra}</span></span>`
+        : `<span>Rangliste</span><span class="rank-extra-sep" aria-hidden="true">·</span><span class="rank-extra-badge">${svgIcon("icon-star", 13)}<span>${myOwnExtra}</span></span>`;
+    }
 
-    if (state.phase !== "TURN_ACTIVE") {
+    if (state.phase !== "TURN_ACTIVE" && !isObjectionClaimingState(state)) {
       cancelActiveDrag();
     }
 
@@ -1989,6 +2000,8 @@
       if (tabletopStageEl) tabletopStageEl.classList.add("hidden");
       const confirmBarEl = $("confirmBar");
       if (confirmBarEl) confirmBarEl.classList.add("hidden");
+      const thumbDockEl = $("thumbDockZone");
+      if (thumbDockEl) thumbDockEl.classList.add("hidden");
 
       renderSpecialTopbarAndStage(state, me);
 
@@ -2087,11 +2100,11 @@
     if (timerLastPhase !== "waiting") {
       timerLastPhase = "waiting";
       if (timerFillEl) {
-        timerFillEl.classList.remove("danger", "warn");
+        timerFillEl.classList.remove("danger", "warn", "is-objection");
         timerFillEl.classList.add("waiting");
       }
       if (timerSecEl) {
-        timerSecEl.classList.remove("danger", "warn");
+        timerSecEl.classList.remove("danger", "warn", "is-objection");
         timerSecEl.classList.add("waiting");
       }
     }
@@ -2337,6 +2350,7 @@
       lastActiveTurnKey = activeTurnKey;
       selectedSlot = null;
       objectionDraftSlot = null;
+      spectatorBetEditing = false;
       lastObjScrolledTurnKey = "";
       lastSpecHoveredSlot = null;
       spectatorMode = "active";
@@ -2396,7 +2410,7 @@
     } else if (isObjectionPhase) {
       av.style.background = "#6E1B8E";
       av.innerHTML = svgIcon("icon-objection", 14);
-      turnTextEl.textContent = "Einspruch!";
+      turnTextEl.textContent = "Einspruch";
       $("turnRoundPill").textContent = `R${state.roundNumber}`;
       battlePill.classList.add("hidden");
       $("finalRoundBadge").classList.toggle("hidden", !state.isFinalRound);
@@ -2603,14 +2617,29 @@
       }
     }
 
-    // Spectator Bet Compact Dock (Classic TURN_ACTIVE, non-active players -> +1 Extra on hit)
+    // Spectator Bet Floating Pill inside #thumbDockZone (States 1 & 2)
     const betBar = $("spectatorBetBar");
+    const betInfo = state.spectatorBet || null;
+    const showBetBar = !isBattle && !isActiveMe && state.phase === "TURN_ACTIVE" && !!(betInfo && betInfo.enabled);
     if (betBar) {
-      const betInfo = state.spectatorBet || null;
-      const showBetBar = !isBattle && !isActiveMe && state.phase === "TURN_ACTIVE" && !!(betInfo && betInfo.enabled);
       betBar.classList.toggle("hidden", !showBetBar);
       if (showBetBar) {
         const myPick = betInfo.myPick || null;
+        const showPickedPill = !!myPick && !spectatorBetEditing;
+        const openRow = $("spectatorBetOpen");
+        const pickedBtn = $("spectatorBetPicked");
+        betBar.classList.toggle("is-picked", showPickedPill);
+        betBar.classList.toggle("is-hit", showPickedPill && myPick === "HIT");
+        betBar.classList.toggle("is-miss", showPickedPill && myPick === "MISS");
+        if (openRow) openRow.classList.toggle("hidden", showPickedPill);
+        if (pickedBtn) {
+          pickedBtn.classList.toggle("hidden", !showPickedPill);
+          if (showPickedPill) {
+            const pickIcon = myPick === "HIT" ? svgIcon("icon-check", 12) : svgIcon("icon-cross", 12);
+            const pickLabel = myPick === "HIT" ? "Schafft er" : "Daneben";
+            pickedBtn.innerHTML = `${pickIcon}<span>Tipp: ${pickLabel} (+1</span>${svgIcon("icon-star", 12)}<span>)</span>`;
+          }
+        }
         const btnHit = $("btnBetHit");
         const btnMiss = $("btnBetMiss");
         if (btnHit) {
@@ -2624,21 +2653,16 @@
       }
     }
 
-    // Einspruch! Bar (Classic TURN_OBJECTION: 3-Phase UI with 2 Extra stake on active player's timeline)
+    // Einspruch! Floating Pill inside #thumbDockZone (States 3, 4, 5 & 6 — single topbar timer, no duplicate countdown!)
     const objBar = $("objectionBar");
     if (objBar) {
       objBar.classList.toggle("hidden", !isObjectionPhase);
       if (isObjectionPhase && obj) {
-        const secs = Math.max(0, Math.ceil((objectionDeadlineLocalMs > 0 ? (objectionDeadlineLocalMs - performance.now()) : (obj.remainingMs || 0)) / 1000));
         const objCost = Number(obj.cost) || 2;
-        const myExtraBal = typeof me.extraPoints === "number" ? me.extraPoints : (me.bonusPoints || 0);
-        const placedInterval = (typeof obj.activeSlotIndex === "number")
-          ? describeSlot(activePlayer.timeline || [], obj.activeSlotIndex)
+        const placedCompact = (typeof obj.activeSlotIndex === "number")
+          ? describeSlotCompact(activePlayer.timeline || [], obj.activeSlotIndex)
           : "";
         const titleEl = $("objectionBarTitle");
-        const subEl = $("objectionBarSub");
-        const badgeEl = $("objectionCountdownBadge");
-        const balPill = $("objectionBalancePill");
         const btnStart = $("btnObjectionStart");
         const btnStartLabel = $("btnObjectionStartLabel");
         const btnStartIcon = $("btnObjectionStartIcon");
@@ -2661,76 +2685,58 @@
           btnLockLabel.innerHTML = `Einloggen (−${objCost} ${svgIcon("icon-star", 12)})`;
         }
 
-        // Single clean timer badge (never duplicated in the headline text)
-        if (badgeEl) badgeEl.textContent = `${secs} s`;
         objBar.classList.toggle("is-eligible", !!obj.canObject && !obj.hasClaimed);
         objBar.classList.toggle("is-claiming", !!obj.hasClaimed);
         objBar.classList.toggle("is-locked", !!obj.hasObjected);
         objBar.classList.toggle("is-calm", !obj.canObject && !obj.hasClaimed && !obj.hasObjected);
 
         if (obj.hasClaimed) {
-          if (balPill) balPill.classList.add("hidden");
+          // State 5: Claiming — local drag on active player's timeline
           if (objectionDraftSlot !== null) {
-            const draftLabel = describeSlot(activePlayer.timeline || [], objectionDraftSlot);
-            if (titleEl) titleEl.textContent = `Dein Einspruch: ${draftLabel}`;
-            if (subEl) {
-              subEl.textContent = "Geheim · du kannst die Karte weiter verschieben oder einloggen.";
-              subEl.classList.remove("hidden");
-            }
+            const draftLabel = describeSlotCompact(activePlayer.timeline || [], objectionDraftSlot);
+            if (titleEl) titleEl.textContent = `Einspruch: ${draftLabel}`;
             if (btnLock) btnLock.classList.remove("hidden");
           } else {
-            if (titleEl) titleEl.textContent = "Verschiebe die Karte an eine andere Stelle";
-            if (subEl) {
-              subEl.textContent = `Ziehe auf ${formatPossessive(activePlayer.name)} Zeitachse (geheim).`;
-              subEl.classList.remove("hidden");
-            }
+            if (titleEl) titleEl.textContent = "Ziehe die Karte an eine andere Stelle";
             if (btnLock) btnLock.classList.add("hidden");
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.remove("hidden");
         } else if (obj.canObject) {
-          if (balPill) {
-            balPill.innerHTML = `Du hast ${myExtraBal} ${svgIcon("icon-star", 12)}`;
-            balPill.classList.remove("hidden");
-          }
+          // State 3: Eligible (>= 2 Extra)
           if (titleEl) {
-            titleEl.textContent = placedInterval
-              ? `${activePlayer.name} hat gelegt (${placedInterval}) – falsch platziert?`
-              : `${activePlayer.name} hat gelegt – falsch platziert?`;
-          }
-          if (subEl) {
-            subEl.innerHTML = `Schnellster richtiger Einspruch klaut die Karte (Einsatz −${objCost} ${svgIcon("icon-star", 11)}).`;
-            subEl.classList.remove("hidden");
+            titleEl.textContent = placedCompact
+              ? `${activePlayer.name}: ${placedCompact}`
+              : `${activePlayer.name} hat gelegt`;
           }
           if (btnStart) btnStart.classList.remove("hidden");
           if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.remove("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else if (obj.hasObjected) {
-          if (balPill) balPill.classList.add("hidden");
+          // State 6: Locked in — calm violet pill
+          const lockedSlotLabel = (obj.myObjection && typeof obj.myObjection.slotIndex === "number")
+            ? describeSlotCompact(activePlayer.timeline || [], obj.myObjection.slotIndex)
+            : "";
           const lockedTimeStr = (obj.myObjection && typeof obj.myObjection.elapsedMs === "number")
             ? formatObjectionTimeDe(obj.myObjection.elapsedMs)
             : "";
           if (titleEl) {
-            titleEl.innerHTML = lockedTimeStr
-              ? `Einspruch eingeloggt (nach ${escapeHtml(lockedTimeStr)} · −${objCost} ${svgIcon("icon-star", 12)})`
-              : `Einspruch eingeloggt (−${objCost} ${svgIcon("icon-star", 12)})`;
-          }
-          if (subEl) {
-            subEl.textContent = "Warte auf Auflösung…";
-            subEl.classList.remove("hidden");
+            const locPart = lockedSlotLabel ? ` ${escapeHtml(lockedSlotLabel)}` : "";
+            const timePart = lockedTimeStr ? `nach ${escapeHtml(lockedTimeStr)} · ` : "";
+            titleEl.innerHTML = `${svgIcon("icon-check", 12)}<span>Einspruch:${locPart} (${timePart}−${objCost}</span>${svgIcon("icon-star", 12)}<span>) · Warte…</span>`;
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnLock) btnLock.classList.add("hidden");
           if (btnPass) btnPass.classList.add("hidden");
           if (btnCancel) btnCancel.classList.add("hidden");
         } else {
-          if (balPill) balPill.classList.add("hidden");
-          if (titleEl) titleEl.textContent = "Einspruch-Fenster läuft…";
-          if (subEl) {
-            subEl.textContent = "";
-            subEl.classList.add("hidden");
+          // State 4: Calm status pill (< 2 Extra, active player, or passed)
+          if (titleEl) {
+            titleEl.textContent = placedCompact
+              ? `Einspruch-Fenster · ${activePlayer.name}: ${placedCompact}`
+              : "Einspruch-Fenster";
           }
           if (btnStart) btnStart.classList.add("hidden");
           if (btnLock) btnLock.classList.add("hidden");
@@ -2740,23 +2746,28 @@
       }
     }
 
-    // Spectator Switcher (Classic mode only, when another player is taking their turn and not in Einspruch)
-    const showSpectatorSwitch = !isBattle && !isActiveMe && !isObjectionPhase;
+    // Slim Board-Header (Option B: ONLY frameless 32px Tab-Switch for spectators; frameless mini-line on own turn)
+    const showSpectatorSwitch = !isBattle && !isActiveMe && !isObjectionClaiming;
     $("spectatorSwitch").classList.toggle("hidden", !showSpectatorSwitch);
+    const boardMiniEl = $("boardHeaderMini");
+    if (boardMiniEl) {
+      boardMiniEl.classList.toggle("hidden", showSpectatorSwitch);
+    }
     if (showSpectatorSwitch) {
       const btnActive = $("btnViewActive");
       const btnMine = $("btnViewMine");
-      btnActive.textContent = `Live: ${activePlayer.name} (${activePlayer.cardCount})`;
+      btnActive.textContent = `Live: ${activePlayer.name} (${activePlayer.cardCount}/${state.settings.targetCards})`;
       btnMine.textContent = `Deine (${me.cardCount})`;
-      btnActive.classList.toggle("active", spectatorMode === "active");
-      btnMine.classList.toggle("active", spectatorMode === "mine");
-      btnActive.setAttribute("aria-selected", spectatorMode === "active" ? "true" : "false");
-      btnMine.setAttribute("aria-selected", spectatorMode === "mine" ? "true" : "false");
+      const activeSelected = spectatorMode === "active";
+      btnActive.classList.toggle("active", activeSelected);
+      btnMine.classList.toggle("active", !activeSelected);
+      btnActive.setAttribute("aria-selected", activeSelected ? "true" : "false");
+      btnMine.setAttribute("aria-selected", !activeSelected ? "true" : "false");
     }
 
-    const isSpectatingActive = !isBattle && !isActiveMe && !isObjectionPhase && spectatorMode === "active";
-    // During TURN_OBJECTION, always show the ACTIVE PLAYER's timeline!
-    const viewedPlayer = (isObjectionPhase || isSpectatingActive) ? activePlayer : me;
+    const isSpectatingActive = !isBattle && !isActiveMe && spectatorMode === "active";
+    // During TURN_OBJECTION claiming (or Live tab), show the ACTIVE PLAYER's timeline
+    const viewedPlayer = (isObjectionClaiming || isSpectatingActive) ? activePlayer : me;
     const showLiveSpecSlots = isSpectatingActive && state.phase === "TURN_ACTIVE";
     const showObjOriginMarker = isObjectionPhase && obj && viewedPlayer.id === activePlayer.id && typeof obj.activeSlotIndex === "number";
     const objOriginIdxForBoard = showObjOriginMarker ? obj.activeSlotIndex : null;
@@ -2771,15 +2782,9 @@
       : null;
 
     $("boardTitle").textContent = isObjectionClaiming
-      ? `Einspruch auf ${formatPossessive(activePlayer.name)} Zeitachse`
-      : (isObjectionPhase
-        ? `${formatPossessive(activePlayer.name)} Zeitachse`
-        : (isSpectatingActive ? `Live: ${formatPossessive(activePlayer.name)} Karten` : "Deine Karten vor dir"));
-    const viewedExtra = typeof viewedPlayer.extraPoints === "number" ? viewedPlayer.extraPoints : (viewedPlayer.bonusPoints || 0);
-    $("myStatsLine").innerHTML = `
-      <span>${viewedPlayer.cardCount} / ${state.settings.targetCards} Karten</span>
-      <span class="stats-extra-pill">${svgIcon("icon-star", 14)}<span>${viewedExtra} Extra</span></span>
-    `;
+      ? `Einspruch · ${formatPossessive(activePlayer.name)} Zeitachse`
+      : "Deine Karten";
+    $("myStatsLine").textContent = `${viewedPlayer.cardCount} / ${state.settings.targetCards}`;
 
     // Rebuild timeline ONLY when cards, mode, locked Battle position/time, Einspruch markers/draft, or viewed player actually change!
     const bonusMechFlag = !(state.settings && state.settings.enableBonusMechanics === false) ? 1 : 0;
@@ -2827,7 +2832,7 @@
       lastSpecHoveredSlot = null;
     }
 
-    // Never show bottom #confirmBar during Einspruch! (Controls live above the timeline in #objectionBar)
+    // Tap-fallback confirm pill (never shown during Einspruch! — Einspruch uses #objectionBar inside #thumbDockZone)
     const showConfirm = !isObjectionClaiming && canPlaceSlots && selectedSlot !== null && selectedSlot !== lockedBattleSlot;
     $("confirmBar").classList.toggle("hidden", !showConfirm);
     if (showConfirm) {
@@ -2839,6 +2844,13 @@
       $("btnLockPlacement").textContent = isBattle
         ? (battle.mySubmitted ? "Hierhin verschieben (Zeit neu)" : "Hier einloggen")
         : "Karte hier umdrehen";
+    }
+
+    // Dedicated bottom #thumbDockZone collapses cleanly to 0px when no dock pill is active
+    const thumbDockEl = $("thumbDockZone");
+    if (thumbDockEl) {
+      const hasDockAction = showBetBar || isObjectionPhase || showConfirm;
+      thumbDockEl.classList.toggle("hidden", !hasDockAction);
     }
   }
 
@@ -3037,6 +3049,8 @@
           s.classList.toggle("selected", Number(s.dataset.slotIndex) === slotIdx);
         });
         $("confirmBar").classList.remove("hidden");
+        const dockEl = $("thumbDockZone");
+        if (dockEl) dockEl.classList.remove("hidden");
         $("confirmSlotLabel").textContent = isNeedle ? `${slotDesc} · Nadelöhr +1` : slotDesc;
         const isBattleNow = currentState && currentState.gameMode === "BATTLE";
         const isReposition = isBattleNow && currentState.battle && currentState.battle.mySubmitted;
@@ -3119,6 +3133,13 @@
     if (slotIdx === 0) return `Vor ${cards[0].year}`;
     if (slotIdx >= cards.length) return `Nach ${cards[cards.length - 1].year}`;
     return `${cards[slotIdx - 1].year} – ${cards[slotIdx].year}`;
+  }
+
+  function describeSlotCompact(cards, slotIdx) {
+    if (!cards.length) return "Hier";
+    if (slotIdx === 0) return `Vor ${cards[0].year}`;
+    if (slotIdx >= cards.length) return `Nach ${cards[cards.length - 1].year}`;
+    return `${cards[slotIdx - 1].year}–${cards[slotIdx].year}`;
   }
 
   function clearRevealAnimTimers() {
@@ -3461,7 +3482,7 @@
         let statusIcon = "icon-cross";
         let cls = "is-fail";
         if (outcome === "WON_STEAL") {
-          statusLabel = "Klaut die Karte";
+          statusLabel = "Klaut Karte";
           statusIcon = "icon-check";
           cls = "is-won";
         } else if (outcome === "TOO_SLOW") {
@@ -4460,17 +4481,17 @@
         timerLastPhase = phase;
         const isDanger = phase === "danger";
         if (timerFillEl) {
-          timerFillEl.classList.remove("waiting", "warn");
+          timerFillEl.classList.remove("waiting", "warn", "is-objection");
           timerFillEl.classList.toggle("danger", isDanger);
         }
         if (timerSecEl) {
-          timerSecEl.classList.remove("waiting", "warn");
+          timerSecEl.classList.remove("waiting", "warn", "is-objection");
           timerSecEl.classList.toggle("danger", isDanger);
         }
       }
     }
 
-    // 1b. Smooth Countdown during TURN_OBJECTION
+    // 1b. Smooth Violet Countdown during TURN_OBJECTION (single topbar timer — zero duplicate countdown boxes)
     if (currentState && currentState.phase === "TURN_OBJECTION" && currentState.objection && objectionDeadlineLocalMs > 0) {
       ensureTimerEls();
       const rem = Math.max(0, objectionDeadlineLocalMs - performance.now());
@@ -4478,22 +4499,15 @@
       const secs = Math.ceil(rem / 1000);
       if (timerFillEl) {
         timerFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
-        timerFillEl.classList.remove("waiting", "warn");
-        timerFillEl.classList.toggle("danger", secs <= 2);
+        timerFillEl.classList.remove("waiting", "warn", "danger");
+        timerFillEl.classList.add("is-objection");
       }
       if (objectionLastSecs !== secs) {
         objectionLastSecs = secs;
         if (timerSecEl) {
           timerSecEl.textContent = `${secs}s`;
-          timerSecEl.classList.remove("waiting", "warn");
-          timerSecEl.classList.toggle("danger", secs <= 2);
-        }
-        const badgeEl = $("objectionCountdownBadge");
-        if (badgeEl) badgeEl.textContent = `${secs} s`;
-        const objBar = $("objectionBar");
-        if (objBar && objBar.classList.contains("is-calm")) {
-          const titleEl = $("objectionBarTitle");
-          if (titleEl) titleEl.textContent = "Einspruch-Fenster läuft…";
+          timerSecEl.classList.remove("waiting", "warn", "danger");
+          timerSecEl.classList.add("is-objection");
         }
       }
     }
@@ -4748,6 +4762,7 @@
     btnBetHitEl.onclick = async () => {
       if (!currentState || !playerId) return;
       try {
+        spectatorBetEditing = false;
         await apiPost("/api/bet", { playerId, pick: "HIT" });
       } catch (err) {
         showToast(err.message);
@@ -4760,10 +4775,19 @@
     btnBetMissEl.onclick = async () => {
       if (!currentState || !playerId) return;
       try {
+        spectatorBetEditing = false;
         await apiPost("/api/bet", { playerId, pick: "MISS" });
       } catch (err) {
         showToast(err.message);
       }
+    };
+  }
+
+  const spectatorBetPickedEl = $("spectatorBetPicked");
+  if (spectatorBetPickedEl) {
+    spectatorBetPickedEl.onclick = () => {
+      spectatorBetEditing = true;
+      if (currentState) applyState(currentState);
     };
   }
 
